@@ -3,6 +3,8 @@
  * "pressed" is true for one frame after the key (or button) goes down.
  */
 
+import { PLATFORM } from './Platform';
+
 const DEG = Math.PI / 180;
 const SENS_KEY = 'downhillbam.tiltSens';
 
@@ -176,6 +178,11 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
+    document.addEventListener('visibilitychange', () => document.hidden && this.down.clear());
+    // a menu swallows the key-up of anything held when it opens, which would leave the steering
+    // stuck: no menu over the game itself, and let go of everything if one opens anywhere else
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('contextmenu', (e) => e.defaultPrevented || this.down.clear());
     // mouse clicks and screen taps on the game itself
     target.addEventListener('pointerdown', (e) => {
       if (e.button === 0) this.clickedFlag = true;
@@ -211,7 +218,8 @@ export class Input {
   get steer() {
     const keys = (this.isDown('KeyD', 'ArrowRight') ? 1 : 0) - (this.isDown('KeyA', 'ArrowLeft') ? 1 : 0);
     if (keys) return keys;
-    return this.tilt.steer;
+    // some laptops have motion sensors too, but nobody steers with one
+    return PLATFORM.mobile ? this.tilt.steer : 0;
   }
 
   update(dt: number) {

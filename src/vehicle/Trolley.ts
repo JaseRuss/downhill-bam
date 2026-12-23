@@ -370,8 +370,10 @@ export class Trolley implements Entity {
     const target = steerInput * maxSteer * authority;
     this.steer += (target - this.steer) * Math.min(1, h * 8);
     this.wobbleT += h;
-    // one caster always has a mind of its own
-    const shimmy = this.launched ? Math.sin(this.wobbleT * 17) * 0.035 * Math.min(1, speed / 6) + 0.003 : 0;
+    // one caster always has a mind of its own, and on the shopping trolley it favours the left.
+    // Nothing else does: at engine speeds even this much is a steady pull into the kerb.
+    const pull = this.spec.id === 'trolley' ? 0.003 : 0;
+    const shimmy = this.launched ? Math.sin(this.wobbleT * 17) * 0.035 * Math.min(1, speed / 6) + pull : 0;
     this.vc.setWheelSteering(0, -this.steer + shimmy);
     this.vc.setWheelSteering(1, -this.steer);
     for (let i = 0; i < this.spec.wheels.length; i++) this.vc.setWheelBrake(i, this.launched ? 0 : 3);
