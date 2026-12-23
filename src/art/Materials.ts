@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ashlarTex, barrelTex, cobbleTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
+import { ashlarTex, barrelTex, cobbleTex, graniteTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
 
 const cache = new Map<string, THREE.Material>();
@@ -106,6 +106,10 @@ export const M = {
   planks: () => m('planks', () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(34, 45, 8, false), roughness: 0.9 }))),
   barrel: () => m('barrel', () => new THREE.MeshStandardMaterial({ map: barrelTex(), roughness: 0.7 })),
   barrelEnd: () => m('barrelEnd', () => new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 })),
+  /** Dressed granite in any colour: plinths, copes, old wall stones. */
+  granite: (hex: number) => m(`granite${hex}`, () => withRelief(new THREE.MeshStandardMaterial({ map: graniteTex(), color: hex, roughness: 0.82 }), 0.7)),
+  /** A plain colour seen from both sides: linings, cones, anything you can look into. */
+  both: (hex: number, rough = 0.8, metal = 0) => m(`both_${hex}_${rough}_${metal}`, () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide })),
   metal: () => color(0x2a2c30, 0.45, 0.7),
   steel: () => color(0x9aa3ad, 0.35, 0.8),
   gold: () => color(0xd8a93a, 0.3, 0.9),

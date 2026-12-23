@@ -91,7 +91,7 @@ export function wreath(p: Parts, at: V3, R = 0.3, rot: V3 = [0, 0, 0], seed = 3)
 }
 
 // ------------------------------------------------------------------ the tree
-export interface TreeOpts { h: number; seed?: number; trunk?: number; baubles?: boolean }
+export interface TreeOpts { h: number; seed?: number; trunk?: number; baubles?: boolean; lights?: boolean }
 
 /** Drooping boughs in tiers, each a wee ridged blade: thousands of flat faces for the snow to sit on. */
 function boughs(h: number, R: number, y0: number, seed: number, dense: number) {
@@ -124,8 +124,8 @@ function boughs(h: number, R: number, y0: number, seed: number, dense: number) {
 
 const treeRadius = (h: number) => h * 0.3;
 
-/** A Christmas tree standing on y = 0, with its lights on. */
-export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true }: TreeOpts): THREE.Object3D {
+/** A Christmas tree standing on y = 0, with its lights on (or, with neither baubles nor lights, just a tree). */
+export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true, lights = true }: TreeOpts): THREE.Object3D {
   const g = model(`xtree|${h}|${seed}|${trunk}|${baubles}`, () => {
     const p = new Parts();
     const R = treeRadius(h), y0 = h * trunk;
@@ -154,7 +154,7 @@ export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true }: TreeOpts
     }
     return p.build();
   });
-  g.add(treeLights(h, seed, trunk));
+  if (lights) g.add(treeLights(h, seed, trunk));
   return g;
 }
 
@@ -493,7 +493,7 @@ export { aim };
 interface Limb { a: THREE.Vector3; b: THREE.Vector3; r: number; end: boolean }
 const limbs = new Map<number, Limb[]>();
 /** A winter tree as a list of branches: each forks into two or three, thinner and shorter. */
-function grow(kind: number) {
+export function treeLimbs(kind: number) {
   let out = limbs.get(kind);
   if (out) return out;
   limbs.set(kind, (out = []));
@@ -518,7 +518,7 @@ function grow(kind: number) {
 export function winterTreeModel(kind: number) {
   return model(`bare|${kind}`, () => {
     const p = new Parts(), bark = color(0x3a2d26, 0.95);
-    for (const l of grow(kind)) p.add(pipe([l.a, l.b], [l.r, l.r * 0.64], { seg: l.r > 0.1 ? 6 : 3 }), bark);
+    for (const l of treeLimbs(kind)) p.add(pipe([l.a, l.b], [l.r, l.r * 0.64], { seg: l.r > 0.1 ? 6 : 3 }), bark);
     return p.build();
   });
 }
@@ -526,7 +526,7 @@ export function winterTreeModel(kind: number) {
 /** Where the lights go: up the trunk and along the outer branches. */
 export function winterTreeTips(kind: number) {
   const out: THREE.Vector3[] = [], gap = FINE ? 0.42 : 0.9;
-  for (const l of grow(kind)) {
+  for (const l of treeLimbs(kind)) {
     const len = l.a.distanceTo(l.b), n = Math.max(1, Math.round(len / gap));
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3().lerpVectors(l.a, l.b, (i + 0.5) / n), t = out.length * 1.9;

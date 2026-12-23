@@ -8,7 +8,7 @@ import { addLamp } from '../season/Lamps';
 import { dressShop } from '../season/Dressing';
 import { smokes } from '../season/Weather';
 import { facadeTex, shopTex, signTex, SHOP_NAMES, rng, withRelief } from '../art/Textures';
-import { shopWindow } from '../art/Interiors';
+import { roomFor, shopWindow } from '../art/Interiors';
 import { ball, cyl, lathe, Parts, pipe, q, rbox, V3 } from '../art/Model';
 import { FINE, UNIT, archFrame, dressed, gable, moulding, roof, sbox } from '../art/Architecture';
 import { HALF_ROAD, HALF_STREET, BAYS, BAY_T, H, baseH, theta, toWorld, toRoad, L, roadGroup, right, edgeL, edgeR, forward } from '../world/Road';
@@ -70,6 +70,9 @@ export function chimney(p: Parts, stone: THREE.Material, cope: THREE.Material, r
   const clay = color(0xa8552e, 0.9);
   for (let k = 0; k < pots; k++) p.add(pot(), clay, [x, top + 0.18, z + (k - (pots - 1) / 2) * 0.44], null, null, 0.85 + (k % 2) * 0.2);
 }
+
+/** Stretches with something built up against the shops, where an awning would come through it. */
+export const plainFronts: { side: number; s0: number; s1: number }[] = [];
 
 /** One tenement land. Returns its group. */
 export function tenement(s0: number, width: number, side: 1 | -1, height: number, seed: number, forcedName?: string, front = HALF_STREET, tint?: number, depthIn = 10) {
@@ -208,7 +211,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
     const ww = ((b - a) / 512) * shopW, wh = ((220 - 80) / 256) * 3.6;
     const uc = (a + b) / 2 / 512;
     const zc = side > 0 ? shopW / 2 - uc * shopW : -shopW / 2 + uc * shopW;
-    const win = shopWindow(ww, wh);
+    const win = shopWindow(ww, wh, roomFor(name));
     win.position.set(f * (depth / 2 + 0.262), groundLocal + ((256 - 220) / 256) * 3.6, zc);
     win.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
     g.add(win);
@@ -225,7 +228,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
     if (FINE) p.add(rbox(0.3, 0.46, 0.3, 0.08, 1), paintLo, [SX + f * 0.12, groundLocal + 3.3, z]);
   }
   p.add(moulding(shopW + 0.5, 0.36, 0.2), paintLo, [SX, groundLocal + 3.58, 0], null, mirror);
-  if (r() < 0.18 && shopW > 4) {
+  if (r() < 0.18 && shopW > 4 && !plainFronts.some((c) => c.side === side && c.s0 < s0 + along && c.s1 > s0)) {
     // a striped awning out over the pavement
     p.add(new THREE.BoxGeometry(1.5, 0.04, shopW - 0.9), M.stripes(AWNINGS[Math.floor(r() * AWNINGS.length)], '#f4ecd8'), [SX + f * 0.72, groundLocal + 2.56, 0], [0, 0, -f * 0.3]);
     for (const sz of [-1, 1]) p.add(cyl(0.015, 0.015, 1.5, 4), M.metal(), [SX + f * 0.72, groundLocal + 2.54, sz * (shopW / 2 - 0.47)], [0, 0, Math.PI / 2 - f * 0.3]);
@@ -254,6 +257,17 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
   return g;
 }
 
+/** The windowed face of a land, `w` x `h` metres, cut from a facade texture (4 bays by 4 floors, 12 x 12.8 m). */
+export function landFace(fmap: THREE.Texture, femit: THREE.Texture, w: number, h: number) {
+  const map = fmap.clone();
+  map.repeat.set(w / 12, h / 12.8);
+  map.needsUpdate = true;
+  const em = femit.clone();
+  em.repeat.copy(map.repeat);
+  em.needsUpdate = true;
+  return withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
+}
+
 /**
  * A back land: a block of tenements set behind the street line, windowed all round. On the outside
  * of a bend, straight-fronted lands fan apart and leave wedges you can see sky through: these fill them.
@@ -261,15 +275,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
 export function backLand(s: number, u: number, along: number, across: number, h: number, seed = 1) {
   const r = rng(seed * 13 + 5);
   const [fmap, femit] = facadeTex(28 + Math.floor(r() * 3) * 4, 40 + Math.floor(r() * 3) * 4, 1 + Math.floor(r() * 3));
-  const face = (w: number) => {
-    const map = fmap.clone();
-    map.repeat.set(w / 12, h / 12.8);
-    map.needsUpdate = true;
-    const em = femit.clone();
-    em.repeat.copy(map.repeat);
-    em.needsUpdate = true;
-    return withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
-  };
+  const face = (w: number) => landFace(fmap, femit, w, h);
   const sideM = face(across), endM = face(along);
   const g = roadGroup(s, u, 0);
   g.position.y = baseH(s) - 0.6 + h / 2;

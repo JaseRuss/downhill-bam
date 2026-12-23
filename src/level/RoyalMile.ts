@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../ctx';
-import { buildStreet, bayFacades, guideWalls, Reserved } from './Buildings';
+import { buildStreet, plainFronts, bayFacades, guideWalls, Reserved } from './Buildings';
 import * as SP from './SetPieces';
 import { scaffold } from '../props/Props';
 import { toWorld } from '../world/Road';
@@ -55,6 +55,8 @@ export function buildRoyalMile(): Level {
     { side: 1, s0: 332, s1: 372 },
     { side: 1, s0: 466, s1: 506 },
   ];
+  plainFronts.length = 0;
+  plainFronts.push({ side: -1, s0: 286, s1: 303 }); // the Fringe stage
   buildStreet(reserved, -4, 570);
   bayFacades([[142, 198], [478, 498]]);
   guideWalls(-4, 570);

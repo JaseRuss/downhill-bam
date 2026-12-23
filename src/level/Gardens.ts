@@ -3,12 +3,16 @@ import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { canvas, rng, signTex } from '../art/Textures';
 import { MARKS, JOIN_S, baseH, edgeL, edgeR, roadGroup, toRoad, toWorld } from '../world/Road';
-import { bx, cyl, cone } from './SetPieces';
+import { bx } from './SetPieces';
 import * as LM2 from '../art/Landmarks2';
 import { XMAS } from '../season/Season';
 import { floodlight } from '../season/Flood';
 import { starFlyer } from '../season/Rides';
-import { winterTreeModel, winterTreeTips } from '../season/Decor';
+import { treeModel, winterTreeModel, winterTreeTips } from '../season/Decor';
+import { LEAFY, leafyTreeModel } from '../art/Trees';
+import { ball, Parts, rbox } from '../art/Model';
+import { sbox } from '../art/Architecture';
+import { benchModel } from '../props/Props';
 import { bulb, FESTIVE, ICE, WARM } from '../season/Bulbs';
 
 /**
@@ -118,27 +122,32 @@ function endWall(s: number, top: [number, number][], bottom: number, mat: THREE.
   add(m);
 }
 
-let grassMat: THREE.MeshStandardMaterial | null = null;
-function grass() {
-  if (grassMat) return grassMat;
+const grassMats: THREE.MeshStandardMaterial[] = [];
+/** The lawns, in mown stripes; or the rough grass on the banks. */
+function grass(rough = false) {
+  if (grassMats[+rough]) return grassMats[+rough];
   const c = canvas(128, 128);
   const g = c.getContext('2d')!;
-  g.fillStyle = '#5c8a3e';
+  g.fillStyle = rough ? '#507a38' : '#5c8a3e';
   g.fillRect(0, 0, 128, 128);
   // mowing stripes and a bit of texture
-  for (let x = 0; x < 128; x += 32) {
+  for (let x = 0; x < 128 && !rough; x += 32) {
     g.fillStyle = 'rgba(255,255,255,0.05)';
     g.fillRect(x, 0, 16, 128);
   }
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < (rough ? 2600 : 1400); i++) {
     g.fillStyle = Math.random() < 0.5 ? 'rgba(40,70,25,0.35)' : 'rgba(150,190,90,0.25)';
-    g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 3);
+    g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, rough ? 3 + Math.random() * 5 : 3);
+  }
+  if (rough) for (let i = 0; i < 26; i++) {
+    // daisies and dandelions
+    g.fillStyle = i % 3 ? '#e9ead8' : '#e8c83a';
+    g.fillRect(Math.random() * 126, Math.random() * 126, 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  grassMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
-  return grassMat;
+  return (grassMats[+rough] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
 }
 
 /** In winter they're bare, and half of them are wound with lights. */
@@ -156,28 +165,15 @@ function bareTree(p: THREE.Vector3, r: () => number) {
   }
 }
 
+/** A leafy tree or, now and again, a pine. In December the only green ones are pines. */
 function tree(p: THREE.Vector3, r: () => number) {
   if (XMAS && r() > 0.2) return bareTree(p, r);
-  const g = new THREE.Group();
-  g.position.copy(p);
-  const h = 3 + r() * 2.5;
-  if (r() < 0.22) {
-    // a conifer
-    g.add(cyl(0.22, 0.32, h * 0.5, M.wood(24, 22, 2), 0, h * 0.25, 0, 6));
-    for (let k = 0; k < 3; k++) g.add(cone(2.4 - k * 0.6, 3.2, color(0x2f5a34, 0.9), 0, h * 0.45 + k * 1.6, 0, 8));
-  } else {
-    const greens = [0x5e8f45, 0x6c9a4a, 0x4f7f3c, 0x78a552, 0x587f3a];
-    g.add(cyl(0.22, 0.34, h, M.wood(24, 26, 3), 0, h / 2, 0, 7));
-    const R = 2.2 + r() * 1.4;
-    for (let k = 0; k < 4; k++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(R * (0.7 + r() * 0.35), 1), color(greens[Math.floor(r() * greens.length)], 0.9));
-      m.position.set((r() - 0.5) * R, h + (r() - 0.2) * R * 0.8, (r() - 0.5) * R);
-      m.scale.y = 0.85;
-      g.add(m);
-    }
-  }
-  g.traverse((o: any) => o.isMesh && (o.castShadow = true));
-  add(g);
+  const pine = r() < 0.22 || XMAS, k = r();
+  const t = pine ? treeModel({ h: [6.5, 8, 9.5][Math.floor(k * 3)], seed: 1 + Math.floor(k * 9), trunk: 0.14, baubles: false, lights: false }) : leafyTreeModel(Math.floor(k * LEAFY));
+  t.position.copy(p);
+  t.rotation.y = r() * 6.28;
+  t.scale.setScalar(0.8 + r() * 0.4);
+  add(t);
 }
 
 /** One of the galleries on the Mound: a sandstone temple with a portico facing Princes Street. */
@@ -291,14 +287,19 @@ export function princesGardens(limit: number) {
   // railings along the street (the full length, gardens or station)
   for (let s = p0 + 2; s < sB; s += 4) {
     const g = roadGroup(s + 2, edgeR(s + 2) + 0.15, 0);
-    for (let z = -2; z < 2; z += 0.25) g.add(bx(0.03, 1.4, 0.03, M.black(), 0, 0.7, z));
-    g.add(bx(0.05, 0.05, 4.05, M.black(), 0, 1.35, 0));
-    g.add(bx(0.4, 0.4, 4.05, M.stone(30, 40, 6), 0, 0.1, 0));
+    const p = new Parts();
+    LM2.railing(p, 4.0, 1.1, [0, 0.32, 0], Math.PI / 2, { gap: 0.2, tip: M.black() });
+    // a stouter post every length, and a coped kerb under it all
+    p.add(sbox(0.07, 1.28, 0.07), M.black(), [0, 0.94, 2]);
+    p.add(ball(0.06, 8), M.black(), [0, 1.62, 2]);
+    p.add(sbox(0.4, 0.3, 4.05), M.stone(30, 40, 6), [0, 0.08, 0]);
+    p.add(rbox(0.46, 0.1, 4.05, 0.03), M.granite(0xa09a8e), [0, 0.27, 0]);
+    p.build(g);
     add(g);
   }
 
   // the bank from the pavement down to the lawns (the full length; under the station roof too)
-  const bankMat = color(0x55803c, 0.95);
+  const bankMat = grass(true);
   ribbon(sA, sB, 3, (s) => [[13.4, street(s) + 0.02], [14.5, street(s) - 1.2], [16.5, street(s) - 4.4], [18.5, lawn(s) + 0.3], [19.5, lawn(s)]], bankMat);
   // retaining wall face under the edge of the pavement
   ribbon(sA, sB, 6, (s) => [[13.5, street(s) + 0.05], [13.55, street(s) - 1.6]], twoSided(M.stone(30, 44, 7)), 4);
@@ -323,12 +324,27 @@ export function princesGardens(limit: number) {
   rock.userData.win = 'rock';
   // the rock gets a craggy, uneven face
   const crag = (s: number): [number, number][] => {
-    const f = farSide(s);
-    const j = Math.sin(s * 0.9) * 1.4 + Math.sin(s * 0.37 + 1) * 1.8;
-    return [f[0], [f[1][0] + Math.sin(s * 0.5) * 1.2, f[1][1] + j], [f[2][0], f[2][1] + Math.max(0, j * 0.4)], f[3]];
+    const f = farSide(s), out: [number, number][] = [f[0]];
+    for (let i = 1; i <= 9; i++) {
+      // ledges and buttresses: it goes up in uneven steps, and in and out along its length
+      const t = i / 9, k = t + 0.055 * Math.sin(t * 19 + Math.sin(s * 0.23) * 1.5), jut = Math.sin(Math.PI * Math.min(1, t * 1.15));
+      const n = Math.sin(s * 0.9 + i * 1.9) * 0.45 + Math.sin(s * 0.37 + i * 0.35) * 1.15 + Math.sin(s * 1.9 + i * 2.7) * 0.3;
+      out.push([f[0][0] + (f[2][0] - f[0][0]) * (t * 0.94 + 0.06 * t * t) + n * jut, f[0][1] + (f[2][1] - f[0][1]) * k + Math.max(0, n) * 0.35 * t]);
+    }
+    out[9][0] = f[2][0];
+    return [...out, f[3]];
   };
-  ribbon(sA, rockEnd, 2, crag, rock, 6);
-  if (sGardensEnd > rockEnd) ribbon(rockEnd, sGardensEnd, 4, farSide, color(0x4f7a38, 0.95), 6);
+  ribbon(sA, rockEnd, 1.5, crag, rock, 6);
+  // the grass rolls down in one sweep, lumpy in the middle and true at the top and the bottom
+  const slope = (s: number): [number, number][] => {
+    const [a, , c, d] = farSide(s), out: [number, number][] = [];
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7, k = t * t * (3 - 2 * t) * 0.45 + t * 0.55, u = a[0] + (c[0] - a[0]) * t;
+      out.push([u, a[1] + (c[1] - a[1]) * k + Math.sin(Math.PI * t) * (Math.sin(s * 0.21 + u * 0.4) * 0.35 + Math.sin(s * 0.09 + 2) * 0.4)]);
+    }
+    return [...out, d];
+  };
+  if (sGardensEnd > rockEnd) ribbon(rockEnd, sGardensEnd, 3, slope, bankMat);
 
   // gravel paths and cross paths
   const gravel = color(0xcab79a, 0.95);
@@ -351,8 +367,8 @@ export function princesGardens(limit: number) {
     };
     // paved road along the top, grass verges down the sides
     ribbon(m0 + 2.5, m1 - 2.5, 2, top, M.stone(30, 48, 142, 2, 2), 6);
-    ribbon(m0, m0 + 2.5, 2.5, top, color(0x55803c, 0.95), 6);
-    ribbon(m1 - 2.5, m1, 2.5, top, color(0x55803c, 0.95), 6);
+    ribbon(m0, m0 + 2.5, 2.5, top, bankMat);
+    ribbon(m1 - 2.5, m1, 2.5, top, bankMat);
     const wall = twoSided(M.stone(32, 46, 141, 3, 1));
     endWall(m0, top(m0), lawn(m0) - 1, wall, -1);
     endWall(m1, top(m1), lawn(m1) - 1, wall, 1);
@@ -395,16 +411,20 @@ export function princesGardens(limit: number) {
     const fs = farSide(s);
     const u = fs[1][0] + r() * 2;
     const p = toWorld(s, u, 0);
-    p.y = fs[1][1] - 0.4;
-    if (s > p0 + 118) tree(p, r);
+    if (s <= p0 + 118) continue;
+    const sl = slope(s), j = Math.max(1, sl.findIndex((q) => q[0] >= u)), [a, b] = [sl[j - 1], sl[j]];
+    p.y = a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]) - 0.25;
+    tree(p, r);
   }
   // benches beside the paths
   for (let s = sA + 10; s < sGardensEnd - 5; s += 26) {
     if (s > m0 - 4 && s < m1 + 4) continue;
     const g = roadGroup(s, 26, 0);
     g.position.y = lawn(s);
-    g.add(bx(0.5, 0.06, 1.8, M.wood(30, 40, 5), 0, 0.45, 0));
-    g.add(bx(0.06, 0.45, 1.8, M.wood(30, 40, 5), -0.25, 0.7, 0));
+    const b = benchModel(1);
+    b.position.y = 0.45;
+    b.rotation.y = -Math.PI / 2;
+    g.add(b);
     add(g);
   }
 

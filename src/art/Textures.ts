@@ -208,6 +208,26 @@ export function withRelief<T extends THREE.MeshStandardMaterial>(mat: T, depth =
 }
 
 // ------------------------------------------------------------------ stone
+/** Dressed granite, near white so a material can tint it any colour: mica, feldspar and a bit of weather. */
+export function graniteTex() {
+  return memo('granite', () => {
+    const N = 128, c = canvas(N, N), g = c.getContext('2d')!, r = rng(77);
+    const z = new Heights(N, N);
+    g.fillStyle = '#d9d7d3';
+    g.fillRect(0, 0, N, N);
+    z.rect(0, 0, N, N, 0.6);
+    const tones = ['#f7f5f1', '#efe9e2', '#b9b4ae', '#a29d98', '#6f6b69', '#e6d9cf'];
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = tones[Math.floor(r() * tones.length)];
+      g.globalAlpha = 0.35 + r() * 0.5;
+      g.fillRect(r() * N, r() * N, 0.7 + r() * 1.9, 0.7 + r() * 1.9);
+    }
+    g.globalAlpha = 1;
+    weather(g, N, N, 'stone', 0.32);
+    return relieve(tex(c), 'granite', () => z.build(1, 1.6, 0.42));
+  });
+}
+
 /** Edinburgh sandstone ashlar. tone: hue-ish (25..45), light: base lightness. */
 export function drawAshlar(g: CanvasRenderingContext2D, w: number, h: number, seed: number, hue = 35, light = 52, rowH = 28, z: Heights | null = null) {
   const r = rng(seed);
@@ -522,6 +542,45 @@ export function barrelTex() {
     g.restore();
     return tex(c);
   });
+}
+
+/** The lettered end of the big cask over the whisky shop. */
+export function caskHeadTex() {
+  return sign(memo('caskhead', () => {
+    const c = drawCanvas(256, 256), g = c.getContext('2d')!;
+    g.drawImage(woodTex(28, 34, 5).image as HTMLCanvasElement, 0, 0, 256, 256);
+    const s = g.createRadialGradient(128, 128, 60, 128, 128, 130);
+    s.addColorStop(0, 'rgba(0,0,0,0)');
+    s.addColorStop(1, 'rgba(0,0,0,.6)');
+    g.fillStyle = s;
+    g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = g.fillStyle = '#f0dfae';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(128, 128, 112, 0, 6.3);
+    g.stroke();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // round the top, then round the foot the other way up
+    const arc = (t: string, r: number, step: number, up: boolean) => [...t].forEach((ch, i) => {
+      const a = (i - (t.length - 1) / 2) * step * (up ? 1 : -1);
+      g.save();
+      g.translate(128, 128);
+      g.rotate(a);
+      g.fillText(ch, 0, up ? -r : r);
+      g.restore();
+    });
+    g.font = 'bold 26px Georgia';
+    arc('THE AULD SCUNNER', 92, 0.205, true);
+    g.font = 'bold 19px Georgia';
+    arc('UISGE BEATHA', 94, 0.17, false);
+    g.font = 'bold 40px Georgia';
+    g.fillText('WHISKY', 128, 118);
+    g.font = 'italic 21px Georgia';
+    g.fillText('aged, like us', 128, 152);
+    weather(g, 256, 256, 'fine', 0.25);
+    return tex(c);
+  }));
 }
 
 /** Tartan sett from a list of [colour, width] stripes. */
@@ -957,29 +1016,71 @@ function sign(t: THREE.Texture) {
   return t;
 }
 
-/** Generic sign/banner texture with text. */
+/** Years of Edinburgh weather on a painted board: grime in the corners, streaks off the top edge, a few scuffs. */
+function grime(g: CanvasRenderingContext2D, w: number, h: number, seed: number) {
+  const r = rng(seed), m = Math.min(w, h);
+  weather(g, w, h, 'fine', 0.14);
+  for (let i = 0; i < w / 26; i++) {
+    const x = r() * w, l = h * (0.15 + r() * 0.5), s = g.createLinearGradient(0, 0, 0, l);
+    s.addColorStop(0, `rgba(20,16,12,${0.05 + r() * 0.09})`);
+    s.addColorStop(1, 'rgba(20,16,12,0)');
+    g.fillStyle = s;
+    g.fillRect(x, 0, 1 + r() * 3, l);
+  }
+  // darker round the edges, lighter up at the top where the light catches it
+  for (const [x0, y0, x1, y1, a] of [[0, h, 0, h - m * 0.28, 0.2], [0, 0, m * 0.16, 0, 0.12], [w, 0, w - m * 0.16, 0, 0.12]] as const) {
+    const s = g.createLinearGradient(x0, y0, x1, y1);
+    s.addColorStop(0, `rgba(12,10,8,${a})`);
+    s.addColorStop(1, 'rgba(12,10,8,0)');
+    g.fillStyle = s;
+    g.fillRect(0, 0, w, h);
+  }
+  const s = g.createLinearGradient(0, 0, 0, h * 0.4);
+  s.addColorStop(0, 'rgba(255,250,235,.13)');
+  s.addColorStop(1, 'rgba(255,250,235,0)');
+  g.fillStyle = s;
+  g.fillRect(0, 0, w, h * 0.4);
+}
+
+/** Generic sign/banner texture with text: a painted ground, a double keyline, lettering with a cut shadow. */
 export function signTex(lines: string[], bg = '#14284a', fg = '#fff', w = 256, h = 128, font = 'Lilita One, Arial Black') {
   return sign(memo(`sign_${lines.join('|')}_${bg}_${fg}_${w}x${h}`, () => {
     const c = canvas(w, h);
     const g = c.getContext('2d')!;
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
+    const m = Math.min(w, h), k = Math.min(1, m / 110);
+    // a keyline with a hairline inside it, on anything big enough to take it
     g.strokeStyle = fg;
-    g.lineWidth = 4;
-    g.strokeRect(6, 6, w - 12, h - 12);
-    g.fillStyle = fg;
+    g.lineWidth = 3.6 * k;
+    g.beginPath();
+    g.roundRect(6 * k, 6 * k, w - 12 * k, h - 12 * k, 7 * k);
+    g.stroke();
+    if (m >= 90) {
+      g.globalAlpha = 0.6;
+      g.lineWidth = 1.2 * k;
+      g.beginPath();
+      g.roundRect(11.5 * k, 11.5 * k, w - 23 * k, h - 23 * k, 4 * k);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const lh = (h - 20) / lines.length;
     lines.forEach((l, i) => {
       let fs = Math.min(lh * 0.8, 44);
       g.font = `${fs}px ${font}`;
-      while (g.measureText(l).width > w - 24 && fs > 8) {
+      while (g.measureText(l).width > w - 28 && fs > 8) {
         fs -= 1;
         g.font = `${fs}px ${font}`;
       }
-      g.fillText(l, w / 2, 10 + lh * (i + 0.5));
+      const y = 10 + lh * (i + 0.5), d = Math.max(0.8, fs * 0.045);
+      g.fillStyle = 'rgba(0,0,0,.38)';
+      g.fillText(l, w / 2 + d, y + d * 1.3);
+      g.fillStyle = fg;
+      g.fillText(l, w / 2, y);
     });
+    grime(g, w, h, w * 7 + h + lines.join('').length * 31);
     const t = tex(c);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
@@ -1060,63 +1161,138 @@ export function diversionTex(dir: 1 | -1, place: string) {
 
 export function heartTex() {
   return memo('heart', () => {
-    const c = canvas(256, 256);
+    const c = drawCanvas(256, 256, 2);
     const g = c.getContext('2d')!;
     const r = rng(21);
-    g.clearRect(0, 0, 256, 256);
-    // heart path
     const path = new Path2D();
-    path.moveTo(128, 220);
-    path.bezierCurveTo(20, 140, 10, 70, 70, 50);
-    path.bezierCurveTo(105, 40, 125, 65, 128, 80);
-    path.bezierCurveTo(131, 65, 151, 40, 186, 50);
-    path.bezierCurveTo(246, 70, 236, 140, 128, 220);
-    // mosaic setts
-    for (let y = 0; y < 256; y += 10) {
-      for (let x = 0; x < 256; x += 10) {
-        if (!g.isPointInPath(path, x + 5, y + 5)) continue;
-        const edge = !g.isPointInPath(path, x - 6, y + 5) || !g.isPointInPath(path, x + 16, y + 5) || !g.isPointInPath(path, x + 5, y - 6) || !g.isPointInPath(path, x + 5, y + 16);
-        g.fillStyle = edge ? hsl(0, 55, 30 + r() * 8) : hsl(30, 10, 60 + r() * 15);
-        g.fillRect(x + 1, y + 1, 8, 8);
+    path.moveTo(128, 226);
+    path.bezierCurveTo(20, 142, 8, 66, 70, 44);
+    path.bezierCurveTo(105, 34, 125, 60, 128, 78);
+    path.bezierCurveTo(131, 60, 151, 34, 186, 44);
+    path.bezierCurveTo(248, 66, 236, 142, 128, 226);
+    // its bed, then setts of coloured granite: dark round the rim, red, then pale with a cross
+    g.fillStyle = '#2c2825';
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = '#2c2825';
+    g.fill(path);
+    g.stroke(path);
+    const S = 9.2, hit = document.createElement('canvas').getContext('2d')!;
+    const into = (x: number, y: number) => hit.isPointInPath(path, x, y);
+    /** How many setts in from the rim, up to 3. */
+    const depth = (x: number, y: number) => {
+      for (let k = 1; k <= 3; k++) for (let a = 0; a < 12; a++) {
+        const an = (a / 12) * Math.PI * 2;
+        if (!into(x + Math.cos(an) * S * (k - 0.35), y + Math.sin(an) * S * (k - 0.35))) return k - 1;
       }
+      return 3;
+    };
+    g.save();
+    g.clip(path);
+    for (let j = 0; j * S < 256; j++) for (let i = 0; i * S < 256; i++) {
+      const x = i * S + S / 2 + (j % 2 ? S / 2 : 0), y = j * S + S / 2;
+      if (!into(x, y) && !into(x - S / 2, y) && !into(x + S / 2, y) && !into(x, y - S / 2)) continue;
+      const d = depth(x, y), cross = (Math.abs(x - 128) < S * 0.8 && Math.abs(y - 118) < S * 3.6) || (Math.abs(y - 118) < S * 0.8 && Math.abs(x - 128) < S * 3.6);
+      g.fillStyle = d === 0 ? hsl(14, 22, 26 + r() * 9) : d === 1 ? hsl(4, 48, 33 + r() * 11) : cross ? hsl(8, 38, 40 + r() * 10) : hsl(30 + r() * 14, 9 + r() * 8, 55 + r() * 18);
+      const w = S - 1.5 - r() * 0.8, h = S - 1.5 - r() * 0.8, x0 = x - w / 2 + (r() - 0.5) * 0.7, y0 = y - h / 2 + (r() - 0.5) * 0.7;
+      g.beginPath();
+      g.roundRect(x0, y0, w, h, 1.8);
+      g.fill();
+      g.fillStyle = 'rgba(255,245,230,.2)';
+      g.fillRect(x0 + 1.2, y0 + 0.5, w - 2.4, 1.1);
+      g.fillStyle = 'rgba(0,0,0,.26)';
+      g.fillRect(x0 + 1.2, y0 + h - 1.5, w - 2.4, 1.2);
     }
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = 0.35;
+    g.drawImage(grainCanvas('stone'), 0, 0, 256, 256);
+    g.restore();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
     return t;
   });
 }
 
 export function clockTex() {
   return memo('clock', () => {
-    const c = canvas(256, 256);
-    const g = c.getContext('2d')!;
+    const c = drawCanvas(256, 256, 2);
+    const g = c.getContext('2d')!, T = Math.PI * 2;
     g.fillStyle = '#1b2533';
     g.fillRect(0, 0, 256, 256);
-    g.fillStyle = '#e8c45a';
+    // a gilt bezel, turned: light at the top, dark below
+    const ring = (r: number, a: string, b: string) => {
+      const s = g.createLinearGradient(0, 128 - r, 0, 128 + r);
+      s.addColorStop(0, a);
+      s.addColorStop(1, b);
+      g.fillStyle = s;
+      g.beginPath();
+      g.arc(128, 128, r, 0, T);
+      g.fill();
+    };
+    ring(120, '#f7dd8a', '#8f6a1e');
+    ring(113, '#a87f2a', '#f0cf74');
+    ring(108, '#3a2a12', '#5a441c');
+    const face = g.createRadialGradient(128, 116, 20, 128, 128, 106);
+    face.addColorStop(0, '#fdf9ec');
+    face.addColorStop(0.75, '#f3ead2');
+    face.addColorStop(1, '#d9caa4');
+    g.fillStyle = face;
     g.beginPath();
-    g.arc(128, 128, 118, 0, Math.PI * 2);
+    g.arc(128, 128, 105, 0, T);
     g.fill();
-    g.fillStyle = '#f7f1df';
-    g.beginPath();
-    g.arc(128, 128, 104, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#222';
-    g.font = 'bold 22px Georgia';
+    g.strokeStyle = g.fillStyle = '#1d1a18';
+    g.lineWidth = 1.2;
+    for (const r of [101, 91, 58]) {
+      g.beginPath();
+      g.arc(128, 128, r, 0, T);
+      g.stroke();
+    }
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * T, five = i % 5 === 0;
+      g.save();
+      g.translate(128, 128);
+      g.rotate(a);
+      g.fillRect(five ? -1.8 : -0.6, -101, five ? 3.6 : 1.2, 10);
+      g.restore();
+    }
+    // numerals stand on the ring, feet to the middle
+    g.font = 'bold 23px Georgia';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const rn = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
-    rn.forEach((n, i) => {
-      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
-      g.fillText(n, 128 + Math.cos(a) * 82, 128 + Math.sin(a) * 82);
+    ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((n, i) => {
+      g.save();
+      g.translate(128, 128);
+      g.rotate((i / 12) * T);
+      g.scale(0.86, 1);
+      g.fillText(n, 0, -74);
+      g.restore();
     });
-    g.strokeStyle = '#222';
-    g.lineCap = 'round';
-    g.lineWidth = 8;
-    g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 40, 128 - 30); g.stroke();
-    g.lineWidth = 5;
-    g.beginPath(); g.moveTo(128, 128); g.lineTo(128 - 10, 128 - 80); g.stroke();
+    // a spade hour hand and a long minute hand, each over its own shadow
+    const hand = (a: number, l: number, w: number, bulb: number) => {
+      for (const sh of [1, 0]) {
+        g.save();
+        g.translate(128 + sh * 1.5, 128 + sh * 3);
+        g.rotate(a);
+        g.fillStyle = sh ? 'rgba(0,0,0,.25)' : '#17171c';
+        g.beginPath();
+        g.moveTo(-w, 16);
+        g.lineTo(-w * 0.55, -l + bulb * 1.6);
+        if (bulb) g.bezierCurveTo(-bulb * 1.5, -l + bulb * 1.3, -bulb * 0.8, -l + bulb * 0.2, 0, -l);
+        else g.lineTo(0, -l);
+        if (bulb) g.bezierCurveTo(bulb * 0.8, -l + bulb * 0.2, bulb * 1.5, -l + bulb * 1.3, w * 0.55, -l + bulb * 1.6);
+        g.lineTo(w, 16);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+    };
+    hand(0.927, 54, 4, 9);
+    hand(-0.124, 88, 3.2, 0);
+    ring(7, '#f7dd8a', '#8f6a1e');
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
     return t;
   });
 }
@@ -1127,41 +1303,187 @@ export function saltireTex() {
     const g = c.getContext('2d')!;
     g.fillStyle = '#005eb8';
     g.fillRect(0, 0, 256, 160);
-    g.strokeStyle = '#fff';
+    g.strokeStyle = '#f7f7f4';
     g.lineWidth = 30;
     g.beginPath();
-    g.moveTo(0, 0); g.lineTo(256, 160);
-    g.moveTo(256, 0); g.lineTo(0, 160);
+    g.moveTo(-8, -5); g.lineTo(264, 165);
+    g.moveTo(264, -5); g.lineTo(-8, 165);
     g.stroke();
+    // bunting: a weave, seams between the strips, hems, and the fly end a bit weathered
+    g.fillStyle = 'rgba(0,20,60,.07)';
+    for (let y = 0; y < 160; y += 3) g.fillRect(0, y, 256, 1);
+    for (let x = 0; x < 256; x += 3) g.fillRect(x, 0, 1, 160);
+    g.fillStyle = 'rgba(0,15,50,.22)';
+    for (const y of [5, 53, 106, 154]) g.fillRect(0, y, 256, 1.4);
+    g.fillRect(250, 0, 1.4, 160);
+    g.fillStyle = '#e9e6dc';
+    g.fillRect(0, 0, 8, 160);
+    const f = g.createLinearGradient(170, 0, 256, 0);
+    f.addColorStop(0, 'rgba(225,225,215,0)');
+    f.addColorStop(1, 'rgba(225,225,215,.16)');
+    g.fillStyle = f;
+    g.fillRect(0, 0, 256, 160);
+    weather(g, 256, 160, 'fine', 0.14);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
     return t;
   });
 }
 
+/**
+ * A stained-glass window of two lights, leaded: a patterned border, a saint under a canopy, a scene
+ * in a roundel below and a rose in the head. `seed` picks who's in it and what they're wearing.
+ */
 export function stainedGlassTex(seed = 4) {
   return memo(`stained${seed}`, () => {
-    const c = canvas(128, 256);
-    const g = c.getContext('2d')!;
-    const r = rng(seed);
-    g.fillStyle = '#111';
-    g.fillRect(0, 0, 128, 256);
-    for (let y = 0; y < 256; y += 16) {
-      for (let x = 0; x < 128; x += 16) {
-        g.fillStyle = ['#b21f2d', '#1f4fb2', '#e3b52b', '#2b8a3e', '#7a2fa0', '#1f8ab2'][Math.floor(r() * 6)];
-        g.fillRect(x + 1.5, y + 1.5, 13, 13);
+    const W = 256, Hh = 512, c = drawCanvas(W, Hh), g = c.getContext('2d')!, r = rng(seed * 131 + 7), T = Math.PI * 2;
+    const RED = '#b3182a', BLUE = '#1d45a8', DEEP = '#142a72', GOLD = '#e7b22e', GREEN = '#1f7a45', PURPLE = '#6a2a92', SKY = '#5fa9dc', PALE = '#e9e2c0', ROSE = '#d8607a', SKIN = '#e8bd94';
+    const shuffle = <A,>(a: A[]) => a.map((v) => [r(), v] as const).sort((x, y) => x[0] - y[0]).map((v) => v[1]);
+    const robes = shuffle([RED, GREEN, PURPLE, BLUE, '#c56a1c']);
+    /** One pane: mouth-blown, so never quite one colour, and a lead came round it. */
+    const pane = (path: () => void, col: string, lead = 2.6) => {
+      g.beginPath();
+      path();
+      g.fillStyle = col;
+      g.fill();
+      const k = r();
+      g.fillStyle = k < 0.5 ? `rgba(255,255,240,${k * 0.34})` : `rgba(0,0,20,${(k - 0.5) * 0.46})`;
+      g.fill();
+      if (lead) {
+        g.lineWidth = lead;
+        g.strokeStyle = '#0b0a0c';
+        g.stroke();
       }
+    };
+    const poly = (p: number[][]) => () => {
+      p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+    };
+    const box = (x: number, y: number, w: number, h: number) => () => g.rect(x, y, w, h);
+    const disc = (x: number, y: number, a: number, b = a) => () => g.ellipse(x, y, a, b, 0, 0, T);
+    g.lineJoin = 'round';
+    g.fillStyle = '#0b0a0c';
+    g.fillRect(0, 0, W, Hh);
+    // the head of the window: quarries in two blues round a rose
+    for (let y = 0; y < 170; y += 17) for (let x = -17; x < W + 17; x += 17) {
+      pane(poly([[x, y + 8.5], [x + 8.5, y], [x + 17, y + 8.5], [x + 8.5, y + 17]]), r() < 0.2 ? PURPLE : BLUE, 1.6);
+      pane(poly([[x + 8.5, y], [x + 17, y - 8.5], [x + 25.5, y], [x + 17, y + 8.5]]), r() < 0.25 ? SKY : DEEP, 1.6);
     }
-    // arched top mask
-    g.globalCompositeOperation = 'destination-in';
-    g.beginPath();
-    g.moveTo(0, 256); g.lineTo(0, 64);
-    g.quadraticCurveTo(0, 0, 64, 0);
-    g.quadraticCurveTo(128, 0, 128, 64);
-    g.lineTo(128, 256);
-    g.fill();
+    const rx = 128, ry = 66;
+    pane(disc(rx, ry, 41), RED, 4);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * T + T / 16;
+      pane(disc(rx + Math.cos(a) * 28, ry + Math.sin(a) * 28, 10.5), i % 2 ? GOLD : SKY, 2.4);
+    }
+    pane(disc(rx, ry, 17), BLUE, 3);
+    for (let i = 0; i < 6; i++) pane(disc(rx + Math.cos((i / 6) * T) * 8.5, ry + Math.sin((i / 6) * T) * 8.5, 5), i % 2 ? PALE : ROSE, 1.4);
+    pane(disc(rx, ry, 4.5), GOLD, 1.6);
+    for (let light = 0; light < 2; light++) {
+      const x0 = light * 128 + 4, w = 120, cx = x0 + w / 2, robe = robes[light], lining = robes[light + 2], ground = light ? RED : DEEP;
+      const spring = 196, tip = 112;
+      // the light itself, pointed at the top, its field diapered
+      g.save();
+      g.beginPath();
+      g.moveTo(x0, Hh);
+      g.lineTo(x0, spring);
+      g.quadraticCurveTo(x0 + 4, tip + 26, cx, tip);
+      g.quadraticCurveTo(x0 + w - 4, tip + 26, x0 + w, spring);
+      g.lineTo(x0 + w, Hh);
+      g.closePath();
+      g.fillStyle = ground;
+      g.fill();
+      g.clip();
+      for (let y = tip, j = 0; y < Hh; y += 15, j++) for (let x = x0 - 8 + (j % 2) * 7.5; x < x0 + w + 8; x += 15) {
+        pane(poly([[x, y + 15], [x + 7.5, y], [x + 15, y + 15], [x + 7.5, y + 30]]), r() < 0.14 ? (light ? ROSE : SKY) : ground, 1.3);
+      }
+      // border strips: coloured pieces with a white bead between
+      for (const bx of [x0, x0 + w - 13]) for (let y = 104, j = 0; y < Hh; y += 19, j++) {
+        pane(box(bx, y, 13, 13), [GOLD, robe, GREEN, PALE][(j + light) % 4], 1.8);
+        pane(box(bx, y + 13, 13, 6), PALE, 1.4);
+      }
+      // a gilded canopy over the saint
+      const sy = 214;
+      pane(poly([[cx - 40, sy], [cx - 40, sy - 22], [cx - 24, sy - 34], [cx, sy - 74], [cx + 24, sy - 34], [cx + 40, sy - 22], [cx + 40, sy], [cx + 26, sy - 14], [cx, sy - 30], [cx - 26, sy - 14]]), GOLD, 2.6);
+      pane(disc(cx, sy - 42, 6), RED, 1.8);
+      for (const s of [-1, 1]) pane(poly([[cx + s * 32, sy - 26], [cx + s * 38, sy - 52], [cx + s * 44, sy - 26]]), PALE, 2);
+      // the saint: halo, face, mantle over a robe, something in the hand
+      pane(disc(cx, 236, 19), light ? SKY : GOLD, 2.6);
+      pane(poly([[cx - 13, 253], [cx + 13, 253], [cx + 27, 276], [cx + 31, 330], [cx + 26, 386], [cx - 26, 386], [cx - 31, 330], [cx - 27, 276]]), robe, 3);
+      pane(poly([[cx - 8, 262], [cx + 8, 262], [cx + 13, 384], [cx - 13, 384]]), lining, 2.4);
+      for (const s of [-1, 1]) {
+        pane(poly([[cx + s * 26, 276], [cx + s * 32, 322], [cx + s * 6, 312], [cx + s * 8, 300], [cx + s * 19, 302]]), robe, 2.2);
+        pane(poly([[cx + s * 14, 330], [cx + s * 29, 336], [cx + s * 25, 384], [cx + s * 16, 384]]), robe, 1.8);
+      }
+      pane(box(cx - 13, 290, 26, 5), GOLD, 1.6);
+      pane(disc(cx, 238, 9.5, 12), SKIN, 2);
+      pane(() => { g.ellipse(cx, 230, 10, 8, 0, Math.PI, T); g.closePath(); }, light ? '#7a4a1e' : PALE, 1.8);
+      if (light) pane(poly([[cx - 7, 243], [cx + 7, 243], [cx + 4, 258], [cx, 262], [cx - 4, 258]]), PALE, 1.6);
+      g.fillStyle = '#2a1a12';
+      for (const s of [-1, 1]) g.fillRect(cx + s * 4 - 1.2, 236, 2.4, 1.8);
+      for (const s of [-1, 1]) pane(disc(cx + s * 6, 308, 5), SKIN, 1.6);
+      if ((seed + light) % 2) {
+        // a saltire: Andrew
+        pane(poly([[cx - 26, 290], [cx - 20, 284], [cx + 26, 338], [cx + 20, 344]]), PALE, 2);
+        pane(poly([[cx + 26, 290], [cx + 20, 284], [cx - 26, 338], [cx - 20, 344]]), PALE, 2);
+      } else {
+        // a crook and a book: Giles, who'd a deer as well but there was no room
+        pane(box(cx + 30, 246, 4, 140), GOLD, 1.6);
+        g.strokeStyle = '#0b0a0c';
+        g.lineWidth = 8;
+        g.beginPath();
+        g.arc(cx + 25, 246, 7, Math.PI * 0.9, T);
+        g.stroke();
+        g.strokeStyle = GOLD;
+        g.lineWidth = 4;
+        g.stroke();
+        pane(box(cx - 13, 300, 17, 21), RED, 2);
+      }
+      for (const s of [-1, 1]) pane(poly([[cx + s * 3, 386], [cx + s * 15, 386], [cx + s * 18, 393], [cx + s * 3, 393]]), PALE, 1.6);
+      pane(box(cx - 44, 394, 88, 13), PALE, 2.4);
+      g.fillStyle = '#2a1a12';
+      for (let x = cx - 38; x < cx + 36; x += 5 + r() * 3) g.fillRect(x, 398, 2, 5.5);
+      // a roundel underneath
+      const my = 458;
+      pane(disc(cx, my, 41), GOLD, 3);
+      pane(disc(cx, my, 33), SKY, 2.4);
+      const what = (seed + light * 2) % 3;
+      if (what === 0) {
+        // a boat on the Forth
+        pane(poly([[cx - 31, my + 11], [cx + 31, my + 11], [cx + 20, my + 27], [cx - 20, my + 27]]), DEEP, 1.8);
+        pane(poly([[cx - 22, my + 3], [cx + 22, my + 3], [cx + 13, my + 15], [cx - 13, my + 15]]), '#8a4f22', 2);
+        pane(poly([[cx, my - 27], [cx + 19, my], [cx, my]]), PALE, 1.8);
+        pane(poly([[cx - 3, my - 21], [cx - 3, my], [cx - 17, my]]), RED, 1.8);
+      } else if (what === 1) {
+        // the castle on its rock
+        pane(poly([[cx - 31, my + 11], [cx - 13, my], [cx + 13, my], [cx + 31, my + 11], [cx + 20, my + 27], [cx - 20, my + 27]]), GREEN, 2);
+        pane(poly([[cx - 17, my + 2], [cx - 17, my - 13], [cx - 8, my - 13], [cx - 8, my - 24], [cx + 8, my - 24], [cx + 8, my - 13], [cx + 17, my - 13], [cx + 17, my + 2]]), PALE, 2);
+        pane(box(cx - 4, my - 9, 8, 11), RED, 1.6);
+      } else {
+        // a thistle
+        pane(box(cx - 2.5, my + 2, 5, 25), GREEN, 1.8);
+        for (const s of [-1, 1]) pane(poly([[cx + s * 3, my + 18], [cx + s * 24, my + 3], [cx + s * 15, my + 19]]), GREEN, 1.8);
+        pane(disc(cx, my - 1, 11, 10), '#5b8f3a', 2);
+        pane(poly([[cx - 14, my - 25], [cx - 7, my - 18], [cx, my - 28], [cx + 7, my - 18], [cx + 14, my - 25], [cx + 9, my - 7], [cx - 9, my - 7]]), PURPLE, 2);
+      }
+      g.restore();
+      g.lineWidth = 5;
+      g.strokeStyle = '#0b0a0c';
+      g.beginPath();
+      g.moveTo(x0, Hh);
+      g.lineTo(x0, spring);
+      g.quadraticCurveTo(x0 + 4, tip + 26, cx, tip);
+      g.quadraticCurveTo(x0 + w - 4, tip + 26, x0 + w, spring);
+      g.lineTo(x0 + w, Hh);
+      g.stroke();
+    }
+    // the bars that hold it all in
+    g.fillStyle = '#0b0a0c';
+    for (const y of [290 - 82, 278 + 7, 340, 410]) g.fillRect(0, y, W, 2.4);
+    weather(g, W, Hh, 'fine', 0.22);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
     return t;
   });
 }

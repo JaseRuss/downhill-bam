@@ -6,13 +6,14 @@ import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { clockTex, heartTex, saltireTex, signTex, stainedGlassTex, checkerTex } from '../art/Textures';
+import { caskHeadTex, heartTex, saltireTex, signTex, checkerTex } from '../art/Textures';
 import { H, HALF_STREET, START_S, FINISH_S, baseH, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
 import { staticBox, tenement } from './Buildings';
-import { barrel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
+import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { buildHuman } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
+import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
 
@@ -48,6 +49,24 @@ const once = (fn: () => void) => {
     }
   };
 };
+/** Lean a road group that runs `len` along the street to follow the slope at `u`. */
+export function pitch(g: THREE.Object3D, s: number, u: number, len: number) {
+  g.rotation.order = 'YXZ';
+  g.rotation.x = Math.atan2(H(s - len / 2, u) - H(s + len / 2, u), len);
+  return g;
+}
+/** Run up a flag at `at` (its hoist) in a road group, flying towards local `yaw`. It only ripples while somebody's looking. */
+export function hoist(at: THREE.Group, map: THREE.Texture, w: number, h: number, pos: [number, number, number], yaw = 0) {
+  const f = F.flag(map, w, h);
+  f.mesh.onBeforeRender = () => f.wave(performance.now() / 1000 + pos[1]);
+  const g = new THREE.Group();
+  g.position.copy(at.position);
+  g.quaternion.copy(at.quaternion);
+  f.mesh.position.set(...pos);
+  f.mesh.rotation.y = yaw;
+  g.add(f.mesh);
+  G.scene.add(g);
+}
 /** Banner of crenellations along the top of a wall in a group. */
 function crenellate(g: THREE.Group, x: number, y: number, z0: number, z1: number, depth: number, mat: THREE.Material, alongX = false) {
   for (let z = z0; z < z1; z += 1.2) {
@@ -56,8 +75,11 @@ function crenellate(g: THREE.Group, x: number, y: number, z0: number, z1: number
   }
 }
 
-/** A static ramp from (sA, ground) up to (sB, ground + rise). */
-export function staticRamp(sA: number, sB: number, u0: number, u1: number, rise: number, mat: THREE.Material) {
+/**
+ * A static ramp from (sA, ground) up to (sB, ground + rise). `deck` builds what you see of it from the
+ * slab's half-width and length: centred, 0.25 thick, running up its own +Z.
+ */
+export function staticRamp(sA: number, sB: number, u0: number, u1: number, rise: number, deck: (hw: number, len: number) => THREE.Object3D) {
   const um = (u0 + u1) / 2, hw = Math.abs(u1 - u0) / 2;
   const yA = H(sA, um), yB = H(sB, um) + rise;
   const len = Math.hypot(sB - sA, yB - yA);
@@ -71,7 +93,7 @@ export function staticRamp(sA: number, sB: number, u0: number, u1: number, rise:
     RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z).setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w }),
   );
   G.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hw, th / 2, len / 2).setFriction(0.6), body);
-  const m = bx(hw * 2, th, len, mat);
+  const m = deck(hw, len);
   m.position.copy(center);
   m.quaternion.copy(quat);
   add(m);
@@ -83,7 +105,7 @@ export function staticRamp(sA: number, sB: number, u0: number, u1: number, rise:
  * you need to get airborne for. Chevron side boards and a sign make it obvious.
  */
 export function kicker(sEnd: number, u: number, len: number, height: number, signText: string[], hw = 0.95) {
-  staticRamp(sEnd - len, sEnd, u - hw, u + hw, height, M.planks());
+  staticRamp(sEnd - len, sEnd, u - hw, u + hw, height, F.rampDeck);
   const chev = M.stripes('#f2c14e', '#161616');
   const top = H(sEnd, u) + height;
   // chevron boards along both sides, following the slope
@@ -98,20 +120,12 @@ export function kicker(sEnd: number, u: number, len: number, height: number, sig
   }
   // beer crates holding up the high end
   const cg = roadGroup(sEnd - 0.35, u, 0);
-  for (let x = -hw + 0.4; x <= hw - 0.39; x += 0.55) {
-    const n = Math.max(1, Math.floor(height / 0.3));
-    for (let k = 0; k < n; k++) cg.add(bx(0.5, 0.28, 0.4, color(k % 2 ? 0x2b6a3a : 0xb22222, 0.7), x, 0.14 + k * 0.3, 0));
-  }
+  cg.add(F.crateStack(hw, height * (1 - 0.35 / len) - 0.06));
   add(cg);
-  // the sign: a board on a post beside the run-up
+  // the sign: a board on a stake beside the run-up
   const signU = u + (u >= 0 ? -1 : 1) * (hw + 0.65); // beside the run-up, never in it
   const sg = roadGroup(sEnd - len - 1.5, signU, 0);
-  sg.add(cyl(0.04, 0.04, 1.6, M.wood(28, 30, 2), 0, 0.8, 0, 8));
-  const face = mapMat(signTex(signText, '#f2c14e', '#161616', 256, 160));
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.04), [M.wood(28, 30, 2), M.wood(28, 30, 2), M.wood(28, 30, 2), M.wood(28, 30, 2), M.wood(28, 30, 2), face]);
-  board.position.y = 1.65;
-  board.rotation.y = Math.PI; // face uphill, towards the player
-  sg.add(board);
+  sg.add(F.stakeSign(signTex(signText, '#f2c14e', '#161616', 256, 160)));
   add(sg);
   staticBox(sEnd - len - 1.5, signU, H(sEnd - len - 1.5, signU) + 0.8, 0.05, 0.8, 0.05);
 }
@@ -135,12 +149,7 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
   const g = roadGroup(s0, 0, 0);
   g.position.y = baseH(s0) - 0.5;
   g.add(LM.gatehouseModel());
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.9), new THREE.MeshStandardMaterial({ map: saltireTex(), side: THREE.DoubleSide }));
-  const flagGroup = roadGroup(s0, 0, 0);
-  flagGroup.position.y = baseH(s0) - 0.5;
-  flag.position.set(1.55, 20, -1);
-  flagGroup.add(flag);
-  G.scene.add(flagGroup);
+  hoist(g, saltireTex(), 3, 1.9, [0.05, 20, -1]);
   // castle rock & keep looming behind
   if (opts.castle !== false) {
     const dark = color(0x5a554d, 0.95);
@@ -154,9 +163,6 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
   floodlight(g, 0xffa860, 1.5, 15);
   add(g);
   staticBox(s0, 0, baseH(s0) + 6, 15, 7, 2);
-  G.updaters.push((dt) => {
-    flag.rotation.y = Math.sin(performance.now() / 500) * 0.15;
-  });
 
   // One O'Clock Gun
   const cg = roadGroup(-30, -6.6, 0);
@@ -172,13 +178,7 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
     post.position.x = x;
     bg.add(post);
   }
-  const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.4, 1.3),
-    new THREE.MeshStandardMaterial({ map: signTex(['THE ROYAL MILE · 0.0 MILES · NAE BRAKES'], '#14284a', '#f2c14e', 1024, 128), side: THREE.DoubleSide }),
-  );
-  banner.position.set(0, 4.8, 0);
-  banner.rotation.y = Math.PI;
-  bg.add(banner);
+  bg.add(F.bannerModel(-7.3, 7.3, 5.3, signTex(['THE ROYAL MILE · 0.0 MILES · NAE BRAKES'], '#14284a', '#f2c14e', 1024, 96), { by: 4.6, bw: 13.8, bh: 1.25, ropes: 0.1 }));
   add(bg);
   for (const side of [-1, 1]) staticBox(-4, side * 7.3, baseH(-4) + 2.7, 0.12, 2.7, 0.12);
 }
@@ -190,9 +190,7 @@ export function whiskyPyramid(s: number, u: number) {
   tenement(36, 20, 1, 18, 4242, 'THE AULD SCUNNER WHISKY EXPERIENCE');
   // giant barrel sign over the door
   const sg = roadGroup(46, HALF_STREET - 1.2, 4.5);
-  const big = cyl(1.1, 1.1, 1.8, M.barrel(), 0, 0, 0, 18);
-  big.rotation.x = Math.PI / 2;
-  sg.add(big);
+  sg.add(F.caskSignModel(barrelModel(), -1.2, caskHeadTex()));
   add(sg);
   const barrels: Part[] = [];
   const rows = 5, gap = 0.7;
@@ -271,31 +269,36 @@ export function piperAndTartan(s: number) {
     const tartans = ['red', 'green', 'blue', 'dress'] as const;
     if (i % 2 === 0) mannequin(ss + 0.3, -6.8, tartans[i % 4]);
   }
-  // canopy over the window display
-  const cg = roadGroup(s - 1, -6.6, 3.1);
-  cg.add(bx(1.0, 0.08, 14.5, M.stripes('#1b4f9c', '#f4ecd8'), 0, 0, 0));
+  // the window display's sill and head, and an awning over it
+  const cg = pitch(roadGroup(s - 1, -6.25, 0), s - 1, -6.25, 14.4);
+  cg.add(F.displayFrame(14.3, 3.02, 0x5a1620));
+  const aw = F.awningModel(14.6, 1.6, '#1b4f9c', '#f4ecd8', 0.14);
+  aw.position.set(1.35, 3.27, 0);
+  cg.add(aw);
   add(cg);
 
   // tartan bolts on a cart
   const cart = G.destruction.add(toWorld(s + 5, -5.6, 0.45), theta(s), [0.45, 0.3, 0.9], {
-    mat: M.wood(30, 35, 8), density: 300, release: 30, fracture: [2, 1, 3], fractureLoad: 140, points: 60, label: 'Tartan Cart',
+    visual: F.handcartModel(), pieceMat: M.wood(30, 35, 8), density: 300, release: 30, fracture: [2, 1, 3], fractureLoad: 140, points: 60, label: 'Tartan Cart',
   });
   const names = ['red', 'green', 'blue', 'dress', 'red'] as const;
   for (let i = 0; i < 5; i++) {
     const p = toWorld(s + 4.3 + i * 0.35, -5.6, 0.9);
     G.destruction.add(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, theta(s), Math.PI / 2)), [0.14, 0.42, 0.14], {
-      shape: 'cyl', mat: M.tartan(names[i]), dynamic: true, density: 200, points: 40, label: 'Tartan Bolt', sound: 'soft', supports: [cart],
+      shape: 'cyl', visual: F.tartanBoltModel(names[i]), dynamic: true, density: 200, points: 40, label: 'Tartan Bolt', sound: 'soft', supports: [cart],
     });
   }
 
   // the piper, on his plinth, playing since 6am
-  const plinthMat = M.stone(34, 58, 3);
-  G.destruction.add(toWorld(s + 2, -3.4, 0.3), theta(s), [0.6, 0.3, 0.6], { mat: plinthMat, density: 700, release: 2, sound: 'stone', retain: 0.8 });
+  const plinth = new THREE.Group(), block = F.plinthModel(1.2, 0.6, 0xc9b691, { step: false, panels: false });
+  block.position.y = -0.3;
+  plinth.add(block);
+  G.destruction.add(toWorld(s + 2, -3.4, 0.3), theta(s), [0.6, 0.3, 0.6], { visual: plinth, density: 700, release: 2, sound: 'stone', retain: 0.8 });
   const piper = G.crowd.tourist(s + 2, -3.4, 'piper', 0.62);
   // busking hat with coins
   const hat = roadGroup(s + 2.9, -3.0, 0.05);
-  hat.add(cyl(0.2, 0.16, 0.1, M.black()));
-  for (let i = 0; i < 6; i++) hat.add(cyl(0.03, 0.03, 0.01, M.gold(), (Math.random() - 0.5) * 0.2, 0.06, (Math.random() - 0.5) * 0.2, 8));
+  hat.position.y -= 0.05;
+  hat.add(F.buskingHatModel());
   add(hat);
   return piper;
 }
@@ -395,10 +398,10 @@ export function stGiles() {
     },
   });
   // works sign
-  const ws = roadGroup(141, 8.6, 1.2);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.9), mapMat(signTex(['RESTORATION WORKS', 'DO NOT TOUCH THE POLES'], '#f2c14e', '#111', 384, 144)));
-  sign.rotation.y = Math.PI / 2;
-  ws.add(sign);
+  const ws = roadGroup(141, 7.9, 0);
+  const works = F.siteSign(signTex(['RESTORATION WORKS', 'DO NOT TOUCH THE POLES'], '#f2c14e', '#111', 384, 144), 2.4, 0.9, 0, 1.25);
+  works.rotation.y = -0.55;
+  ws.add(works);
   add(ws);
 
   return crown;
@@ -409,7 +412,6 @@ export function stGiles() {
 // =====================================================================
 export function adamSmith(s: number, u: number) {
   const bronze = color(0x55684f, 0.42, 0.7);
-  const granite = M.stone(20, 46, 41);
   const plinthH = 2.4;
   // the figure: a 2.4 m bronze in his academic gown, lecturing, book under his arm
   const rig = buildHuman({
@@ -420,7 +422,7 @@ export function adamSmith(s: number, u: number) {
   rig.elbowR.rotation.z = 0.5;
   rig.shoulderL.rotation.set(-0.15, 0, 0.5);
   rig.elbowL.rotation.z = 1.4;
-  const book = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.24), bronze);
+  const book = F.bookModel(bronze);
   book.position.set(0.05, -0.3, 0.05);
   rig.elbowL.add(book);
   rig.head.rotation.z = -0.15;
@@ -428,12 +430,11 @@ export function adamSmith(s: number, u: number) {
   rig.root.position.y = -1.2; // centred on the part
   fig.add(rig.root);
   // his beehive (it's on the real statue, honest) and a plough
-  const hive = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), bronze);
-  hive.position.set(-0.35, -1.0, 0.45);
+  const hive = F.skepModel(bronze);
+  hive.position.set(-0.35, -1.2, 0.45);
   fig.add(hive);
-  const plough = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.08), bronze);
-  plough.position.set(-0.2, -1.1, -0.45);
-  plough.rotation.z = 0.3;
+  const plough = F.ploughModel(bronze);
+  plough.position.set(-0.15, -1.08, -0.45);
   fig.add(plough);
   // face the street
   const yaw = theta(s); // figure +X points towards -u (the street)
@@ -444,13 +445,9 @@ export function adamSmith(s: number, u: number) {
 
   // the granite plinth, with a plaque
   const pg = roadGroup(s, u, 0);
-  pg.add(bx(1.6, plinthH, 1.6, granite, 0, plinthH / 2, 0));
-  pg.add(bx(1.9, 0.25, 1.9, granite, 0, plinthH - 0.05, 0));
-  const plaque = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.2, 0.7),
-    mapMat(signTex(['ADAM SMITH', '1723 – 1790', 'FATHER OF ECONOMICS', 'value subject to market forces'], '#7a5c1e', '#f2dc98', 256, 160, 'Georgia')),
-  );
-  plaque.position.set(0.81, 1.3, 0); // street side (+X local = -u)
+  pg.add(F.plinthModel(1.6, plinthH, 0xa89a94));
+  const plaque = F.plaqueModel(signTex(['ADAM SMITH', '1723 – 1790', 'FATHER OF ECONOMICS', 'value subject to market forces'], '#7a5c1e', '#f2dc98', 256, 160, 'Georgia'), 0.98, 0.61);
+  plaque.position.set(0.755, 1.24, 0); // street side (+X local = -u)
   plaque.rotation.y = Math.PI / 2;
   pg.add(plaque);
   add(pg);
@@ -559,54 +556,39 @@ export function fringeStage() {
   const s0 = 290, s1 = 300, u0 = -7.3, u1 = -2.2;
   const deckH = 1.1;
   const um = (u0 + u1) / 2;
-  const deckMat = M.planks();
   const dg = roadGroup((s0 + s1) / 2, um, 0);
   const deckTop = H(s0, um) + deckH;
   const bottom = H(s1, um) - 0.2;
   dg.position.y = bottom;
   const hh = deckTop - bottom;
-  dg.add(bx(u1 - u0, hh, s1 - s0, [M.black(), M.black(), deckMat, M.black(), M.black(), M.black()], 0, hh / 2, 0));
-  // skirt with festival posters
-  const poster = mapMat(signTex(['FRINGE 2026', '3,412 SHOWS', 'AUDIENCE: 4'], '#e63946', '#fff', 256, 256));
-  const p1 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), poster);
-  p1.position.set(-(u1 - u0) / 2 - 0.01, hh - 0.6, 0);
-  p1.rotation.y = -Math.PI / 2;
-  dg.add(p1);
+  dg.add(F.stageModel(u1 - u0, s1 - s0, hh));
   add(dg);
   staticBox((s0 + s1) / 2, um, bottom + hh / 2, (u1 - u0) / 2, hh / 2, (s1 - s0) / 2);
   // ramp up onto the stage
   // the ramp's top edge meets the deck exactly (the deck straddles the kerb, so measure both at the ramp's centre line)
   const rampU = (u0 + u1 + 0.3) / 2;
-  staticRamp(s0 - 7, s0 + 0.15, u0, u1 + 0.3, deckTop - H(s0 + 0.15, rampU) + 0.02, M.planks());
+  staticRamp(s0 - 7, s0 + 0.15, u0, u1 + 0.3, deckTop - H(s0 + 0.15, rampU) + 0.02, F.rampDeck);
 
   const parts: Part[] = [];
   const fopts = { points: 120, label: 'Fringe Stage' };
   // speaker stacks
-  const spk = (s: number, u: number, y: number) => {
-    const v = new THREE.Group();
-    v.add(bx(0.7, 1.0, 0.6, M.black()));
-    for (const yy of [-0.2, 0.25]) {
-      const cone_ = new THREE.Mesh(new THREE.CircleGeometry(yy < 0 ? 0.24 : 0.12, 16), color(0x333333, 0.4));
-      cone_.position.set(0, yy, 0.31);
-      v.add(cone_);
-    }
-    return G.destruction.add(toWorldAbs(s, u, y + 0.5, new THREE.Vector3()), q(s, Math.PI), [0.35, 0.5, 0.3], { visual: v, dynamic: true, density: 150, sound: 'wood', ...fopts });
-  };
+  const spk = (s: number, u: number, y: number) =>
+    G.destruction.add(toWorldAbs(s, u, y + 0.5, new THREE.Vector3()), q(s, Math.PI), [0.35, 0.5, 0.3], { visual: F.speakerModel(), dynamic: true, density: 150, sound: 'wood', ...fopts });
   for (const [s, u] of [[s0 + 0.6, -6.6], [s1 - 0.6, -6.6], [s1 - 0.6, -2.9]]) {
     const a = spk(s, u, deckTop + 0.01);
     parts.push(a);
     parts.push(spk(s, u, deckTop + 1.02));
   }
   // truss + banner
-  const postA = G.destruction.add(toWorldAbs(s0 + 1, -2.5, deckTop + 2, new THREE.Vector3()), 0, [0.1, 2, 0.1], { mat: M.steel(), density: 800, release: 10, sound: 'metal', ...fopts });
-  const postB = G.destruction.add(toWorldAbs(s1 - 1, -2.5, deckTop + 2, new THREE.Vector3()), 0, [0.1, 2, 0.1], { mat: M.steel(), density: 800, release: 10, sound: 'metal', ...fopts });
+  const postA = G.destruction.add(toWorldAbs(s0 + 1, -2.5, deckTop + 2, new THREE.Vector3()), 0, [0.1, 2, 0.1], { visual: F.stagePostModel(), density: 800, release: 10, sound: 'metal', ...fopts });
+  const postB = G.destruction.add(toWorldAbs(s1 - 1, -2.5, deckTop + 2, new THREE.Vector3()), 0, [0.1, 2, 0.1], { visual: F.stagePostModel(), density: 800, release: 10, sound: 'metal', ...fopts });
   const beam = G.destruction.add(toWorldAbs((s0 + s1) / 2, -2.5, deckTop + 4.05, new THREE.Vector3()), q((s0 + s1) / 2), [0.12, 0.12, (s1 - s0) / 2 - 0.9], {
-    mat: M.steel(), density: 800, release: 30, supports: [postA, postB], sound: 'metal', ...fopts,
+    visual: F.lightBarModel(s1 - s0 - 1.8), density: 800, release: 30, supports: [postA, postB], sound: 'metal', ...fopts,
   });
   const bv = new THREE.Group();
-  const bannerMat = new THREE.MeshStandardMaterial({ map: signTex(['TONIGHT: "OCH AYE THE NOO" — A ONE-MIME SHOW'], '#3d2a5a', '#f2c14e', 1024, 128), side: THREE.DoubleSide });
-  const bp = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.0), bannerMat);
-  bp.rotation.y = -Math.PI / 2;
+  const bp = F.cloth(signTex(['TONIGHT: "OCH AYE THE NOO" — A ONE-MIME SHOW'], '#3d2a5a', '#f2c14e', 1024, 128), 7.6, 1.0, { sag: 0.05, billow: 0.05 });
+  // facing the street, which is -X on this side
+  bp.rotation.y = Math.PI / 2;
   bv.add(bp);
   parts.push(postA, postB, beam);
   parts.push(G.destruction.add(toWorldAbs((s0 + s1) / 2, -2.48, deckTop + 3.35, new THREE.Vector3()), q((s0 + s1) / 2), [0.03, 0.5, 3.8], {
@@ -617,11 +599,7 @@ export function fringeStage() {
   // the audience (and their plastic chairs) just past the stage
   for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
     const s = s1 + 3 + r * 1.3, u = -6 + c * 1.3;
-    const ch = new THREE.Group();
-    ch.add(bx(0.45, 0.05, 0.45, color(0xe63946, 0.6), 0, 0, 0));
-    ch.add(bx(0.45, 0.45, 0.05, color(0xe63946, 0.6), 0, 0.25, -0.2));
-    for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) ch.add(bx(0.03, 0.45, 0.03, M.white(), x, -0.24, z));
-    G.destruction.add(toWorld(s, u, 0.47), q(s, Math.PI), [0.23, 0.47, 0.23], { visual: ch, dynamic: true, density: 60, points: 30, label: 'Plastic Chair', sound: 'soft' });
+    G.destruction.add(toWorld(s, u, 0.47), q(s, Math.PI), [0.23, 0.47, 0.23], { visual: F.plasticChairModel([0xe63946, 0xf2efe8, 0x2f7d4f][(r + c * 2) % 3]), dynamic: true, density: 60, points: 30, label: 'Plastic Chair', sound: 'soft' });
   }
   G.crowd.tourist(s1 + 3.2, -4.7);
   G.crowd.tourist(s1 + 4.5, -3.4);
@@ -664,16 +642,16 @@ function stall(s: number, u: number, kind: 'haggis' | 'scarf' | 'fudge', title: 
   // sign
   const sg = new THREE.Group();
   const sm = mapMat(signTex([title], '#14284a', '#f2c14e', 256, 64));
-  const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), sm);
-  sp.rotation.y = u > 0 ? -Math.PI / 2 : Math.PI / 2;
-  sg.add(sp);
+  const board = F.shopBoard(1.6, 0.4, sm);
+  board.rotation.y = u > 0 ? -Math.PI / 2 : Math.PI / 2;
+  sg.add(board);
   G.destruction.add(off(u > 0 ? 0.88 : -0.88, 2.0, 0), qy, [0.02, 0.2, 0.8], { visual: sg, density: 100, release: 20, supports: [canopy], sound: 'wood' });
   const goods: Part[] = [];
   for (let i = 0; i < 6; i++) {
     const p = off((Math.random() - 0.5) * 0.8, 1.06, -0.6 + i * 0.24);
     if (kind === 'haggis') goods.push(haggis(p));
-    else if (kind === 'scarf') goods.push(G.destruction.add(p, qy, [0.15, 0.08, 0.1], { mat: M.tartan((['red', 'green', 'blue', 'dress'] as const)[i % 4]), dynamic: true, density: 150, points: 20, label: 'Scarf', sound: 'soft' }));
-    else goods.push(G.destruction.add(p, qy, [0.1, 0.06, 0.1], { mat: color([0xf3d9a4, 0xd9a066, 0x7b4a2a][i % 3], 0.6), dynamic: true, density: 400, points: 20, label: 'Fudge', sound: 'soft' }));
+    else if (kind === 'scarf') goods.push(G.destruction.add(p, qy, [0.15, 0.08, 0.1], { visual: F.scarfModel((['red', 'green', 'blue', 'dress'] as const)[i % 4]), dynamic: true, density: 150, points: 20, label: 'Scarf', sound: 'soft' }));
+    else goods.push(G.destruction.add(p, qy, [0.1, 0.06, 0.1], { visual: F.fudgeModel([0xf3d9a4, 0xd9a066, 0x7b4a2a][i % 3]), dynamic: true, density: 400, points: 20, label: 'Fudge', sound: 'soft' }));
   }
   return { posts, canopy, counter, goods };
 }
@@ -685,7 +663,7 @@ function phoneBox(s: number, u: number) {
   const off = (x: number, y: number, z: number) => new THREE.Vector3(-x, y, z).applyQuaternion(qy).add(ctr);
   const posts: Part[] = [];
   for (const [x, z] of [[-0.48, -0.48], [0.48, -0.48], [-0.48, 0.48], [0.48, 0.48]]) {
-    posts.push(G.destruction.add(off(x, 1.25, z), qy, [0.06, 1.25, 0.06], { mat: red, density: 2000, release: 30, sound: 'metal', points: 300, label: 'Phone Box', retain: 0.85 }));
+    posts.push(G.destruction.add(off(x, 1.25, z), qy, [0.06, 1.25, 0.06], { visual: F.phoneBoxPostModel(), density: 2000, release: 30, sound: 'metal', points: 300, label: 'Phone Box', retain: 0.85 }));
   }
   // the roof: a shallow dome over a signboard frieze
   const rv = model('phoneroof', () => {
@@ -711,14 +689,11 @@ function phoneBox(s: number, u: number) {
       mat: M.glass(), glass: true, density: 300, release: 20, fracture: [3, 5, 1], fractureLoad: 20, points: 80, label: 'Phone Box', retain: 0.92, shadow: false,
     });
     // glazing bars
-    const bars = new THREE.Group();
-    for (let k = 0; k < 6; k++) bars.add(bx(0.8, 0.03, 0.03, red, 0, -0.9 + k * 0.36, 0));
-    bars.position.copy(off(x * 1.04, 1.25, z * 1.04));
-    bars.quaternion.copy(pq);
-    G.destruction.add(bars.position.clone(), pq, [0.4, 0.9, 0.02], { visual: bars, density: 500, release: 15, supports: posts, sound: 'metal' });
+    const at = off(x * 1.04, 1.25, z * 1.04);
+    G.destruction.add(at, pq, [0.4, 0.9, 0.02], { visual: F.phoneBoxSideModel(), density: 500, release: 15, supports: posts, sound: 'metal' });
   }
   // the phone inside
-  G.destruction.add(off(0, 1.3, 0), qy, [0.12, 0.18, 0.1], { mat: M.black(), dynamic: true, density: 600, sound: 'metal' });
+  G.destruction.add(off(0, 1.3, 0), qy, [0.12, 0.18, 0.1], { visual: F.telephoneModel(), dynamic: true, density: 600, sound: 'metal' });
 }
 
 export function tronKirk() {
@@ -762,12 +737,9 @@ export function tronKirk() {
 export function worldsEnd(s: number) {
   tenement(s - 10, 18, -1, 15, 1513, "THE WORLD'S END · PUB · EST. 1513");
   // pub sign
-  const ps = roadGroup(s - 3, -(HALF_STREET + 0.9), 3.6);
-  const psm = mapMat(signTex(["THE", "WORLD'S", 'END'], '#1e1e1e', '#e8c45a', 128, 160, 'Georgia'));
-  ps.add(bx(1.0, 1.25, 0.06, [M.black(), M.black(), M.black(), M.black(), psm, psm]));
-  ps.add(bx(1.6, 0.06, 0.06, M.black(), 0.5, 0.75, 0));
+  const ps = roadGroup(s - 3, -HALF_STREET, 4.3);
+  ps.add(F.hangingSign(signTex(['THE', "WORLD'S", 'END'], '#1e1e1e', '#e8c45a', 128, 160, 'Georgia')));
   add(ps);
-  const mats = [M.stone(30, 44, 61), M.stone(26, 38, 62), M.stone(34, 50, 63)];
   const bw = 0.6, bh = 0.3, rows = 6;
   const bricks: Part[] = [];
   const half = HALF_STREET - 0.05;
@@ -781,18 +753,18 @@ export function worldsEnd(s: number) {
       const ground = H(s, uu);
       bricks.push(
         G.destruction.add(toWorldAbs(s, uu, ground + bh / 2 + r * bh + 0.004 + r * 0.002, new THREE.Vector3()), theta(s), [w / 2 - 0.004, bh / 2, 0.15], {
-          mat: mats[(r * 7 + Math.round(x * 3)) % 3], dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
+          visual: F.rubbleModel(w - 0.008, bh, 0.3, r * 7 + Math.round((x + half) * 3), r === rows - 1), dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
         }),
       );
     }
   }
-  // brass plaque
-  const pl = roadGroup(s - 0.3, 0, 1.2);
-  const plm = mapMat(signTex(['FLODDEN WALL 1513', 'PLEASE DO NOT DRIVE INTO'], '#8a6a1a', '#1e1e1e', 256, 96, 'Georgia'));
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.38), plm);
-  plate.rotation.y = Math.PI;
-  pl.add(plate);
-  add(pl);
+  // the bronze plaque's bolted to a stone in the middle, and goes wherever that goes
+  const mid = toWorld(s, 0, 1.2);
+  const held = bricks.reduce((a, b) => (b.mesh.position.distanceToSquared(mid) < a.mesh.position.distanceToSquared(mid) ? b : a));
+  const plaque = F.plaqueModel(signTex(['FLODDEN WALL 1513', 'PLEASE DO NOT DRIVE INTO'], '#7a5c1e', '#f2dc98', 256, 96, 'Georgia'), 1.0, 0.38);
+  plaque.position.z = -0.18;
+  plaque.rotation.y = Math.PI;
+  held.mesh.add(plaque);
   let bonus = false;
   G.updaters.push(() => {
     if (bonus || !G.trolley.launched) return;
@@ -801,10 +773,6 @@ export function worldsEnd(s: number) {
       G.scoring.award('THROUGH THE WALL!', 1200, G.trolley.position.add(new THREE.Vector3(0, 2, 0)), true, 'wall');
       G.commentary.say('wall', true);
     }
-  });
-  // remove the plaque once the wall goes (it was stuck to it)
-  G.updaters.push(() => {
-    if (pl.parent && bricks.filter((b) => b.scored).length > 2) G.scene.remove(pl);
   });
 }
 
@@ -827,7 +795,7 @@ export function tolbooth(s: number) {
   kicker(cs - 2.9, cu, 2.8, 0.95, ['RAMP ↑', 'CLOCK', 'THE CLOCK']);
   const yC = H(cs, cu) + 3.2;
   const bracket = G.destruction.add(toWorldAbs(cs, (cu + front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front - cu) / 2, 0.06, 0.06], {
-    mat: M.black(), density: 3000, release: 25, sound: 'metal',
+    visual: F.clockBracketModel(front - cu), density: 3000, release: 25, sound: 'metal',
   });
   const cv = LM2.tolboothClockModel();
   G.destruction.add(toWorldAbs(cs, cu, yC, new THREE.Vector3()), theta(cs), [0.65, 0.65, 0.18], {
@@ -894,11 +862,7 @@ export function holyrood() {
   fl.position.copy(toWorld(FINISH_S, 0, 0.03));
   add(fl);
   const bg = roadGroup(FINISH_S, 0, 0);
-  for (const x of [-7.2, 7.2]) bg.add(cyl(0.12, 0.14, 6, M.metal(), x, 3, 0));
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), new THREE.MeshStandardMaterial({ map: signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), side: THREE.DoubleSide }));
-  banner.position.y = 5.4;
-  banner.rotation.y = Math.PI;
-  bg.add(banner);
+  bg.add(F.gantryModel(-7.2, 7.2, 6.35, signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), { by: 5.4, bw: 13.6, bh: 1.28 }));
   add(bg);
 
   // fountain in the forecourt
@@ -922,9 +886,7 @@ export function holyrood() {
   pg.position.y = baseH(ps) - 0.4;
   pg.add(LM2.palaceModel());
   floodlight(pg, 0xffb469, 1.9, 12);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.9), new THREE.MeshStandardMaterial({ map: saltireTex(), side: THREE.DoubleSide }));
-  flag.position.set(1.55, 22, 6);
-  pg.add(flag);
+  hoist(pg, saltireTex(), 3, 1.9, [0.05, 22, 6]);
   add(pg);
   staticBox(ps, 0, baseH(ps) + 8, 22, 8, 1);
 }

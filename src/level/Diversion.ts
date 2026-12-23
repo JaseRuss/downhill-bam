@@ -8,7 +8,7 @@ import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { chevronTex, clockTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
+import { chevronTex, clockTex, diversionTex, facadeTex, signTex, checkerTex, rng } from '../art/Textures';
 import { hiVis } from '../art/Accessories';
 import { carModel, diggerModel, tramModel } from '../art/Motors';
 import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
@@ -17,18 +17,19 @@ import { QUALITY } from '../core/Platform';
 import {
   MARKS, JOIN_S, HALF_ROAD, HALF_STREET, baseH, theta, toWorld, toWorldAbs, toRoad, roadGroup, right, forward, edgeL, edgeR, H,
 } from '../world/Road';
-import { backLand, buildStreet, guideWalls, sideStreet, tenement, staticBox, Reserved, SideStreetOpts, StreetStyle } from './Buildings';
+import { backLand, buildStreet, plainFronts, guideWalls, landFace, sideStreet, tenement, staticBox, Reserved, SideStreetOpts, StreetStyle } from './Buildings';
 import * as SP from './SetPieces';
-import { bx, cyl, cone, once, crenellate, stall, staticRamp, kicker } from './SetPieces';
+import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
 import { barrier, bench, bollard, communalBin, lampPost, aBoard, cone as coneProp, scaffold, yawQ } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { TOUR as RM_TOUR, TourInfo, Level, tourStops } from './RoyalMile';
 import { princesGardens, inGardens, GARDEN_START } from './Gardens';
 import { skooshCan } from '../props/Pickups';
 import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages';
-import { shopWindow } from '../art/Interiors';
+import { roomFor, shopWindow } from '../art/Interiors';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
+import * as F from '../art/Fixtures';
 import { Parts as MParts } from '../art/Model';
 import { UNIT, battlements, moulding, roof as aroof, sbox } from '../art/Architecture';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -116,11 +117,8 @@ function finishLine(s: number, text: string) {
   fl.position.copy(toWorld(s, (edgeR(s) - edgeL(s)) / 2, 0.03));
   add(fl);
   const bg = roadGroup(s, 0, 0);
-  for (const u of [-edgeL(s) + 0.4, edgeR(s) - 0.4]) bg.add(cyl(0.12, 0.14, 6, M.metal(), -u, 3, 0));
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.8, 1.3), new THREE.MeshStandardMaterial({ map: signTex([text], '#c4161c', '#fff', 1024, 96), side: THREE.DoubleSide }));
-  banner.position.set(-(edgeR(s) - edgeL(s)) / 2, 5.4, 0);
-  banner.rotation.y = Math.PI;
-  bg.add(banner);
+  const xa = -(edgeR(s) - 0.4), xb = edgeL(s) - 0.4;
+  bg.add(F.gantryModel(xa, xb, 6.35, signTex([text], '#c4161c', '#fff', 1024, 96), { by: 5.4, bw: xb - xa - 0.8, bh: 1.28 }));
   add(bg);
 }
 
@@ -130,9 +128,9 @@ function roadClosed(s: number, next: string) {
   const g = roadGroup(s, 0, 0);
   g.position.y = Math.min(baseH(s - 1), baseH(s + 1)) - 0.3;
   const w = el + er + 1.2;
-  const board = mapMat(signTex(['ROAD CLOSED', next], '#f2c14e', '#161616', 1024, 256));
-  g.add(bx(w, 3.4, 0.4, [M.planks(), M.planks(), M.planks(), M.planks(), M.planks(), board] as any, -(er - el) / 2, 1.7, 0));
-  for (let x = -el; x <= er; x += 2.4) g.add(bx(0.14, 3.6, 0.14, M.steel(), -x, 1.8, -0.3));
+  const board = F.hoardingModel(w, 3.4, signTex(['ROAD CLOSED', next], '#f2c14e', '#161616', 1024, 256));
+  board.position.x = -(er - el) / 2;
+  g.add(board);
   add(g);
   staticBox(s, (er - el) / 2, baseH(s) + 1.7, w / 2, 1.9, 0.3);
   // cones and barriers in front
@@ -330,27 +328,15 @@ function diversionJunction() {
   const peel = toWorld(RM_MOUTH[0], -edgeL(RM_MOUTH[0]), 0).sub(origin).dot(dir);
   blocked(RM_MOUTH[0], -1, 'ROYAL MILE', dir, RM_MOUTH[1] - RM_MOUTH[0], { origin, len: 70, start: { 1: peel }, joinU: -Road.U_MIN });
   // yellow diversion signs pointing right
-  const yellow = mapMat(signTex(['DIVERSION', '→ → →'], '#f2c14e', '#161616', 256, 160));
+  const yellow = signTex(['DIVERSION', '→ → →'], '#f2c14e', '#161616', 256, 160);
   for (const [s, u] of [[96, -5.8], [106, -6.2], [114, -5.6]] as [number, number][]) {
-    const g = new THREE.Group();
-    g.add(bx(1.3, 0.9, 0.04, [M.black(), M.black(), M.black(), M.black(), M.black(), yellow] as any, 0, 0.35, 0));
-    g.add(bx(0.04, 1.2, 0.04, M.steel(), 0, -0.5, 0));
-    G.destruction.add(toWorld(s, u, 1.1), theta(s), [0.65, 1.0, 0.1], { visual: g, dynamic: true, density: 60, points: 150, label: 'Diversion Sign', sound: 'metal' });
+    G.destruction.add(toWorld(s, u, 1.1), theta(s), [0.65, 1.0, 0.1], { visual: F.siteSign(yellow, 1.3, 0.9, 1.1, 0.35), dynamic: true, density: 60, points: 150, label: 'Diversion Sign', sound: 'metal' });
   }
   // the portaloo, occupied
   const ps = JOIN_S + 13, pu = -5.0;
-  const pv = new THREE.Group();
-  const blue = color(0x1b4f9c, 0.5);
-  pv.add(bx(1.2, 2.3, 1.2, blue));
-  pv.add(bx(1.3, 0.12, 1.3, color(0xdddddd, 0.6), 0, 1.2, 0));
-  const occ = mapMat(signTex(['OCCUPIED'], '#c4161c', '#fff', 128, 32));
-  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), occ);
-  tag.position.set(0.61, 0.2, 0);
-  tag.rotation.y = Math.PI / 2;
-  pv.add(tag);
   let tipped = false;
   G.destruction.add(toWorld(ps, pu, 1.16), theta(ps), [0.6, 1.15, 0.6], {
-    visual: pv, dynamic: true, density: 55, points: 800, label: 'Portaloo', sound: 'soft',
+    visual: F.portalooModel(), dynamic: true, density: 55, points: 800, label: 'Portaloo', sound: 'soft',
     onHit: (p) => {
       if (tipped) return;
       tipped = true;
@@ -376,35 +362,68 @@ function victoriaStreet() {
     const tint = VIC_TINTS[Math.floor(r() * VIC_TINTS.length)];
     const g = roadGroup(s + 3, -(e + 2.2), 0);
     g.position.y = baseH(s + 3) - 0.4;
-    g.add(bx(4.4, 4.8, 6.2, color(tint, 0.85), 0, 2.4, 0));
-    // shop window + name on the street face (+X local = towards the street for the left side)
-    const sm = mapMat(signTex([VIC_NAMES[Math.floor(r() * VIC_NAMES.length)]], '#1c1c1c', '#f2c14e', 512, 64));
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.6), sm);
-    sign.position.set(-2.22, 3.8, 0);
-    sign.rotation.y = -Math.PI / 2;
-    g.add(sign);
-    // a room behind the glass, same interior mapping as every other shopfront
-    const win = shopWindow(4.6, 2.0);
-    win.position.set(-2.215, 0.6, 0);
+    const i = Math.round((s - sA) / 6), d = i % 2 ? 1 : -1, name = VIC_NAMES[Math.floor(r() * VIC_NAMES.length)];
+    const paint = color(tint, 0.6), trim = color(new THREE.Color(tint).multiplyScalar(0.55).getHex(), 0.55), dark = color(0x1c1c1c, 0.6);
+    const X = -2.2, vp = new MParts();
+    vp.add(UNIT, color(tint, 0.85), [0, 2.4, 0], null, [4.4, 4.8, 6.2]);
+    // the window on one side: a panelled stall riser, a sill, and a room behind the glass
+    const wz = -d * 0.62, ww = 3.9;
+    const win = shopWindow(ww, 2.1, roomFor(name));
+    win.position.set(X - 0.015, 1.0, wz);
     win.rotation.y = -Math.PI / 2; // facing the street (local -x on this side)
     g.add(win);
-    // window frame
-    g.add(bx(0.06, 2.1, 0.08, color(0x1c1c1c, 0.6), -2.21, 1.6, -2.34));
-    g.add(bx(0.06, 2.1, 0.08, color(0x1c1c1c, 0.6), -2.21, 1.6, 2.34));
-    g.add(bx(0.06, 0.08, 4.76, color(0x1c1c1c, 0.6), -2.21, 0.58, 0));
-    // the terrace deck and railings
-    g.add(bx(4.6, 0.3, 6.3, M.stone(36, 58, 3), 0, 4.95, 0));
-    for (let z = -3; z < 3; z += 0.5) g.add(bx(0.04, 0.95, 0.04, M.black(), -2.25, 5.55, z));
-    g.add(bx(0.06, 0.06, 6.3, M.black(), -2.25, 6.02, 0));
-    // the buildings behind the terrace
-    g.add(bx(8, 16, 6.3, M.stone(30, 40 + Math.floor(r() * 3) * 5, 3, 1, 2), 6.2, 8, 0));
-    // slates on the lands behind; pilasters and a cornice on the shop
-    const vp = new MParts();
+    vp.add(UNIT, trim, [X - 0.03, 0.68, wz], null, [0.08, 0.6, ww + 0.16]);
+    for (let k = 0; k < 4; k++) vp.add(rbox(0.05, 0.38, ww / 4 - 0.16, 0.015), paint, [X - 0.065, 0.7, wz + ((k + 0.5) / 4 - 0.5) * ww]);
+    vp.add(rbox(0.2, 0.07, ww + 0.24, 0.02), trim, [X - 0.08, 0.985, wz]);
+    for (const z of [-1, 1]) vp.add(UNIT, trim, [X - 0.04, 2.05, wz + (z * (ww + 0.08)) / 2], null, [0.1, 2.16, 0.08]);
+    vp.add(UNIT, trim, [X - 0.04, 3.12, wz], null, [0.1, 0.08, ww + 0.16]);
+    // the door on the other, half glazed, with a fanlight and a step
+    const dz = d * 2.22;
+    vp.add(UNIT, dark, [X - 0.005, 1.78, dz], null, [0.05, 2.76, 1.06]);
+    vp.add(rbox(0.07, 2.06, 0.92, 0.015), trim, [X - 0.03, 1.44, dz]);
+    vp.add(rbox(0.05, 0.62, 0.66, 0.015), paint, [X - 0.05, 0.86, dz]);
+    vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.055, 1.82, dz], null, [0.03, 0.95, 0.62]);
+    vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.035, 2.82, dz], null, [0.03, 0.42, 0.86]);
+    for (const w of [[1.82, 0.03, 0.62], [1.82, 0.95, 0.03], [2.82, 0.42, 0.03]]) vp.add(UNIT, trim, [X - 0.066, w[0], dz], null, [0.03, w[1], w[2]]);
+    vp.add(ball(0.035, 8), M.gold(), [X - 0.1, 1.38, dz - d * 0.36]);
+    vp.add(rbox(0.34, 0.14, 1.1, 0.03), M.granite(0x9a948a), [X - 0.16, 0.44, dz]);
+    // pilasters on plinths, the name on its fascia, a cornice
+    for (const z of [-2.96, 2.96]) {
+      vp.add(UNIT, paint, [X - 0.05, 2.3, z], null, [0.14, 3.8, 0.28]);
+      vp.add(UNIT, trim, [X - 0.08, 0.7, z], null, [0.2, 0.6, 0.34]);
+      vp.add(rbox(0.26, 0.62, 0.32, 0.05), trim, [X - 0.1, 3.64, z]);
+    }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 0.62), mapMat(signTex([name], '#1c1c1c', '#f2c14e', 512, 58)));
+    sign.position.set(X - 0.075, 3.62, 0);
+    sign.rotation.y = -Math.PI / 2;
+    g.add(sign);
+    vp.add(UNIT, dark, [X - 0.02, 3.62, 0], null, [0.1, 0.72, 5.62]);
+    vp.add(moulding(6.3, 0.3, 0.22), trim, [X, 4.0, 0], null, [-1, 1, 1]);
+    vp.add(UNIT, trim, [X - 0.02, 0.3, 0], null, [0.06, 0.2, 6.2]);
+    // an awning here, a painted sign there
+    if (i % 3 === 0) {
+      const aw = F.awningModel(ww + 0.1, 0.95, ['#a8262c', '#1f5a3c', '#23407a'][(i / 3) % 3], '#f4ecd8');
+      aw.position.set(X - 0.09, 3.2, wz);
+      g.add(aw);
+    } else if (i % 3 === 1) {
+      const hs = F.hangingSign(signTex([name.split(' ')[name.startsWith('THE') ? 1 : 0], '★'], '#5a1420', '#e8c45a', 128, 128, 'Georgia'), 0.72, 0.82);
+      hs.position.set(X - 0.06, 3.3, d * 2.96);
+      g.add(hs);
+    }
+    // the terrace deck, with a moulded edge and iron railings
+    vp.add(sbox(4.6, 0.3, 6.3), M.stone(36, 58, 3), [0, 4.95, 0]);
+    vp.add(moulding(6.3, 0.16, 0.2), M.stone(36, 58, 3), [-2.3, 4.72, 0], null, [-1, 1, 1]);
+    LM2.railing(vp, 6.3, 0.98, [-2.18, 5.1, 0], Math.PI / 2, { gap: 0.21, tip: M.black() });
+    // the lands behind the terrace: two shops to a land, windows from the terrace up, a slate roof
+    const land = Math.floor(i / 2), [fm, fe] = facadeTex(28 + (land % 3) * 4, 44 + ((land * 2) % 3) * 4, 1 + (land % 3));
+    const plain = M.stone(30, 40 + (land % 3) * 5, 3, 1, 2), front = landFace(fm, fe, 6.3, 16);
+    g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(8, 16, 6.3), [plain, front, plain, plain, plain, plain]), { castShadow: true }).translateX(6.2).translateY(8));
+    vp.add(moulding(6.3, 0.35, 0.35), plain, [2.2, 15.65, 0], null, [-1, 1, 1]);
     vp.add(aroof(8.4, 3.2, 6.3, { ends: false }), M.slate(), [6.2, 16.2, 0]);
-    const trimC = color(new THREE.Color(tint).multiplyScalar(0.55).getHex(), 0.6);
-    for (const z of [-3.0, 3.0]) vp.add(UNIT, trimC, [-2.26, 2.4, z], null, [0.14, 4.8, 0.3]);
-    vp.add(moulding(6.3, 0.3, 0.22), trimC, [-2.2, 4.3, 0], null, [-1, 1, 1]);
-    vp.add(UNIT, trimC, [-2.25, 0.3, 0], null, [0.1, 0.6, 6.2]);
+    if (i % 2) {
+      vp.add(sbox(1.0, 2.2, 2.2), plain, [6.2, 19.6, 2.0]);
+      for (let k = 0; k < 4; k++) vp.add(mcyl(0.13, 0.16, 0.55, 8), color(0xc27a4e, 0.9), [6.2, 20.95, 1.25 + k * 0.5]);
+    }
     vp.build(g);
     add(g);
     staticBox(s + 3, -(e + 2.2), g.position.y + 4.95, 2.3, 0.15, 3.15);
@@ -457,21 +476,18 @@ function victoriaStreet() {
   // the broom shop, with a rack of besoms on the pavement
   const bs = MARKS.victoria + 26;
   tenement(bs - 6, 12, 1, 13, 4711, 'BROOMS & BESOMS · EST. 1692', edgeR(bs), 0x6b3f8a, 9);
-  const handle = M.wood(30, 40, 3);
-  const bristle = color(0xb88a3a, 0.95);
   let swept = 0;
   const award = once(() => {
     G.scoring.award('BROOM BROOM!', 1200, toWorld(bs, 5, 2.5), true, 'brooms');
     G.commentary.show('Brooms everywhere! Hamish has always wanted tae fly.', 3);
   });
+  const rack = pitch(roadGroup(bs - 0.3, edgeR(bs) - 0.78, 0), bs - 0.3, edgeR(bs) - 0.78, 8.6);
+  rack.add(F.broomRackModel(8.6));
+  add(rack);
   for (let i = 0; i < 7; i++) {
     const s = bs - 4.2 + i * 1.3;
-    const v = new THREE.Group();
-    v.add(cyl(0.025, 0.025, 1.5, handle, 0, 0.2, 0, 6));
-    v.add(cone(0.16, 0.5, bristle, 0, -0.75, 0, 10));
-    v.children[1].rotation.x = Math.PI;
     G.destruction.add(toWorld(s, edgeR(s) - 0.9, 1.05), theta(s), [0.08, 1.0, 0.08], {
-      shape: 'cyl', visual: v, dynamic: true, density: 120, points: 120, label: 'Broomstick', sound: 'wood',
+      shape: 'cyl', visual: F.besomModel(), dynamic: true, density: 120, points: 120, label: 'Broomstick', sound: 'wood',
       onHit: (p) => {
         if (!(p as any).swept) {
           (p as any).swept = true;
@@ -491,13 +507,7 @@ function grassmarket() {
   const g = roadGroup(es, 0, 0);
   // over the street and its pavements, not right across the square
   const el = edgeL(es) - 0.5, er = Math.min(edgeR(es) - 0.5, HALF_STREET + 1);
-  for (const u of [-el, er]) g.add(bx(0.3, 6, 0.3, M.steel(), -u, 3, 0));
-  g.add(bx(el + er + 0.6, 0.4, 0.4, M.steel(), -(er - el) / 2, 6, 0));
-  const face = mapMat(signTex(['ENGINES ON · IT\'S UPHILL FROM HERE'], '#1b4f9c', '#fff', 1024, 96));
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), face);
-  sign.position.set(-(er - el) / 2, 6.9, -0.25);
-  sign.rotation.y = Math.PI;
-  g.add(sign);
+  g.add(F.gantryModel(-er, el, 6, signTex(['ENGINES ON · IT\'S UPHILL FROM HERE'], '#1b4f9c', '#fff', 1024, 96), { by: 6.95, bw: 14, bh: 1.3, board: true }));
   add(g);
   for (const u of [-el, er]) staticBox(es, u, baseH(es) + 3, 0.15, 3, 0.15);
   trigger(MARKS.grassmarket - 4, () => G.commentary.say('grassmarket', true));
@@ -514,21 +524,13 @@ function grassmarket() {
   for (let i = 0; i < 4; i++) {
     const s = bgA + i * 6;
     const u = -(edgeL(s) - 2.6);
-    const tv = new THREE.Group();
-    const wood = M.wood(30, 42, 6);
-    tv.add(bx(1.0, 0.06, 2.0, wood, 0, 0.36, 0));
-    for (const x of [-0.75, 0.75]) tv.add(bx(0.3, 0.05, 2.0, wood, x, 0.0, 0));
-    for (const z of [-0.8, 0.8]) tv.add(bx(1.9, 0.05, 0.08, wood, 0, -0.2, z));
     const table = G.destruction.add(toWorld(s, u, 0.4), theta(s), [0.95, 0.38, 1.0], {
-      visual: tv, dynamic: true, density: 90, points: 150, label: 'Picnic Bench', sound: 'wood', retain: 0.85,
+      visual: benchTableModel(), dynamic: true, density: 90, points: 150, label: 'Picnic Bench', sound: 'wood', retain: 0.85,
     });
     void table;
     for (let k = 0; k < 4; k++) {
-      const pv = new THREE.Group();
-      pv.add(cyl(0.05, 0.045, 0.16, glass, 0, 0, 0, 10));
-      pv.add(cyl(0.052, 0.052, 0.03, head, 0, 0.09, 0, 10));
       G.destruction.add(toWorld(s - 0.7 + k * 0.45, u + (k % 2 ? 0.2 : -0.2), 0.88), 0, [0.05, 0.1, 0.05], {
-        shape: 'cyl', visual: pv, dynamic: true, density: 400, points: 60, label: 'Pint', glass: true, sound: 'glass',
+        shape: 'cyl', visual: F.pintModel(glass, head), dynamic: true, density: 400, points: 60, label: 'Pint', glass: true, sound: 'glass',
         onHit: (p) => {
           if (!(p as any).spilt) {
             (p as any).spilt = true;
@@ -544,22 +546,17 @@ function grassmarket() {
   // the Covenanters' Memorial: a round of setts behind railings, a saltire in stone, out on the square
   const cs = MARKS.grassmarket + 66, cu = 12;
   const cg = roadGroup(cs, cu, 0);
-  cg.add(cyl(1.9, 1.9, 0.12, M.stone(30, 44, 51), 0, 0.06, 0, 24));
-  const saltire = mapMat(signTex(['✕'], '#1b4f9c', '#fff', 64, 64));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), saltire);
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.13;
-  cg.add(disc);
+  cg.add(F.memorialGroundModel(1.95));
   add(cg);
   const rails: Part[] = [];
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
     const p = toWorld(cs + Math.cos(a) * 1.8, cu + Math.sin(a) * 1.8, 0.5);
-    rails.push(G.destruction.add(p, 0, [0.03, 0.5, 0.03], { shape: 'cyl', mat: M.black(), density: 3000, release: 6, points: 60, label: 'Memorial Railing', sound: 'metal', retain: 0.92 }));
+    rails.push(G.destruction.add(p, 0, [0.03, 0.5, 0.03], { shape: 'cyl', visual: F.spearRailModel(), density: 3000, release: 6, points: 60, label: 'Memorial Railing', sound: 'metal', retain: 0.92 }));
   }
   const say = once(() => G.commentary.say('covenanters', true));
   G.destruction.add(toWorld(cs, cu, 0.55), theta(cs), [0.35, 0.45, 0.35], {
-    mat: M.stone(30, 50, 52), density: 2400, release: 20, points: 1200, label: 'Covenanters Memorial', sound: 'stone', fracture: [2, 2, 2], fractureLoad: 120,
+    visual: F.memorialStoneModel(), pieceMat: M.granite(0xa79c8c), density: 2400, release: 20, points: 1200, label: 'Covenanters Memorial', sound: 'stone', fracture: [2, 2, 2], fractureLoad: 120,
     onHit: () => say(),
   });
   void rails;
@@ -884,7 +881,7 @@ function christmasMarket() {
     for (const lean of [-1, 1]) {
       const p = toWorld(ws + lean * 2.6, wu + d * 0.95, R / 2 + 0.6);
       const qq = q(ws).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * 0.3));
-      legs.push(G.destruction.add(p, qq, [0.12, R / 2 + 0.7, 0.12], { mat: M.steel(), density: 2500, release: 10, points: 300, label: 'Big Wheel Leg', sound: 'metal', retain: 0.9 }));
+      legs.push(G.destruction.add(p, qq, [0.12, R / 2 + 0.7, 0.12], { visual: F.wheelLegModel(R + 1.4), density: 2500, release: 10, points: 300, label: 'Big Wheel Leg', sound: 'metal', retain: 0.9 }));
     }
   }
   const wheel = G.destruction.add(toWorld(ws, wu, R + 0.9), qw, [R, 0.5, R], {
@@ -906,7 +903,7 @@ function christmasMarket() {
   });
   // a ticket booth in front, easy to clip
   G.destruction.add(toWorld(ws - 6, wu - 1.6, 1.2), theta(ws), [0.7, 1.2, 0.7], {
-    mat: [M.red(), M.red(), M.white(), M.white(), M.red(), M.red()] as any, density: 150, release: 20, fracture: [2, 2, 2], fractureLoad: 60, points: 300, label: 'Ticket Booth', sound: 'wood',
+    visual: F.ticketBoothModel(), pieceMat: M.red(), density: 150, release: 20, fracture: [2, 2, 2], fractureLoad: 60, points: 300, label: 'Ticket Booth', sound: 'wood',
     onHit: () => G.destruction.releaseAll(legs.slice(0, 2), 0.2),
   });
 }
@@ -991,11 +988,8 @@ function derby() {
   ] as const) {
     void team;
     const g = roadGroup(s, u, 0);
-    g.add(cyl(0.03, 0.03, 3.2, M.steel(), 0, 1.6, 0, 6));
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshStandardMaterial({ map: signTex([txt], bg, fg, 256, 160), side: THREE.DoubleSide }));
-    flag.position.set(0, 2.7, 0.8);
-    flag.rotation.y = Math.PI / 2;
-    g.add(flag);
+    g.add(cyl(0.03, 0.03, 3.3, M.steel(), 0, 1.65, 0, 8));
+    hoist(g, signTex([txt], bg, fg, 256, 160), 1.6, 1.0, [0, 2.75, 0], -Math.PI / 2);
     add(g);
   }
 
@@ -1269,10 +1263,9 @@ function queenVictoria(s: number, u: number) {
     visual: fig, density: 1100, release: 9999, points: 2500, label: 'Queen Victoria', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
   });
   const pg = roadGroup(s, u, 0);
-  pg.add(bx(1.7, plinthH, 1.7, M.stone(20, 46, 41), 0, plinthH / 2, 0));
-  pg.add(bx(2.0, 0.25, 2.0, M.stone(20, 46, 41), 0, plinthH - 0.05, 0));
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.7), mapMat(signTex(['VICTORIA R.I.', '1819 – 1901', 'not amused'], '#7a5c1e', '#f2dc98', 256, 160, 'Georgia')));
-  plaque.position.set(0.86, 1.3, 0);
+  pg.add(F.plinthModel(1.7, plinthH, 0xa89a94));
+  const plaque = F.plaqueModel(signTex(['VICTORIA R.I.', '1819 – 1901', 'not amused'], '#7a5c1e', '#f2dc98', 256, 160, 'Georgia'), 1.06, 0.66);
+  plaque.position.set(0.8, 1.32, 0);
   plaque.rotation.y = Math.PI / 2;
   pg.add(plaque);
   add(pg);
@@ -1327,10 +1320,14 @@ function shore() {
     const c = A.clone().add(B).multiplyScalar(0.5);
     const top = (A.y + B.y) / 2 + 0.55;
     const h = top - (Road.SEA_Y - 3.5);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, len + 0.04), M.stone(30, 44, 92, 1, 2));
-    m.position.set(c.x, top - h / 2, c.z);
+    // coursed stone up to a run of rounded copes
+    const cope = 0.15, m = new THREE.Group(), face = new THREE.Mesh(sbox(0.5, h - cope, len + 0.04), M.stone(30, 44, 92));
+    face.position.y = -cope - (h - cope) / 2;
+    const top_ = F.copingModel(len + 0.02, 0.66, cope, 0x9a9184, 2);
+    top_.position.y = -cope;
+    m.add(face, top_);
+    m.position.set(c.x, top, c.z);
     m.rotation.y = yaw;
-    m.receiveShadow = true;
     add(m);
     const qq = yawQ(yaw);
     G.physics.world.createCollider(
@@ -1366,33 +1363,30 @@ function shore() {
 
   // the slipway: a full-width ramp at the very end, straight into the Forth
   const sEnd = MARKS.end - 1.5;
-  staticRamp(sEnd - 6.5, sEnd, -HALF_ROAD - 0.6, HALF_ROAD + 0.6, 1.25, M.stone(30, 38, 93));
-  const chev = M.stripes('#f2c14e', '#161616');
-  for (const u of [-HALF_ROAD - 0.7, HALF_ROAD + 0.7]) {
+  staticRamp(sEnd - 6.5, sEnd, -HALF_ROAD - 0.6, HALF_ROAD + 0.6, 1.25, F.slipwayModel);
+  for (const u of [-HALF_ROAD - 0.85, HALF_ROAD + 0.85]) {
     const g = roadGroup(sEnd - 0.3, u, 0);
-    g.add(bx(0.3, 1.6, 0.3, chev, 0, 0.8, 0));
+    g.add(F.mooringModel());
     add(g);
   }
   const sg = roadGroup(sEnd - 10, -(HALF_ROAD + 1.4), 0);
-  sg.add(cyl(0.05, 0.05, 2.2, M.steel(), 0, 1.1, 0, 6));
-  const face = mapMat(signTex(['SLIPWAY', 'NO VEHICLES', '(SERIOUSLY)'], '#f4f1e6', '#c4161c', 256, 192));
-  sg.add(bx(1.2, 0.9, 0.04, [M.white(), M.white(), M.white(), M.white(), M.white(), face] as any, 0, 2.4, 0));
+  sg.add(F.siteSign(signTex(['SLIPWAY', 'NO VEHICLES', '(SERIOUSLY)'], '#f4f1e6', '#c4161c', 256, 192), 1.3, 0.98, 0, 1.75));
   add(sg);
   for (let u = -4; u <= 4; u += 2.3) barrier(sEnd - 12, u);
   // a harbour wall on the left of the slipway
   for (let s = Road.WALL_S1 - 1; s < MARKS.end + 6; s += 4) {
     const g = roadGroup(s + 2, -(edgeL(s) + 0.6), 0);
-    g.add(bx(1.2, 3.2, 4.1, M.stone(30, 44, 94), 0, 0.8, 0));
+    const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.stone(30, 44, 94));
+    hw.position.y = 0.75;
+    const cope = F.copingModel(4.1, 1.36, 0.2, 0x9a9184, 3);
+    cope.position.y = 2.3;
+    g.add(hw, cope);
     add(g);
     staticBox(s + 2, -(edgeL(s) + 0.6), baseH(s) + 0.9, 0.6, 1.6, 2.05);
   }
   // banner over the end of the road
   const bg = roadGroup(sEnd - 4, 0, 0);
-  for (const x of [-6.6, 6.6]) bg.add(cyl(0.12, 0.14, 6, M.metal(), x, 3, 0));
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.3), new THREE.MeshStandardMaterial({ map: signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), side: THREE.DoubleSide }));
-  banner.position.y = 5.4;
-  banner.rotation.y = Math.PI;
-  bg.add(banner);
+  bg.add(F.gantryModel(-6.6, 6.6, 6.35, signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), { by: 5.4, bw: 12.4, bh: 1.28 }));
   add(bg);
 }
 
@@ -1460,9 +1454,10 @@ function sea(scene: THREE.Scene) {
   scene.add(b);
   // a few wave crests that bob
   const crest = dry(() => color(0xe8f0f2, 0.6));
-  const waves: THREE.Mesh[] = [];
+  const waves: THREE.Mesh[] = [], crestShape = F.crestGeo();
   for (let i = 0; i < 40; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(2 + Math.random() * 3, 0.06, 0.25), crest);
+    const m = new THREE.Mesh(crestShape, crest);
+    m.scale.set(1.6 + Math.random() * 2.6, 1, 0.5 + Math.random() * 0.5);
     m.position.copy(P).addScaledVector(n, 6 + Math.random() * 120).addScaledVector(along, (Math.random() - 0.3) * 160);
     m.position.y = Road.SEA_Y + 0.05;
     m.rotation.y = Math.atan2(along.x, along.z) + Math.PI / 2;
