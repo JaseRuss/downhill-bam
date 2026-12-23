@@ -228,6 +228,67 @@ export function graniteTex() {
   });
 }
 
+/** Bare volcanic rock: beds of it running across, cracks down through them, moss on the ledges. Tiles both ways. */
+export function cragTex() {
+  return memo('crag', () => {
+    const N = 256, c = drawCanvas(N, N), g = c.getContext('2d')!, r = rng(340);
+    g.fillStyle = '#b3aa9c';
+    g.fillRect(0, 0, N, N);
+    /** Draw something, and again over each edge it might cross. */
+    const wrap = (f: () => void) => {
+      for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+        g.save();
+        g.translate(dx, dy);
+        f();
+        g.restore();
+      }
+    };
+    const wave = (x: number, a: number, k: number) => Math.sin((x / N) * Math.PI * 2 + k) * a + Math.sin((x / N) * Math.PI * 6 + k * 2.3) * a * 0.4;
+    for (let i = 0; i < 26; i++) {
+      const y = r() * N, h = 3 + r() * 15, a = 3 + r() * 5, k = r() * 6, dark = r() < 0.55;
+      const fill = dark ? `rgba(60,54,48,${0.1 + r() * 0.2})` : `rgba(226,216,198,${0.1 + r() * 0.2})`;
+      wrap(() => {
+        g.fillStyle = fill;
+        g.beginPath();
+        for (let x = 0; x <= N; x += 8) g.lineTo(x, y + wave(x, a, k));
+        for (let x = N; x >= 0; x -= 8) g.lineTo(x, y + h + wave(x, a, k + 0.5));
+        g.fill();
+      });
+    }
+    // cracks: a dark line with a lit edge
+    for (let i = 0; i < 34; i++) {
+      const pts: [number, number][] = [[r() * N, r() * N]];
+      const n = 3 + Math.floor(r() * 5), flat = r() < 0.3;
+      for (let j = 0; j < n; j++) {
+        const [x, y] = pts[j];
+        pts.push(flat ? [x + 8 + r() * 14, y + (r() - 0.5) * 7] : [x + (r() - 0.5) * 11, y + 7 + r() * 14]);
+      }
+      const w = 0.7 + r() * 1.5;
+      wrap(() => {
+        for (const [o, col] of [[1.1, 'rgba(235,226,210,.35)'], [0, 'rgba(38,33,29,.7)']] as [number, string][]) {
+          g.strokeStyle = col;
+          g.lineWidth = w;
+          g.beginPath();
+          for (const [x, y] of pts) g.lineTo(x + o, y + o * 0.4);
+          g.stroke();
+        }
+      });
+    }
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = r() < 0.5 ? `rgba(50,45,40,${r() * 0.28})` : `rgba(240,232,216,${r() * 0.24})`;
+      g.fillRect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 2);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = r() * N, y = r() * N;
+      for (let j = 0; j < 26; j++) {
+        g.fillStyle = `rgba(${84 + r() * 34},${100 + r() * 30},${56 + r() * 16},${0.12 + r() * 0.26})`;
+        g.fillRect((x + (r() - 0.5) * 34 + N) % N, (y + (r() - 0.5) * 9 + N) % N, 2 + r() * 3, 1 + r() * 2);
+      }
+    }
+    return tex(c);
+  });
+}
+
 /** Edinburgh sandstone ashlar. tone: hue-ish (25..45), light: base lightness. */
 export function drawAshlar(g: CanvasRenderingContext2D, w: number, h: number, seed: number, hue = 35, light = 52, rowH = 28, z: Heights | null = null) {
   const r = rng(seed);

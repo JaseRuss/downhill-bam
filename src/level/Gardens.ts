@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { canvas, rng, signTex } from '../art/Textures';
+import { canvas, cragTex, rng, signTex } from '../art/Textures';
 import { MARKS, JOIN_S, baseH, edgeL, edgeR, roadGroup, toRoad, toWorld } from '../world/Road';
 import { bx } from './SetPieces';
 import * as LM2 from '../art/Landmarks2';
@@ -63,7 +63,7 @@ function oldTownH(z: number) {
  * A strip of ground following the street: `section(s)` gives [u, height] points across it (the same
  * number every time). Built in ~30 m pieces so the scenery batcher can chunk and cull it.
  */
-function ribbon(sA: number, sB: number, step: number, section: (s: number) => [number, number][], mat: THREE.Material, uvScale = 4) {
+function ribbon(sA: number, sB: number, step: number, section: (s: number) => [number, number][], mat: THREE.Material, uvScale = 4, steep = false) {
   for (let s0 = sA; s0 < sB - 0.01; s0 += 30) {
     const s1 = Math.min(sB, s0 + 30);
     const rows: number[] = [];
@@ -75,11 +75,14 @@ function ribbon(sA: number, sB: number, step: number, section: (s: number) => [n
     c.y = 0;
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     rows.forEach((s, i) => {
-      for (const [u, y] of secs[i]) {
+      let run = 0;
+      secs[i].forEach(([u, y], j) => {
         const p = toWorld(s, u, 0);
         pos.push(p.x - c.x, y, p.z - c.z);
-        uv.push(u / uvScale, s / uvScale);
-      }
+        // on a cliff, measure up the face
+        if (j) run += Math.hypot(u - secs[i][j - 1][0], y - secs[i][j - 1][1]);
+        uv.push((steep ? run : u) / uvScale, s / uvScale);
+      });
     });
     for (let i = 0; i < rows.length - 1; i++) {
       for (let j = 0; j < n - 1; j++) {
@@ -321,7 +324,12 @@ export function princesGardens(limit: number) {
   };
   // castle rock where the far side is under the castle, grass further east
   const rockEnd = Math.min(sGardensEnd, p0 + 118);
-  const rock = new THREE.MeshStandardMaterial({ color: 0x7a7165, roughness: 0.95, flatShading: true });
+  const rock = new THREE.MeshStandardMaterial({ color: XMAS ? 0x7a7165 : 0xc9bda9, roughness: 0.95, flatShading: true });
+  if (!XMAS) {
+    rock.map = cragTex().clone();
+    rock.map.rotation = Math.PI / 2; // beds along the face, not up it
+    rock.map.needsUpdate = true;
+  }
   rock.userData.win = 'rock';
   // the rock gets a craggy, uneven face
   const crag = (s: number): [number, number][] => {
@@ -335,7 +343,7 @@ export function princesGardens(limit: number) {
     out[9][0] = f[2][0];
     return [...out, f[3]];
   };
-  ribbon(sA, rockEnd, 1.5, crag, rock, 6);
+  ribbon(sA, rockEnd, 1.5, crag, rock, 11, true);
   // the grass rolls down in one sweep, lumpy in the middle and true at the top and the bottom
   const slope = (s: number): [number, number][] => {
     const [a, , c, d] = farSide(s), out: [number, number][] = [];

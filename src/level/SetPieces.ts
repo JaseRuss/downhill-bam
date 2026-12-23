@@ -152,7 +152,7 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
   hoist(g, saltireTex(), 3, 1.9, [0.05, 20, -1]);
   // castle rock & keep looming behind
   if (opts.castle !== false) {
-    const dark = color(0x5a554d, 0.95);
+    const dark = LM.rocky(0x5a554d);
     for (const [i, x, y, z, sx, sy, sz, yaw] of [[0, 0, -6, -32, 46, 23, 29, 0], [1, -26, -9, -30, 26, 20, 24, 1.1], [2, 27, -10, -34, 24, 19, 22, 2.3]]) {
       const c = LM.cragModel(i, sx, sy, sz, yaw, dark);
       c.position.set(x, y, z);

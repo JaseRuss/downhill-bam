@@ -5,7 +5,7 @@ import {
   FINE, OCTA, UNIT, archFrame, archH, archPane, archSlab, archWall, band, battlements, buttress, cast, corbels, dressed, drum, gable,
   moulding, pierced, pinnacle, planar, ringBattlements, roof, sbox, spire, statue, tracery,
 } from './Architecture';
-import { clockTex, stainedGlassTex } from './Textures';
+import { clockTex, cragTex, stainedGlassTex } from './Textures';
 import { XMAS } from '../season/Season';
 
 /**
@@ -17,8 +17,8 @@ const GLASS = () => color(0x1e2a33, 0.2, 0.4);
 const LEAD = () => color(0x58646e, 0.5, 0.3);
 const HALF = Math.PI / 2;
 
-/** Craggy rock: a faceted lump with strata, radius about 1. Three shapes are shared by every crag. */
-function rockGeo(seed: number, detail = FINE ? 3 : 2) {
+/** Craggy rock: a faceted lump with strata, radius about 1. */
+function rockGeo(seed: number, detail: number) {
   const g = new THREE.IcosahedronGeometry(1, detail);
   const p = g.getAttribute('position');
   const shade = new Float32Array(p.count);
@@ -37,19 +37,14 @@ function rockGeo(seed: number, detail = FINE ? 3 : 2) {
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
   return g;
 }
-const rocks: THREE.BufferGeometry[] = [];
-export function rock(i: number) {
-  const k = ((i % 3) + 3) % 3;
-  return (rocks[k] ??= rockGeo(1.3 + k * 2.1));
-}
 export const ROCK = () => rocky(0x7a7165);
 const rockMats = new Map<number, THREE.MeshStandardMaterial>();
-/** Bare rock. At Christmas the winter shader draws its beds and cracks; otherwise it's a plain colour. */
+/** Bare rock. At Christmas the winter shader draws its beds and cracks; otherwise they're painted on. */
 export function rocky(hex: number, flat = false): THREE.MeshStandardMaterial {
-  if (!XMAS) return color(hex, 0.95);
   let m = rockMats.get(hex);
   if (!m) {
-    rockMats.set(hex, (m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92, flatShading: flat })));
+    const c = new THREE.Color(hex);
+    rockMats.set(hex, (m = new THREE.MeshStandardMaterial({ color: XMAS ? c : c.multiplyScalar(1.9), map: XMAS ? null : cragTex(), roughness: 0.92, flatShading: flat || !XMAS })));
     m.userData.win = 'rock';
   }
   return m;
@@ -58,7 +53,14 @@ export function rocky(hex: number, flat = false): THREE.MeshStandardMaterial {
 /** One crag as a model: radius, squash/stretch, turn. */
 export function cragModel(i: number, sx: number, sy: number, sz: number, yaw = 0, tint: THREE.MeshStandardMaterial = ROCK()) {
   const p = new Parts();
-  p.add(rock(i), XMAS ? rocky(tint.color.getHex()) : tint, null, [0, yaw, 0], [sx, sy, sz]);
+  // more faces than the lump it's cut from, roughened, and (when there's a texture) that laid on in metres
+  const g = rockGeo(1.3 + (((i % 3) + 3) % 3) * 2.1, FINE ? 8 : 4), v = g.getAttribute('position');
+  for (let j = 0; j < v.count; j++) {
+    const x = v.getX(j), y = v.getY(j), z = v.getZ(j), k = 0.98 + 0.026 * Math.sin(x * 13 + y * 5) * Math.sin(z * 15 - y * 7) + 0.016 * Math.sin(y * 31 + x * 9);
+    v.setXYZ(j, x * k, y * k, z * k);
+  }
+  g.scale(sx, sy, sz).rotateY(yaw).computeVertexNormals();
+  p.add(tint.map ? planar(g, 11) : g, tint);
   return p.build();
 }
 
