@@ -56,9 +56,9 @@ export function rocky(hex: number, flat = false): THREE.MeshStandardMaterial {
 }
 
 /** One crag as a model: radius, squash/stretch, turn. */
-export function cragModel(i: number, sx: number, sy: number, sz: number, yaw = 0, tint = ROCK()) {
+export function cragModel(i: number, sx: number, sy: number, sz: number, yaw = 0, tint: THREE.MeshStandardMaterial = ROCK()) {
   const p = new Parts();
-  p.add(rock(i), tint, null, [0, yaw, 0], [sx, sy, sz]);
+  p.add(rock(i), XMAS ? rocky(tint.color.getHex()) : tint, null, [0, yaw, 0], [sx, sy, sz]);
   return p.build();
 }
 

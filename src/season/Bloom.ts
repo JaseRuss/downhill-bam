@@ -116,9 +116,10 @@ export class Bloom {
 
   /** A machine that can't keep up does without. */
   watch(fps: number, dt: number) {
-    if (!this.on || (window as any).__paused) return;
-    this.slow = fps < 42 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
-    if (this.slow > 4) {
+    // one very long "frame" is a tab that's been in the background, or a course being built
+    if (!this.on || dt > 1.2 || (window as any).__paused) return;
+    this.slow = fps < 42 ? this.slow + dt : Math.max(0, this.slow - dt);
+    if (this.slow > 6) {
       this.on = false;
       this.free();
     }

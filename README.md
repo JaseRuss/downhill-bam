@@ -68,6 +68,17 @@ Castle Esplanade launch · whisky barrel pyramid · the piper & tartan shop · S
 
 George IV Bridge diversion (signs, an occupied portaloo) · Victoria Street's painted shops, Victoria Terrace and the broom shop (BROOM BROOM) · Grassmarket beer garden (ROUND'S ON YOU), the Covenanters' Memorial and the ENGINES ON gantry · King's Stables Road under the castle crags, parked cars and a traffic warden · the Caledonian Hotel · Princes Street: the sunken gardens (lawns, railway and a parked train, the Mound with its two galleries, the Ross Fountain, the floral clock, Waverley's glass roof, castle rock rising to the Old Town), the Scott Monument, the Christmas market, a big wheel that rolls away when you knock its legs out, and a tram coming the other way · the Balmoral clock · the "Walnut Whip" · Leith Walk on derby day: fans down both pavements, bunting, a green cycle lane with commuters who set off as you arrive (the bikes fly off separately), stewards' cone chicanes, a burst sack of footballs and the fan zone's giant inflatables, a ramp that jumps you into a Hearts v Hibs squabble across the road (a scoreboard counts each side knocked over; at full time the side with more fans still standing wins), then the polis, the pie stalls and a cone slalom down to the Foot of the Walk · Queen Victoria at the Foot of the Walk (WE ARE NOT AMUSED) · Newhaven lighthouse · the Starbank sea wall and slipway, and SPLASHDOWN in the Forth.
 
+## Christmas
+
+Through December (on the player's own clock) the whole game is the Christmas one: there's no switch and no separate mode. On 1 January it goes back to normal by itself, and it returns the next December. The test is `inSeason()` in `src/season/Season.ts`, made once per page load, and none of what follows is built or drawn the rest of the year.
+
+- **Weather.** Snow lies on everything that faces up, drifts at the kerbs and wears down to wet setts in the wheel tracks. Vehicles leave ruts in it. It's all done by extending three.js's own shaders in one place (`src/season/Winter.ts`), so new models get snow without asking. A material opts out with `userData.win = 'dry'`, or `dry(() => …)` round the code that makes it.
+- **Light.** Dusk, a full moon and the northern lights; lamps, shop windows and lit trees that colour the street around them; floodlit landmarks (`Flood.ts`); a soft glow on bright things (`Bloom.ts`), which a slow computer drops on its own. Phones do without it.
+- **Decorations.** Lights across every street, dressed shopfronts and lamp posts, big trees, a market, the Star Flyer and a working big wheel on Princes Street, a lit tram, and fishing boats off Newhaven. The five vehicles have coloured lights of their own, and the Boot has a fur trim.
+- **Things to hit.** Snowmen, presents, potted trees, nutcrackers, candy canes, and carol singers, who sing in parts and lose a voice for each one you bowl over. Get the whole choir for SILENT NIGHT!
+
+To see the ordinary game in December (or this one in June), change your computer's date and reload.
+
 ## Shop interiors
 
 Every ground-floor shop window shows a room behind the glass using interior mapping, the trick open-world games use for city windows. At start-up four little 3D rooms (a pub, a gift shop, a café and a kilt shop) are built and rendered once into cubemaps (`src/art/Interiors.ts`). Each window is then a single flat quad whose shader traces the view ray into an imaginary box room and looks the hit point up in the cubemap, so the rooms have depth and parallax as you drive past. All windows share one material, so they batch into a handful of draw calls.
@@ -89,5 +100,6 @@ People (`src/art/Humanoid.ts`) are one skinned body and a head. The body and hea
 - `src/level/` — tenement generator, Edinburgh set pieces, Princes Street Gardens (`Gardens.ts`), the Big Boot launcher, the Royal Mile and long-course layouts with their tours
 - `src/props/` — bins, bollards, barrels, scaffolding, tourists, pigeons
 - `src/art/` — the modelling toolkit, people, accessories and road vehicles; procedural canvas textures (sandstone, cobbles, tartan, shop signs…)
+- `src/season/` — Christmas: the snow and lamplight shader (`Winter.ts`, `Lamps.ts`), sky, falling snow and fireworks, fairy lights (`Bulbs.ts`), decorations (`Decor.ts`, `Dressing.ts`, `Rides.ts`, `Bling.ts`), carols, the page's own dressing (`Page.ts`, `xmas.css`), and `Festive.ts`, which puts it all together
 
 Add `?debug` to the URL to expose test helpers in the console: `autopilot()`, `launchOnly()`, `drive(frames)`, `F(n)` frame stepping (pauses the live loop), and `setCareer(tier, vehicle)` to jump to any stage, e.g. `setCareer(4, 'buggy')`.

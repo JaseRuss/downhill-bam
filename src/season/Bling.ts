@@ -265,7 +265,7 @@ export function dressGantry(g: THREE.Group, px: number, topY: number) {
   dry(() => {
     l.drape(coilRound([px, 0.7, 0], [px, topY - 0.2, 0], 0.37, 6), { dip: 0.02, gap: 0.2, size: 0.03, glow: 0.3 });
     for (const z of [-0.26, 0.26]) l.drape([[-1.6, topY + 0.2, z], [px + 0.25, topY + 0.2, z]], { dip: 0.12, hook: 0.7, gap: 0.19, size: 0.03, glow: 0.3 });
-    l.drape([[px - 0.25, topY + 1.0, 0], [px - 4.9, topY + 1.0, 0]], { cols: WARM, dip: 0, gap: 0.22, glow: 0.26, size: 0.024 });
+    l.drape([[px - 0.25, topY + 0.84, 0], [px - 4.9, topY + 0.84, 0]], { cols: WARM, dip: 0, gap: 0.22, glow: 0.26, size: 0.024 });
     l.build(g);
   });
 }

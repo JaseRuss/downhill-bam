@@ -112,7 +112,7 @@ export class Festive {
 
   /** The end of a run: fireworks over the finish, and the bells. */
   celebrate(at: THREE.Vector3, big = true) {
-    this.fireworks.show(at, big ? 26 : 10, big ? 13 : 7);
+    this.fireworks.show(at, big ? 30 : 10, big ? 14 : 7, 120);
     if (big) this.encore = 1.4;
   }
 

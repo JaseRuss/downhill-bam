@@ -169,7 +169,7 @@ export class Tracks {
     }
     this.geo.setIndex(idx);
     const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -30, side: THREE.DoubleSide,
       vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.01, vA); }',
     }));
@@ -192,7 +192,7 @@ export class Tracks {
       if (this.last[k].distanceToSquared(this.p) < 0.16) return;
       const jump = this.last[k].distanceToSquared(this.p) > 9;
       this.last[k].copy(this.p);
-      const y = G.terrain.heightAt(this.p.x, this.p.z) + 0.012;
+      const y = G.terrain.heightAt(this.p.x, this.p.z) + 0.03;
       const on = !jump && t.grounded && this.p.y - y < 0.5;
       const i = (k * TRACK_N + this.head) * 2;
       for (const [j, s] of [[0, -0.055], [1, 0.055]]) {
@@ -303,9 +303,9 @@ export class Fireworks {
   }
 
   /** A display over (roughly) `at`, `n` rockets, for the next `dur` seconds. */
-  show(at: THREE.Vector3, n = 12, dur = 6) {
+  show(at: THREE.Vector3, n = 12, dur = 6, wide = 70) {
     for (let i = 0; i < n; i++) {
-      this.queue.push({ t: this.t + (i / n) * dur + Math.random() * 0.3, p: at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 70, 34 + Math.random() * 24, (Math.random() - 0.5) * 70)), kind: Math.floor(Math.random() * 4) });
+      this.queue.push({ t: this.t + (i / n) * dur + Math.random() * 0.3, p: at.clone().add(new THREE.Vector3((Math.random() - 0.5) * wide, 30 + Math.random() * 24, (Math.random() - 0.5) * wide)), kind: Math.floor(Math.random() * 4) });
     }
   }
 

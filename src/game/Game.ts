@@ -692,7 +692,7 @@ export class Game {
     this.sfx.splash();
     G.scoring.award('SPLASHDOWN!', 5000, p.clone().add(new THREE.Vector3(0, 2.5, 0)), true, 'splash');
     this.commentary.say('splash', true);
-    this.festive?.celebrate(p.clone().addScaledVector(f, 60));
+    this.festive?.celebrate(p.clone().setY(p.y - 13).addScaledVector(f, 170));
     this.bigMoment(1);
   }
 
@@ -763,7 +763,9 @@ export class Game {
 
   /** Phones: drop the render resolution when the frame rate sags, raise it again when there's headroom. */
   private adaptResolution(fps: number, dt: number) {
-    if (!QUALITY.dynamicResolution || (window as any).__paused) return;
+    // (and computers too at Christmas, if they've already had to give up the glow)
+    const struggling = !!this.festive?.bloom && !this.festive.bloom.on;
+    if (!(QUALITY.dynamicResolution || struggling) || dt > 1.2 || (window as any).__paused) return;
     if (fps < 40) {
       this.slowFor += dt;
       this.fastFor = 0;
@@ -772,7 +774,7 @@ export class Game {
       this.slowFor = 0;
     } else this.slowFor = this.fastFor = 0;
     let pr = this.pixelRatio;
-    if (this.slowFor > 1.5) pr = Math.max(0.55, pr - 0.15);
+    if (this.slowFor > 1.5) pr = Math.max(struggling ? 0.7 : 0.55, pr - 0.15);
     else if (this.fastFor > 5) pr = Math.min(QUALITY.pixelRatio, pr + 0.1);
     if (pr !== this.pixelRatio) {
       this.pixelRatio = pr;
@@ -869,7 +871,7 @@ export class Game {
           if (this.tier < 4) {
             this.commentary.say(this.tier === 1 ? 'finish' : this.tier === 2 ? 'finish_gm' : 'finish_ps', true);
             this.sfx.cheer(3);
-            this.festive?.celebrate(t.position.addScaledVector(Road.forward(Math.min(t.roadS, FINISH_S)), 55));
+            this.festive?.celebrate(t.position.addScaledVector(Road.forward(Math.min(t.roadS, FINISH_S)), 135));
           }
         }
         if (Road.SEA_Y > -500 && !t.splashed && t.position.y < Road.SEA_Y + 0.4) this.splashdown();

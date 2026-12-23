@@ -252,24 +252,25 @@ export function litBoat(s: number, u: number, yaw: number, seed = 1) {
 
 /** The lighthouse's beam, sweeping round over the Forth. `at` is the lamp. */
 export function beam(at: THREE.Vector3) {
-  const L = 95, n = 10;
-  const geo = new THREE.BufferGeometry(), pos: number[] = [], k: number[] = [];
-  // crossed blades: a cone would show its edges
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI, c = Math.cos(a), s = Math.sin(a), R = 6.5, r0 = 0.25;
-    pos.push(0.8, c * r0, s * r0, 0.8, -c * r0, -s * r0, L, c * R, s * R, L, -c * R, -s * R);
-    k.push(1, 0, 1, 1, 0, 0, 0, 1);
-  }
-  const idx: number[] = [];
-  for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(k, 2));
-  geo.setIndex(idx);
+  // a flat strip that always turns its broad side to the camera: a cone would show its edges
+  const L = 95;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([0.8, 0, 0, 0.8, 0, 0, L, 0, 0, L, 0, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 1, 1, 0, 0, 0, 1], 2));
+  geo.setIndex([0, 2, 1, 1, 2, 3]);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vK; void main() { vK = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vK; void main() { float e = 1.0 - abs(vK.y * 2.0 - 1.0); gl_FragColor = vec4(vec3(1.0, 0.92, 0.72) * vK.x * vK.x * e * e * 0.075, 1.0); }',
+    vertexShader: `varying vec2 vK;
+      void main() {
+        vK = uv;
+        vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec3 axis = normalize((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+        p += normalize(cross(axis, cameraPosition - p) + 1e-5) * (uv.y - 0.5) * 2.0 * mix(8.0, 0.5, uv.x);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: 'varying vec2 vK; void main() { float e = 1.0 - abs(vK.y * 2.0 - 1.0); gl_FragColor = vec4(vec3(1.0, 0.92, 0.72) * vK.x * vK.x * e * e * (3.0 - 2.0 * e) * 0.34, 1.0); }',
   }));
+  m.frustumCulled = false;
   const g = new THREE.Group();
   g.add(m);
   const back = m.clone();
