@@ -132,6 +132,10 @@ varying vec3 vWinP;
 uniform sampler2D uWinNoise;
 uniform vec4 uLampP[${N_LAMPS}];
 uniform vec4 uLampC[${N_LAMPS}];
+#ifdef WIN_FLOOD
+  uniform vec4 uFloodC; // colour, how far up it reaches
+  uniform float uFloodY; // where the lamps are
+#endif
 ${HAZE_GLSL}
 #ifdef WIN_SNOW
   varying vec3 vWinO;
@@ -249,6 +253,10 @@ const LAMPS = /* glsl */ `
   #ifdef WIN_GROUND
     dif += vWinGlow;
   #endif
+  #ifdef WIN_FLOOD
+    // lamps on the ground pointing up: brightest at the foot, and nothing on the tops of ledges
+    dif += uFloodC.rgb * (0.16 + 0.84 * exp(-max(0.0, vWinP.y - uFloodY) / uFloodC.w)) * (0.12 + 0.88 * smoothstep(0.85, -0.15, wn.y));
+  #endif
   reflectedLight.directDiffuse += dif * winAlb;
   reflectedLight.directSpecular += spc;
 }
@@ -278,8 +286,11 @@ function surface(m: any): Surface {
   return 'snow';
 }
 
+/** Floodlighting: linear r, g, b, the height it fades over, and the height it starts from. */
+export type Flood = [number, number, number, number, number];
+
 /** What makes one winter shader different from another. */
-export const winterKey = (m: THREE.Material) => (XMAS ? `win|${surface(m)}` : '');
+export const winterKey = (m: THREE.Material) => (XMAS ? `win|${surface(m)}${m.userData.flood ? '|f' : ''}` : '');
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
@@ -293,6 +304,12 @@ export function winterize(m: THREE.Material, sh: Shader) {
   if (s !== 'dry') defs.push('WIN_SNOW');
   if (s === 'road' || s === 'pave') defs.push('WIN_GROUND', `WIN_WET ${s === 'road' ? '1.0' : '0.75'}`);
   if (s === 'road') defs.push('WIN_ROAD');
+  const fl = m.userData.flood as Flood | undefined;
+  if (fl) {
+    defs.push('WIN_FLOOD');
+    sh.uniforms.uFloodC = { value: new THREE.Vector4(fl[0], fl[1], fl[2], fl[3]) };
+    sh.uniforms.uFloodY = { value: fl[4] };
+  }
   if (!PLATFORM.mobile) defs.push('WIN_FINE');
   const head = defs.map((d) => `#define ${d}\n`).join('');
   sh.vertexShader = head + sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <fog_vertex>', VERT);

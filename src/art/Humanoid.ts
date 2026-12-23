@@ -3,6 +3,7 @@ import { M, color } from './Materials';
 import { aim, ball, cyl, enc, extrude, lathe, loft, matrix, model, Parts, pipe, placed, Place, q, rbox, Ring, V3, vcMat } from './Model';
 import { QUALITY } from '../core/Platform';
 import { XMAS } from '../season/Season';
+import { dry, dryOf } from '../season/Winter';
 
 /**
  * Shared character builder. Figures face +X, Z is the lateral axis, feet sit at y = 0.
@@ -125,7 +126,7 @@ interface Template {
 }
 
 type Bind = number | ((x: number, y: number, z: number) => [number, number, number]);
-interface AddOpts { tex?: number; shade?: number }
+interface AddOpts { tex?: number; round?: number; shade?: number }
 
 /** Gathers the pieces of a body or a head in its rest pose. */
 class Sculpt {
@@ -138,7 +139,7 @@ class Sculpt {
   private w0: number[] = [];
   private idx: number[][] = [[], []];
 
-  /** `tex` marks a piece of shirt: the number is how many stripe repeats run down it. */
+  /** `tex` marks a piece of shirt: the number is how many stripe repeats run down it (`round`: how many go round it). */
   add(geo: THREE.BufferGeometry, slot: number, bind: Bind = 0, pos?: Place, rot?: V3 | null, scale?: number | V3 | null, o: AddOpts = {}) {
     const g = placed(geo, matrix(pos, rot, scale));
     const base = this.pos.length / 3;
@@ -148,7 +149,7 @@ class Sculpt {
       this.pos.push(x, y, z);
       this.nor.push(n.getX(i), n.getY(i), n.getZ(i));
       // stripes run round the body, so the texture's U goes down it
-      if (o.tex && u) this.uv.push(u.getY(i) * o.tex, u.getX(i));
+      if (o.tex && u) this.uv.push(u.getY(i) * o.tex, u.getX(i) * (o.round ?? 1));
       else this.uv.push(0, 0);
       this.slot.push(slot);
       this.shade.push((sh ? sh.getX(i) : 1) * (o.shade ?? 1));
@@ -312,7 +313,7 @@ function bodyTemplate(legs: LegStyle, long: boolean, cls: number, det: number) {
       { t: 1.432, w: 0.224, d: [0.106, 0.11] },
       { t: 1.456, w: 0.16, d: [0.086, 0.092] },
       { t: 1.47, w: 0.086, d: [0.066, 0.072] },
-    ], { seg: ts, sub, n: 2.4, cap: 'flat', uv: [1, 1], crease: cr }), S.shirt, trunkBind, null, null, null, { tex: 1.75 });
+    ], { seg: ts, sub, n: 2.4, cap: 'flat', uv: [1, 1], crease: cr }), S.shirt, trunkBind, null, null, null, { tex: 1.75, round: 6 });
     sc.add(L([
       { t: 1.43, w: 0.054, d: [0.056, 0.058] },
       { t: 1.5, w: 0.048, d: 0.05, sh: 0.88 },
@@ -341,7 +342,7 @@ function bodyTemplate(legs: LegStyle, long: boolean, cls: number, det: number) {
     } else if (long) {
       const sleeve = grow(0.004, ARM);
       sleeve.splice(0, 2, { t: WRIST_Y + 0.004, w: 0.033, d: 0.03, sh: 0.86 }, { t: WRIST_Y + 0.03, w: 0.033, d: 0.03, sh: 0.86 }, { t: WRIST_Y + 0.034, w: 0.036, d: 0.033 });
-      A(sleeve, S.shirt, { cap: ['flat', 'round'], dome: 0.042, uv: [1, 1] }, { tex: 2.3 });
+      A(sleeve, S.shirt, { cap: ['flat', 'round'], dome: 0.042, uv: [1, 1] }, { tex: 2.3, round: 2 });
     } else {
       A(ARM.slice(0, 8), S.skin, { cap: ['flat', 'none'] });
       A([
@@ -349,7 +350,7 @@ function bodyTemplate(legs: LegStyle, long: boolean, cls: number, det: number) {
         { t: 1.254, w: 0.056, d: 0.056, sh: 0.85 },
         { t: 1.34, w: 0.062, d: 0.063 },
         { t: SH_Y - 0.01, w: 0.064, d: 0.064 },
-      ], S.shirt, { cap: ['flat', 'round'], dome: 0.044, uv: [1, 1] }, { tex: 0.8 });
+      ], S.shirt, { cap: ['flat', 'round'], dome: 0.044, uv: [1, 1] }, { tex: 0.8, round: 2 });
     }
     // hands: a palm, four fingers and a thumb (a mitten from far away)
     both(loft(side(SH_Z, lo ? [
@@ -579,9 +580,9 @@ function headTemplate(hs: HairStyle, beard: boolean, det: number) {
 /** A hat, already placed for a head of height scale `s`: add it to the head bone. */
 export function hatMesh(style: HatStyle, mat: THREE.Material | undefined, s = 1): THREE.Object3D | null {
   if (!style) return null;
-  const m = mat ?? M.black();
+  const m = dryOf(mat ?? M.black());
   const R = D.headR;
-  const g = model(`hat|${style}|${m.uuid}`, () => {
+  const g = model(`hat|${style}|${m.uuid}`, () => dry(() => {
     const p = new Parts();
     const H = (rings: Ring[], o: LoftO = {}) => loft(unit(R, rings), { seg: q(22, 10), sub: 1, ...o });
     const at = (x: number, y: number, z: number): V3 => [x * R, y * R, z * R];
@@ -635,9 +636,9 @@ export function hatMesh(style: HatStyle, mat: THREE.Material | undefined, s = 1)
       case 'santa': {
         // a fur trim, and a red cone that has given up halfway
         const fur = color(0xf6f6f4, 0.98), fluff = (a: number, v: number) => 1 + 0.035 * Math.sin(a * 13 + v * 7) * Math.sin(a * 7 - v * 5);
-        p.add(H([{ t: -0.66, w: 1.0, d: [1.05, 1.13] }, { t: -0.56, w: 1.13, d: [1.18, 1.26] }, { t: -0.3, w: 1.13, d: [1.18, 1.26] }, { t: -0.2, w: 0.98, d: [1.03, 1.1] }], { mod: fluff }), fur);
-        p.add(pipe([at(-0.04, -0.42, 0), at(-0.08, 0.25, 0.02), at(-0.3, 0.95, 0.1), at(-0.85, 1.22, 0.2), at(-1.35, 0.8, 0.26), at(-1.5, 0.2, 0.26)], [1.0, 0.88, 0.64, 0.4, 0.24, 0.12].map((k) => k * R), { curve: true, steps: q(4, 2), seg: q(18, 9) }), color(0xc4121a, 0.82));
-        p.add(ball(0.27 * R, q(12, 6)), fur, at(-1.52, 0.02, 0.26));
+        p.add(H([{ t: -0.68, w: 1.04, d: [1.09, 1.18] }, { t: -0.58, w: 1.24, d: [1.29, 1.36] }, { t: -0.28, w: 1.24, d: [1.29, 1.36] }, { t: -0.16, w: 1.0, d: [1.05, 1.12] }], { mod: fluff }), fur);
+        p.add(pipe([at(-0.04, -0.42, 0), at(-0.08, 0.2, 0.02), at(-0.3, 0.82, 0.1), at(-0.85, 1.05, 0.22), at(-1.35, 0.6, 0.3), at(-1.48, 0.0, 0.3)], [1.08, 0.98, 0.7, 0.42, 0.25, 0.12].map((k) => k * R), { curve: true, steps: q(4, 2), seg: q(18, 9) }), color(0xc4121a, 0.82));
+        p.add(ball(0.27 * R, q(12, 6)), fur, at(-1.5, -0.2, 0.3));
         break;
       }
       case 'bobble': {
@@ -659,7 +660,7 @@ export function hatMesh(style: HatStyle, mat: THREE.Material | undefined, s = 1)
         break;
     }
     return p.build();
-  });
+  }));
   return seatHat(g, s);
 }
 
@@ -687,7 +688,7 @@ function kiltMesh(mat: THREE.Material, s: number, b: number, cls: number) {
     { t: 0.14 * s, w: 0.181 * k, d: [(0.129 + bf * 0.6) * k, 0.137 * k] },
     { t: 0.21 * s, w: 0.171 * wst * k, d: [(0.123 + bf) * k, 0.119 * k] },
   ], { seg, n: 2.4, cap: 'none', uv: [2, 0.5], mod: pleats, crease: 40 });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(geo, dryOf(mat));
   mesh.castShadow = true;
   return mesh;
 }
@@ -706,7 +707,8 @@ function palette(o: Outfit, mono: boolean) {
   const pal: THREE.Color[] = new Array(S.N);
   const skin = c(o.skin);
   if (mono) return pal.fill(skin);
-  const shirt = c(o.shirt), leg = c(o.legMat), shoe = c(o.shoes);
+  // a patterned shirt has a colour of its own for the collar, and for the far-off crowd
+  const shirt = o.shirt.userData.tint !== undefined ? new THREE.Color(o.shirt.userData.tint) : c(o.shirt), leg = c(o.legMat), shoe = c(o.shoes);
   const hair = o.hair ? c(o.hair) : o.beard ? c(o.beard) : FIXED.black;
   pal[S.skin] = skin;
   pal[S.shirt] = shirt;
@@ -781,7 +783,7 @@ export function buildHuman(o: Outfit): Rig {
     geo.addGroup(0, tpl.split, 0);
     geo.addGroup(tpl.split, tpl.index.count - tpl.split, 1);
   }
-  const body = new THREE.SkinnedMesh(geo, textured ? [fig, o.shirt] : fig);
+  const body = new THREE.SkinnedMesh(geo, textured ? [fig, dryOf(o.shirt)] : fig);
   body.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
   body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9 * s, 0), 1.7 * s);
   body.userData.fig = true;

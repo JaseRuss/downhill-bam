@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M, color, envReady, mapMat } from '../art/Materials';
 import { canvas, signTex } from '../art/Textures';
 import { aim, ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3 } from '../art/Model';
+import { dryOf } from '../season/Winter';
 
 export type VehicleId = 'trolley' | 'blower' | 'scooter' | 'buggy' | 'gritter';
 
@@ -63,7 +64,7 @@ function wire() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
-  wireMat = envReady(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.7, roughness: 0.35 }), 0.8);
+  wireMat = dryOf(envReady(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.7, roughness: 0.35 }), 0.8));
   return wireMat;
 }
 

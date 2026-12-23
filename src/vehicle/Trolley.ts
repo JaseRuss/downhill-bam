@@ -8,6 +8,9 @@ import { VEHICLES, VehicleId, VehicleParts, VehicleSpec } from './Vehicles';
 import { LOOK } from '../game/Cosmetics';
 import { color } from '../art/Materials';
 import { bird } from '../props/Crowd';
+import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
+import { lightPool, lightUp } from '../season/Bling';
 
 const HOP_RECHARGE = 5;
 
@@ -106,11 +109,13 @@ export class Trolley implements Entity {
       this.vc.setWheelSideFrictionStiffness(i, 0.9);
     });
 
-    this.parts = spec.build(this.mesh);
+    // (snow doesn't lie on something doing thirty miles an hour)
+    this.parts = dry(() => spec.build(this.mesh));
     this.wheels = this.parts.wheels;
     this.springs = this.parts.springs;
     this.mesh.traverse((o: any) => o.isMesh && (o.castShadow = true));
     this.bounds = new THREE.Box3().setFromObject(this.mesh);
+    if (XMAS) lightUp(this.mesh, spec.id);
     this.dress();
     scene.add(this.mesh);
     this.sync(0);
@@ -570,6 +575,7 @@ export class Trolley implements Entity {
     const t = this.body.translation(), r = this.body.rotation();
     this.mesh.position.set(t.x, t.y, t.z);
     this.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+    if (XMAS) lightPool(this.mesh, this.scene);
     const sp = this.spec;
     for (let i = 0; i < sp.wheels.length; i++) {
       const w = this.wheels[i];

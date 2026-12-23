@@ -478,3 +478,50 @@ export function icicles(w: number, len: number, seed: number) {
 export const ice = () => color(0xc3d8f2, 0.14, 0.35);
 
 export { aim };
+
+// ------------------------------------------------------------------ bare trees
+interface Limb { a: THREE.Vector3; b: THREE.Vector3; r: number; end: boolean }
+const limbs = new Map<number, Limb[]>();
+/** A winter tree as a list of branches: each forks into two or three, thinner and shorter. */
+function grow(kind: number) {
+  let out = limbs.get(kind);
+  if (out) return out;
+  limbs.set(kind, (out = []));
+  const r = rng(kind * 31 + 5), depth = FINE ? 5 : 4;
+  const go = (a: THREE.Vector3, d: THREE.Vector3, len: number, rad: number, n: number) => {
+    const b = a.clone().addScaledVector(d, len);
+    out!.push({ a, b, r: rad, end: n >= depth - 2 });
+    if (n >= depth) return;
+    const k = n === 0 ? 4 : r() < 0.4 ? 3 : 2, off = r() * 6.28;
+    for (let i = 0; i < k; i++) {
+      const s = 0.42 + r() * 0.4, t = off + (i / k) * 6.28 + r() * 0.5;
+      const side = new THREE.Vector3(Math.cos(t), 0, Math.sin(t));
+      const nd = d.clone().multiplyScalar(Math.cos(s)).addScaledVector(side, Math.sin(s)).add(new THREE.Vector3(0, 0.12, 0)).normalize();
+      go(b, nd, len * (0.66 + r() * 0.16), rad * 0.62, n + 1);
+    }
+  };
+  go(new THREE.Vector3(), new THREE.Vector3((r() - 0.5) * 0.1, 1, (r() - 0.5) * 0.1).normalize(), 2.3 + r() * 0.7, 0.24, 0);
+  return out;
+}
+
+/** One of five bare trees, 7 m or so high, standing on the origin. */
+export function winterTreeModel(kind: number) {
+  return model(`bare|${kind}`, () => {
+    const p = new Parts(), bark = color(0x3a2d26, 0.95);
+    for (const l of grow(kind)) p.add(pipe([l.a, l.b], [l.r, l.r * 0.64], { seg: l.r > 0.1 ? 6 : 3 }), bark);
+    return p.build();
+  });
+}
+
+/** Where the lights go: up the trunk and along the outer branches. */
+export function winterTreeTips(kind: number) {
+  const out: THREE.Vector3[] = [], gap = FINE ? 0.42 : 0.9;
+  for (const l of grow(kind)) {
+    const len = l.a.distanceTo(l.b), n = Math.max(1, Math.round(len / gap));
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3().lerpVectors(l.a, l.b, (i + 0.5) / n), t = out.length * 1.9;
+      out.push(v.add(new THREE.Vector3(Math.cos(t), 0.2, Math.sin(t)).multiplyScalar(l.r + 0.03)));
+    }
+  }
+  return out;
+}

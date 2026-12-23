@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { FINE as _F } from '../art/Architecture';
-import { M } from '../art/Materials';
+import { color, M } from '../art/Materials';
 import { Parts, V3 } from '../art/Model';
 import { rng } from '../art/Textures';
 import { edgeL, edgeR, theta, toWorld } from '../world/Road';
 import { QUALITY } from '../core/Platform';
+import { staticBox } from '../level/Buildings';
 import { addStatic } from '../world/Batcher';
 import { addLamp } from './Lamps';
 import { bulb, FESTIVE, ICE, string, WARM, wire } from './Bulbs';
@@ -92,6 +93,17 @@ export function lightsAlong(from: number, to: number, step = 19, skip: [number, 
   }
 }
 
+/** Something to hang one end of a string from, where there's no wall. */
+export function lightPole(s: number, u: number, h: number) {
+  const g = new THREE.Group(), p = new Parts(), iron = color(0x23262b, 0.6, 0.5);
+  p.add(new THREE.CylinderGeometry(0.07, 0.1, h + 0.8, 8), iron, [0, (h - 0.8) / 2, 0]);
+  p.add(new THREE.CylinderGeometry(0.17, 0.2, 0.5, 8), iron, [0, 0.25, 0]);
+  p.add(new THREE.SphereGeometry(0.13, 10, 7), M.gold(), [0, h + 0.05, 0]);
+  p.build(g);
+  g.position.copy(toWorld(s, u, 0));
+  addStatic(g);
+}
+
 // ------------------------------------------------------------------ things to look at, and hit
 /** A tall tree that's part of the scenery: too big for a trolley to bother. */
 export function bigTree(s: number, u: number, h: number, seed = 1, base = 0) {
@@ -102,6 +114,7 @@ export function bigTree(s: number, u: number, h: number, seed = 1, base = 0) {
   t.position.copy(p);
   t.rotation.y = seed;
   addStatic(t);
+  staticBox(s, u, p.y + 2, 0.3, 2, 0.3);
   for (const l of lights) {
     l.position.copy(p);
     l.rotation.y = seed;

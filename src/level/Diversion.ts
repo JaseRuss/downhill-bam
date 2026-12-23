@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
+import { floodlight } from '../season/Flood';
+import { addLamp } from '../season/Lamps';
+import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
@@ -256,6 +261,7 @@ function castleHill() {
   const keep = LM.castleKeepModel(0.62);
   keep.position.x = 10;
   g.add(keep);
+  floodlight(g, 0xffa860, 1.6, 14);
   add(g);
 
   // the cliff along King's Stables Road: crags rising from the pavement to the castle walls
@@ -287,6 +293,7 @@ function castleHill() {
     battlements(wp, stone, [1.2, 7, -5.2], [1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
     battlements(wp, stone, [-1.2, 7, -5.2], [-1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
     wp.build(wg);
+    floodlight(wg, 0xffb060, 2.0, 9);
     add(wg);
   }
   // low stone wall at the foot of the cliff
@@ -735,6 +742,7 @@ function caledonian() {
   const g = roadGroup(s, -(e + 6), 0);
   g.position.y = baseH(s) - 0.5;
   g.add(LM2.caledonianModel());
+  floodlight(g, 0xffb27a, 1.6, 16);
   const sm = mapMat(signTex(['THE CALEDONIAN'], '#5a1420', '#f2c14e', 512, 80, 'Georgia'));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), sm);
   sign.position.set(-4.25, 9, 0);
@@ -754,6 +762,7 @@ function scottMonument(s: number, u: number) {
   const g = roadGroup(s, u, 0);
   g.position.y = baseH(s) - 7;
   g.add(LM.scottMonumentModel());
+  floodlight(g, 0x9db4ff, 2.0, 30);
   add(g);
   trigger(s - 30, () => G.commentary.say('scott'));
 }
@@ -780,7 +789,7 @@ function tram() {
     },
   };
   const LEN = 9.6, N = 3, GAP = 0.5;
-  const vis = tramModel(N, LEN, GAP);
+  const vis = dry(() => tramModel(N, LEN, GAP));
   for (let i = 0; i < N; i++) {
     const z = (i - (N - 1) / 2) * (LEN + GAP);
     const col = world.createCollider(
@@ -798,6 +807,7 @@ function tram() {
     dest.rotation.order = 'YXZ';
     vis.add(dest);
   }
+  if (XMAS) dressTram(vis, N, LEN, GAP);
   vis.traverse((o: any) => o.isMesh && (o.castShadow = true));
   vis.visible = false;
   G.scene.add(vis);
@@ -850,7 +860,12 @@ function christmasMarket() {
   // the big wheel: a fixed part held up by two A-frames; knock a leg out and away it rolls
   const ws = mA + 50, wu = edgeR(ws) - 2.2;
   const R = 8.5;
-  const rv = LM2.bigWheelModel(R);
+  const rv = new THREE.Group(), turning = dry(() => LM2.bigWheelModel(R));
+  rv.add(turning);
+  if (XMAS) {
+    turning.add(wheelLights(R));
+    addLamp(toWorld(ws, wu - 1, R * 0.7), 0xff9a8a, 3, 20);
+  }
   // cylinder axis (local Y) points across the street
   const axis = right(ws);
   const qw = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
@@ -875,7 +890,10 @@ function christmasMarket() {
       G.bigMoment(1);
     },
   });
-  void wheel;
+  // it goes round, gently, until somebody knocks its legs out
+  G.updaters.push((dt) => {
+    if (wheel.state === 'fixed') turning.rotation.y += dt * 0.16;
+  });
   // a ticket booth in front, easy to clip
   G.destruction.add(toWorld(ws - 6, wu - 1.6, 1.2), theta(ws), [0.7, 1.2, 0.7], {
     mat: [M.red(), M.red(), M.white(), M.white(), M.red(), M.red()] as any, density: 150, release: 20, fracture: [2, 2, 2], fractureLoad: 60, points: 300, label: 'Ticket Booth', sound: 'wood',
@@ -893,6 +911,7 @@ function balmoral() {
   const g = roadGroup(s, e + 12, 0);
   g.position.y = baseH(s) - 0.6;
   g.add(LM2.balmoralModel());
+  floodlight(g, 0xffb870, 1.5, 22);
   // back lands round the outside of the turn into Leith Street, behind the Balmoral and the
   // Playhouse corner, so the gaps between their straight fronts show buildings, not sky
   backLand(s + 10, e + 16, 22, 18, 22, 1);
@@ -917,6 +936,7 @@ function walnutWhip() {
   const g = roadGroup(s, e + 14, 0);
   g.position.y = baseH(s) - 0.6;
   g.add(LM2.walnutWhipModel());
+  floodlight(g, 0xffa050, 1.5, 26);
   add(g);
   trigger(s - 20, () => G.commentary.say('walnut'));
 }
@@ -1276,7 +1296,13 @@ function shore() {
   const pg = roadGroup(lh, 22, 0);
   pg.position.y = Road.SEA_Y;
   pg.add(LM2.lighthouseModel());
+  floodlight(pg, 0xffe0b0, 1.3, 9);
   add(pg);
+  if (XMAS) {
+    beam(pg.localToWorld(new THREE.Vector3(0, 14.8, 0).setX(-2)));
+    // the fleet's in, and dressed overall
+    for (const [ds, u, yaw, i] of [[27, 9, 0.4, 0], [45, 14, -0.1, 1], [62, 8, 0.15, 2], [83, 13, -0.35, 4]]) litBoat(Road.SEA_S0 + ds, edgeR(Road.SEA_S0 + ds) + u, theta(Road.SEA_S0 + ds) + yaw, i);
+  }
   trigger(lh - 30, () => G.commentary.say('lighthouse', true));
 
   // the sea wall along Starbank: low enough to hop, and it hides the drop to the water
@@ -1360,9 +1386,45 @@ function shore() {
   add(bg);
 }
 
+/** A chop on the Forth: a tiling normal map, from a dozen waves going different ways. */
+function seaTex() {
+  const N = 256, r = rng(1859), px = new Uint8Array(N * N * 4), T = Math.PI * 2;
+  const waves = Array.from({ length: 16 }, (_, i) => {
+    const k = 2 + Math.floor(i * 1.3), a = (r() - 0.5) * 1.7 + 1.57;
+    return { x: Math.round(Math.cos(a) * k), y: Math.round(Math.sin(a) * k), p: r() * T, h: 1 / (1.5 + i * 0.55) };
+  });
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      let dx = 0, dy = 0;
+      for (const w of waves) {
+        const c = Math.cos(((x * w.x + y * w.y) / N) * T + w.p) * w.h;
+        dx += c * w.x * 0.12;
+        dy += c * w.y * 0.12;
+      }
+      const l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+      px[i] = (-dx / l) * 127.5 + 127.5;
+      px[i + 1] = (-dy / l) * 127.5 + 127.5;
+      px[i + 2] = (1 / l) * 127.5 + 127.5;
+      px[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(px, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.repeat.set(4000 / 14, 4000 / 14);
+  t.needsUpdate = true;
+  return t;
+}
+
 /** The Firth of Forth: a sea plane beyond the Starbank sea wall and past the end of the road. */
 function sea(scene: THREE.Scene) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x5f7f8f, roughness: 0.25, metalness: 0.2 });
+  const mat = new THREE.MeshStandardMaterial({ color: XMAS ? 0x24364c : 0x5f7f8f, roughness: XMAS ? 0.3 : 0.25, metalness: 0.2 });
+  mat.userData.win = 'dry';
+  mat.normalMap = seaTex();
+  mat.normalScale.set(0.55, 0.55);
   const s0 = Road.SEA_S0;
   const n = right(s0 + 30);
   const along = forward(s0 + 30);
@@ -1387,7 +1449,7 @@ function sea(scene: THREE.Scene) {
   b.rotation.z = Math.atan2(fe.x, fe.z);
   scene.add(b);
   // a few wave crests that bob
-  const crest = color(0xe8f0f2, 0.6);
+  const crest = dry(() => color(0xe8f0f2, 0.6));
   const waves: THREE.Mesh[] = [];
   for (let i = 0; i < 40; i++) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(2 + Math.random() * 3, 0.06, 0.25), crest);
@@ -1400,6 +1462,7 @@ function sea(scene: THREE.Scene) {
   let t = 0;
   G.updaters.push((dt) => {
     t += dt;
+    mat.normalMap!.offset.set(t * 0.012, t * 0.03);
     waves.forEach((w, i) => (w.position.y = Road.SEA_Y + 0.05 + Math.sin(t * 1.3 + i) * 0.08));
   });
   // is a world point out in the water?

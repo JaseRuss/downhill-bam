@@ -1,0 +1,33 @@
+import * as THREE from 'three';
+import { copyMat } from '../art/Model';
+import { XMAS } from './Season';
+import type { Flood } from './Winter';
+
+const lit = new Map<string, THREE.Material>();
+
+/**
+ * Light a landmark from the ground, as the council does: `hex` at strength `k`, fading over `h`
+ * metres up from `y0` (the bottom of the thing, unless told otherwise). Call it once the model is in
+ * place. Its materials are swapped for floodlit copies; glass, bulbs and signs are left alone.
+ */
+export function floodlight<T extends THREE.Object3D>(o: T, hex: number, k = 1, h = 14, y0?: number): T {
+  if (!XMAS) return o;
+  o.updateWorldMatrix(true, true);
+  const y = Math.round(y0 ?? new THREE.Box3().setFromObject(o).min.y);
+  const c = new THREE.Color(hex).multiplyScalar(k);
+  const swap = (m: any): THREE.Material => {
+    if (!m.isMeshStandardMaterial || m.transparent || m.userData.flood || (m.emissive.getHex() !== 0 && !m.emissiveMap)) return m;
+    const key = `${m.uuid}|${hex}|${k}|${h}|${y}`;
+    let f = lit.get(key);
+    if (!f) {
+      f = copyMat(m as THREE.MeshStandardMaterial);
+      f.userData.flood = [c.r, c.g, c.b, h, y] satisfies Flood;
+      lit.set(key, f);
+    }
+    return f;
+  };
+  o.traverse((x: any) => {
+    if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(swap) : swap(x.material);
+  });
+  return o;
+}

@@ -123,7 +123,11 @@ export const M = {
     }),
   stripes: (a: string, b: string) => m(`str${a}${b}`, () => new THREE.MeshStandardMaterial({ map: stripeTex(a, b), roughness: 0.8, side: THREE.DoubleSide })),
   /** A Christmas jumper, 0-3. */
-  jumper: (i = 0) => m(`jumper${i}`, () => new THREE.MeshStandardMaterial({ map: jumperTex(i), roughness: 0.95, side: THREE.DoubleSide })),
+  jumper: (i = 0) => m(`jumper${i}`, () => {
+    const j = new THREE.MeshStandardMaterial({ map: jumperTex(i), roughness: 0.95 });
+    j.userData.tint = [0xb3121c, 0x1b3f7a, 0x17573a, 0xefe9dc][i % 4];
+    return j;
+  }),
   emissive: (hex: number, intensity = 1) =>
     m(`em${hex}_${intensity}`, () => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: intensity })),
   basic: (hex: number) => m(`basic${hex}`, () => new THREE.MeshBasicMaterial({ color: hex }) as any),

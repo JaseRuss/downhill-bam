@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { M, color } from './Materials';
-import { aim, ball, cyl, lathe, loft, model, Parts, pipe, q, rbox, torus, V3 } from './Model';
+import { aim, ball, cyl, lathe, loft, model as shared, Parts, pipe, q, rbox, torus, V3 } from './Model';
 import { D, HEAD_K, hatMesh, Rig, seatHat } from './Humanoid';
+import { dry, dryOf } from '../season/Winter';
 
 /**
  * What people carry and wear on top of their clothes: specs, scarves, cameras, bagpipes.
  * Each one is modelled life size for an average build, then scaled to whoever is wearing it.
  */
 const R = D.headR; // head space is in head radii, like the head itself
+/** People keep the snow off themselves. */
+const model = (key: string, make: () => THREE.Object3D) => shared(key, () => dry(make));
 const scaleOf = (r: Rig) => r.height / 1.75;
 const hefty = (r: Rig) => ((r.outfit.build ?? 1) > 1.1 ? 0.07 : 0);
 
@@ -62,7 +65,7 @@ export function shades(r: Rig) {
 
 /** A striped scarf: once round the neck, one end down the front. */
 export function scarf(r: Rig, a: string, b: string, side = 1) {
-  const mat = M.stripes(a, b);
+  const mat = dryOf(M.stripes(a, b));
   const g = model(`scarf|${a}|${b}|${side}|${hefty(r)}`, () => {
     const p = new Parts();
     p.add(loft([

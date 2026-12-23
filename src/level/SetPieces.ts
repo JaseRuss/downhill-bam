@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { XMAS } from '../season/Season';
+import { floodlight } from '../season/Flood';
+import { stallLamp, stallLights } from '../season/Rides';
 import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
@@ -148,6 +151,7 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
     }
     g.add(LM.castleKeepModel());
   }
+  floodlight(g, 0xffa860, 1.5, 15);
   add(g);
   staticBox(s0, 0, baseH(s0) + 6, 15, 7, 2);
   G.updaters.push((dt) => {
@@ -312,6 +316,7 @@ export function stGiles() {
   const top = baseH(sA) - ground + 16;
   ng.add(LM.stGilesNaveModel(len, top, towerS - (sA + sB) / 2, -len / 2 + 4, baseH(sA + 4) - ground));
   add(ng);
+  floodlight(ng, 0xffb469, 1.5, 11);
   staticBox((sA + sB) / 2, 18.2, ground + 10, 6, 10, len / 2);
 
   // tower
@@ -319,6 +324,7 @@ export function stGiles() {
   tg.position.y = ground;
   const tH = baseH(towerS) - ground + towerH;
   tg.add(LM.stGilesTowerModel(tH));
+  floodlight(tg, 0xffb469, 1.7, 15);
   add(tg);
   staticBox(towerS, towerU, ground + tH / 2, 3.2, tH / 2, 3.2);
 
@@ -359,6 +365,9 @@ export function stGiles() {
   const lantern = G.destruction.add(local(0, lanternY + 1.0, 0), qy, [0.7, 1.0, 0.7], { visual: LM.crownLanternModel(), ...copts, points: 400 });
   crown.push(lantern);
   crown.push(G.destruction.add(local(0, lanternY + 3.6, 0), qy, [0.5, 1.6, 0.5], { visual: LM.crownSpireModel(), ...copts, points: 400 }));
+
+  // the crown gets its own lamps, up on the tower
+  for (const p of crown) floodlight(p.mesh, 0xffd08a, 2.1, 7, crownBase - 1);
 
   const fall = once(() => {
     const toStreet = right(towerS).multiplyScalar(-1).add(forward(towerS).multiplyScalar(0.35)).normalize();
@@ -641,8 +650,13 @@ function stall(s: number, u: number, kind: 'haggis' | 'scarf' | 'fudge', title: 
   for (const [x, z] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.9], [0.7, 0.9]]) {
     posts.push(G.destruction.add(off(x, 1.15, z), qy, [0.04, 1.15, 0.04], { shape: 'cyl', mat: M.wood(28, 30, 2), density: 700, release: 12, sound: 'wood', points: 30, label: 'Market Stall' }));
   }
+  const top = LM2.stallCanopyModel(M.stripes(stripe[0], stripe[1]));
+  if (XMAS) {
+    stallLights(top, Math.round(s));
+    stallLamp(s, u);
+  }
   const canopy = G.destruction.add(off(0, 2.38, 0), qy, [0.85, 0.06, 1.05], {
-    visual: LM2.stallCanopyModel(M.stripes(stripe[0], stripe[1])), pieceMat: M.stripes(stripe[0], stripe[1]), density: 200, release: 40, supports: posts, sound: 'soft', points: 60, label: 'Market Stall',
+    visual: top, pieceMat: M.stripes(stripe[0], stripe[1]), density: 200, release: 40, supports: posts, sound: 'soft', points: 60, label: 'Market Stall',
   });
   const counter = G.destruction.add(off(0, 0.48, 0), qy, [0.62, 0.45, 0.85], {
     visual: LM2.stallCounterModel(), pieceMat: M.wood(30, 36, 7), density: 250, release: 25, fracture: [2, 2, 3], fractureLoad: 120, sound: 'wood', points: 80, label: 'Market Stall', retain: 0.85,
@@ -716,6 +730,7 @@ export function tronKirk() {
   const top = baseH(sA) - ground + 14;
   const len = sB - sA;
   g.add(LM2.tronKirkModel(len, top));
+  floodlight(g, 0xffb06a, 1.5, 13);
   add(g);
   staticBox((sA + sB) / 2, -(HALF_STREET + 6), ground + top / 2, 6, top / 2, len / 2);
   staticBox((sA + sB) / 2, -10.35, ground + 13, 2.75, 13, 2.75);
@@ -804,6 +819,7 @@ export function tolbooth(s: number) {
   g.position.y = ground;
   const top = baseH(s - 10) - ground + 12;
   g.add(LM2.tolboothModel(top));
+  floodlight(g, 0xffb874, 1.4, 9);
   add(g);
   staticBox(s, front + 5, ground + top / 2, 5, top / 2, 10);
   // the overhanging clock
@@ -905,6 +921,7 @@ export function holyrood() {
   const pg = roadGroup(ps, 0, 0);
   pg.position.y = baseH(ps) - 0.4;
   pg.add(LM2.palaceModel());
+  floodlight(pg, 0xffb469, 1.9, 12);
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.9), new THREE.MeshStandardMaterial({ map: saltireTex(), side: THREE.DoubleSide }));
   flag.position.set(1.55, 22, 6);
   pg.add(flag);

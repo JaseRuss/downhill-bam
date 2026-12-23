@@ -5,6 +5,11 @@ import { canvas, rng, signTex } from '../art/Textures';
 import { MARKS, JOIN_S, baseH, edgeL, edgeR, roadGroup, toRoad, toWorld } from '../world/Road';
 import { bx, cyl, cone } from './SetPieces';
 import * as LM2 from '../art/Landmarks2';
+import { XMAS } from '../season/Season';
+import { floodlight } from '../season/Flood';
+import { starFlyer } from '../season/Rides';
+import { winterTreeModel, winterTreeTips } from '../season/Decor';
+import { bulb, FESTIVE, ICE, WARM } from '../season/Bulbs';
 
 /**
  * Princes Street Gardens: the valley between Princes Street and the Old Town. A grassy bank drops
@@ -136,7 +141,23 @@ function grass() {
   return grassMat;
 }
 
+/** In winter they're bare, and half of them are wound with lights. */
+function bareTree(p: THREE.Vector3, r: () => number) {
+  const kind = Math.floor(r() * 5), turn = r() * 6.28, k = 0.85 + r() * 0.45;
+  const t = winterTreeModel(kind);
+  t.position.copy(p);
+  t.rotation.y = turn;
+  t.scale.setScalar(k);
+  t.updateMatrixWorld(true);
+  addStatic(t);
+  if (r() < 0.55) {
+    const cols = [WARM, ICE, WARM, FESTIVE, [0xff3b5c, 0xffc46a]][Math.floor(r() * 5)];
+    winterTreeTips(kind).forEach((v, i) => bulb(t.localToWorld(v.clone()), cols[i % cols.length], 0.42, i % 3 ? 0 : 0.4, (i * 0.618) % 1));
+  }
+}
+
 function tree(p: THREE.Vector3, r: () => number) {
+  if (XMAS && r() > 0.2) return bareTree(p, r);
   const g = new THREE.Group();
   g.position.copy(p);
   const h = 3 + r() * 2.5;
@@ -165,6 +186,7 @@ function gallery(s: number, u: number, y: number, len: number) {
   g.position.y = y;
   // long axis runs across the street (local x = -u); the portico faces Princes Street (+x)
   g.add(LM2.galleryModel(len));
+  floodlight(g, 0xffb874, 1.7, 9);
   add(g);
 }
 
@@ -173,6 +195,7 @@ function rossFountain(s: number, u: number, y: number) {
   const g = roadGroup(s, u, 0);
   g.position.y = y;
   g.add(LM2.rossFountainModel());
+  floodlight(g, 0x6fd8ff, 1.8, 5);
   add(g);
 }
 
@@ -349,6 +372,10 @@ export function princesGardens(limit: number) {
   // trees, keeping off the paths, the railway, the Mound and the landmarks
   const r = rng(321);
   const clearOf: [number, number, number][] = [[p0 + 52, 31, 7], [p0 + 210, 30, 9]];
+  if (XMAS && p0 + 140 < sGardensEnd) {
+    clearOf.push([p0 + 124, 31, 9]);
+    starFlyer(p0 + 124, 31, -DROP);
+  }
   let placed = 0;
   for (let tries = 0; tries < 600 && placed < 75; tries++) {
     const s = sA + 3 + r() * (sGardensEnd - sA - 6);

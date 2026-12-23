@@ -372,6 +372,21 @@ const ROUGH = [0.22, 0.42, 0.62, 0.86];
 const METAL = [0, 0.3, 0.85];
 const nearest = (a: number[], v: number) => a.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b));
 
+function vcShader(mat: THREE.Material) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n\tvColor.rgb *= vColor.rgb;\n#endif');
+    winterize(mat, sh);
+  };
+  mat.customProgramCacheKey = () => `vc|${winterKey(mat)}`;
+}
+
+/** A copy of any of our materials, its shader changes included (three.js leaves those out). */
+export function copyMat<T extends THREE.Material>(m: T): T {
+  const c = m.clone() as T;
+  if (m.userData.vc) vcShader(c);
+  return c;
+}
+
 /**
  * The shared material for a class of surface (how rough, how metallic). Colour comes from the
  * vertices, stored as one byte per channel with a gamma of 2 so dark cloth keeps its shading.
@@ -382,11 +397,7 @@ export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSi
   let mat = vcCache.get(key);
   if (!mat) {
     mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m, side });
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n\tvColor.rgb *= vColor.rgb;\n#endif');
-      winterize(mat!, sh);
-    };
-    mat.customProgramCacheKey = () => `vc|${winterKey(mat!)}`;
+    vcShader(mat);
     mat.userData.vc = true;
     if (dry) mat.userData.win = 'dry';
     if (m > 0 || r < 0.5) envReady(mat, m > 0.5 ? 1 : m > 0 ? 0.7 : 0.45);

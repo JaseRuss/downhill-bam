@@ -16,13 +16,17 @@ import * as LM from './art/Landmarks';
 import * as LM2 from './art/Landmarks2';
 import { M } from './art/Materials';
 import * as B from './level/Buildings';
+import { XMAS } from './season/Season';
+import { dry } from './season/Winter';
+import { lightUp } from './season/Bling';
+import { updateBulbs } from './season/Bulbs';
 import { initInteriors } from './art/Interiors';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.body.appendChild(renderer.domElement);
@@ -89,7 +93,7 @@ const row = (gap: number, n: number) => {
 function vehicle(id: VehicleId, z = 0) {
   const spec = VEHICLES[id];
   const g = new THREE.Group();
-  const parts = spec.build(g);
+  const parts = dry(() => spec.build(g));
   const len = spec.suspRest * 0.8;
   spec.wheels.forEach(([x, wz], i) => {
     parts.wheels[i].position.set(x, spec.wheelY - len, wz);
@@ -116,6 +120,7 @@ function vehicle(id: VehicleId, z = 0) {
   }
   rider.position.set(spec.seat[0], spec.seat[1], 0);
   if (!new URLSearchParams(location.search).has('empty')) g.add(rider);
+  if (XMAS) lightUp(g, id);
   g.position.set(0, -(spec.wheelY - len) + spec.wheelR, z);
   stage.add(g);
 }
@@ -387,12 +392,12 @@ const MODELS: Record<string, () => void> = {
     const u = A.umbrella(); u.position.set(0.05, 0.62, 0); m.root.add(u);
   },
   hats: () => {
-    const styles: H.HatStyle[] = ['tam', 'bucket', 'cap', 'feather', 'top', 'beret'];
+    const styles: H.HatStyle[] = ['tam', 'bucket', 'cap', 'feather', 'top', 'beret', 'santa', 'bobble'];
     styles.forEach((st, i) => {
       const o = H.touristOutfit(rng(i + 1));
       o.hat = st;
       o.hatMat = st === 'tam' ? H.hamishOutfit().hatMat : o.hatMat;
-      person(o, (i - 2.5) * 0.8);
+      person(o, (i - 3.5) * 0.8);
     });
   },
 };
@@ -433,6 +438,7 @@ const params = new URLSearchParams(location.search);
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   renderer.info.reset();
+  updateBulbs(1 / 60, camera, innerHeight, 0);
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => {

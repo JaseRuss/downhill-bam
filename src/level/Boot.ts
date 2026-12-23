@@ -1,3 +1,6 @@
+import { XMAS } from '../season/Season';
+import { dry, dryOf } from '../season/Winter';
+import { dressGantry, furBoot, lightLeg } from '../season/Bling';
 import * as THREE from 'three';
 import { M, color, mapMat } from '../art/Materials';
 import { ball, cyl, extrude, lathe, loft, Parts, pipe, q, rbox, V3 } from '../art/Model';
@@ -56,7 +59,7 @@ export class Boot {
     // the toe should just kiss the back of whatever's being launched
     const tail = spec.id === 'trolley' || spec.id === 'blower' ? 0.78 + (spec.id === 'blower' ? 0.32 : 0) : spec.body[0] + 0.12;
     this.back = tail + 1.25;
-    this.build();
+    dry(() => this.build());
     this.pivot.add(this.leg);
     scene.add(this.pivot);
 
@@ -85,13 +88,14 @@ export class Boot {
     for (const x of [-0.62, 0.62]) gp.add(extrude([[-0.28, 0], [0.28, 0], [0.16, -0.62], [-0.16, -0.62]], 0.08, 0.01), iron, [x, topY - 0.3, 0], [0, Math.PI / 2, 0]);
     gp.add(cyl(0.09, 0.09, 1.5, q(12, 8)), color(0x8a8f96, 0.35, 0.85), [0, HIP_H, 0], [0, 0, Math.PI / 2]);
     gp.build(g);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.6), mapMat(signTex(['THE BIG BOOT™ · TROLLEY LAUNCHER'], '#5a1420', '#f2c14e', 640, 96)));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.6), mapMat(signTex([XMAS ? 'THE BIG BOOT™ · HO · HO · OOF' : 'THE BIG BOOT™ · TROLLEY LAUNCHER'], '#5a1420', '#f2c14e', 640, 96)));
     plate.position.set(-POST_U - 2.6, topY + 0.5, 0.22);
     plate.rotation.y = Math.PI;
     const plate2 = plate.clone();
-    plate2.rotation.y = 0;
+    plate2.rotation.set(0, 0, 0);
     plate2.position.z = -0.22;
     g.add(plate, plate2);
+    if (XMAS) dressGantry(g, px, topY);
     scene.add(g);
     staticBox(gs, POST_U, baseH(gs) + (topY + 0.2) / 2, 0.21, (topY + 0.2) / 2, 0.21);
     this.aim(0);
@@ -100,7 +104,7 @@ export class Boot {
   /** The leg, modelled facing +X (toe forward) and turned to swing towards +Z. */
   private build() {
     const p = new Parts();
-    const skin = hairyShin();
+    const skin = dryOf(hairyShin());
     const kilt = M.tartan('red');
     const leather = color(0x101012, 0.2, 0.15), sole = color(0x2e2118, 0.75), stitch = color(0xf2c14e, 0.6), gold = M.gold();
     const big = q(28, 12);
@@ -141,15 +145,17 @@ export class Boot {
       { t: -0.6, w: 0.52, d: 0.52 },
     ], { seg: q(22, 10), sub: 2, cap: 'none', uv: [2, 3] }), skin);
     // kilt hose: ribbed, with a turned-over cuff and flashes
-    const hose = color(0xe9e2d0, 0.95);
+    // (candy-striped in December)
+    const hose = XMAS ? M.stripes('#c4161c', '#f4f1ea') : color(0xe9e2d0, 0.95);
     const ribs = (a: number) => 1 + 0.012 * Math.sin(a * 26);
     p.add(loft([
       { t: -4.5, w: 0.33, d: [0.34, 0.36] },
       { t: -4.2, w: 0.35, d: [0.34, 0.4] },
       { t: -3.85, w: 0.38, d: [0.36, 0.46] },
       { t: -3.62, w: 0.38, d: [0.37, 0.44] },
-    ], { seg: q(52, 14), sub: 1, cap: 'flat', mod: ribs }), hose);
-    p.add(loft([{ t: -3.76, w: 0.43, d: [0.41, 0.5] }, { t: -3.46, w: 0.42, d: [0.42, 0.47] }], { seg: q(52, 14), cap: 'flat', mod: ribs }), hose, null, null, null, 0.93);
+    ], { seg: q(52, 14), sub: 1, cap: 'flat', mod: ribs, uv: [1, 2.5], swap: true }), hose);
+    if (XMAS) furBoot(p, -5.19);
+    else p.add(loft([{ t: -3.76, w: 0.43, d: [0.41, 0.5] }, { t: -3.46, w: 0.42, d: [0.42, 0.47] }], { seg: q(52, 14), cap: 'flat', mod: ribs }), hose, null, null, null, 0.93);
     for (const z of [-1, 1]) {
       p.add(rbox(0.16, 0.4, 0.05, 0.015, 1), color(0xc4161c, 0.7), [0.02, -3.94, z * 0.41], [z * 0.1, 0, 0]);
       p.add(rbox(0.16, 0.4, 0.05, 0.015, 1), color(0xa01016, 0.7), [-0.09, -3.9, z * 0.415], [z * 0.1, 0, 0.12]);
@@ -189,6 +195,7 @@ export class Boot {
     leg.sub(p, null, [0, -Math.PI / 2, 0]);
     leg.build(this.leg);
     this.leg.traverse((o: any) => o.isMesh && (o.castShadow = true));
+    if (XMAS) lightLeg(this.leg);
   }
 
   /** Turn to follow the aim (radians, + = right). */
