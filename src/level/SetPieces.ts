@@ -124,10 +124,14 @@ export function kicker(sEnd: number, u: number, len: number, height: number, sig
   add(cg);
   // the sign: a board on a stake beside the run-up
   const signU = u + (u >= 0 ? -1 : 1) * (hw + 0.65); // beside the run-up, never in it
-  const sg = roadGroup(sEnd - len - 1.5, signU, 0);
-  sg.add(F.stakeSign(signTex(signText, '#f2c14e', '#161616', 256, 160)));
-  add(sg);
-  staticBox(sEnd - len - 1.5, signU, H(sEnd - len - 1.5, signU) + 0.8, 0.05, 0.8, 0.05);
+  const board = F.stakeSign(signTex(signText, '#f2c14e', '#161616', 256, 160));
+  board.position.y = -0.95;
+  const sg = new THREE.Group();
+  sg.add(board);
+  // (it goes over like anything else: as a fixed post it stopped a five-ton gritter dead)
+  G.destruction.add(toWorld(sEnd - len - 1.5, signU, 0.95), theta(sEnd - len - 1.5), [0.09, 0.93, 0.05], {
+    visual: sg, density: 420, release: 14, points: 50, label: 'Ramp Sign', sound: 'wood', retain: 0.97,
+  });
 }
 
 // =====================================================================

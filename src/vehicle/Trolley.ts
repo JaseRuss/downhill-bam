@@ -65,6 +65,13 @@ export class Trolley implements Entity {
   private prevAng = new THREE.Vector3();
   private wobbleT = Math.random() * 10;
   private lastHitShake = 0;
+  /** Getting unstuck: how long it's been stopped, how long it still has to back off for, and tries so far. */
+  private stuckT = 0;
+  private backT = 0;
+  private tries = 0;
+  /** The heading it's to set off on afterwards (0 = down the road, + = right of that), and for how long. */
+  private swing = 0;
+  private swingT = 0;
 
   constructor(private scene: THREE.Scene, s: number, u: number, vehicle: VehicleId = 'trolley') {
     const spec = (this.spec = VEHICLES[vehicle]);
@@ -262,13 +269,56 @@ export class Trolley implements Entity {
     if (this.hops <= 0 && this.hopCharge <= 0) this.hopCharge = HOP_RECHARGE;
     // a shove the way it's facing as well as up: a bit at speed, a lot when nearly stopped
     const f = this.forwardDir.setY(0);
-    if (f.lengthSq() < 0.01) f.copy(forward(this.roadS));
+    if (f.lengthSq() < 0.01 || this.backT > 0 || this.noseToWall()) f.copy(forward(this.roadS)); // (not further into the wall)
     f.normalize();
     const fwd = this.mass * (2.0 + (stuck ? 3.0 : this.speed < 4 ? 1.5 : 0));
     this.body.applyImpulse({ x: f.x * fwd, y: this.mass * 6.2 * this.spec.hop, z: f.z * fwd }, true);
     this.body.applyTorqueImpulse({ x: 0, y: 0, z: 0 }, true);
     G.sfx.boing();
     return true;
+  }
+
+  /** Nose up against the building line? */
+  private noseToWall() {
+    const { s, u } = toRoad(this.position.x, this.position.z);
+    if (s <= Road.WALL_S0 || s >= Road.WALL_S1 - 2) return false;
+    const into = this.forwardDir.dot(right(s)); // + = facing the right-hand wall
+    const gap = into > 0 ? edgeR(s) - u : u + edgeL(s);
+    return Math.abs(into) > 0.5 && gap < this.spec.body[0] * Math.abs(into) + this.spec.body[2] * 0.5 + 0.35;
+  }
+
+  /**
+   * Stopped with its nose to a wall, or with the engine running and going nowhere? Left alone the engine
+   * just holds it there, so back off and swing round: down the road from a wall, or round whatever else
+   * it's up against (the way the player's steering, or towards the middle of the road). True while backing.
+   */
+  private unstick(h: number, control: boolean, speed: number, steerInput: number, off: number) {
+    if (speed > 5) this.tries = 0;
+    this.swingT = Math.max(0, this.swingT - h);
+    if (this.swingT <= 0) this.swing = 0;
+    if (!control || !this.launched || this.ejected || this.splashed || this.roadS > Road.WALL_S1 - 2) {
+      this.backT = this.stuckT = this.swingT = this.swing = 0;
+      return false;
+    }
+    if (this.backT > 0) {
+      this.backT -= h;
+      if (this.swing === 0 && Math.abs(off) < 0.4) this.backT = 0;
+      return this.backT > 0;
+    }
+    const wall = this.grounded && speed < 1.2 && this.noseToWall();
+    this.stuckT = wall || (this.engineOn && this.grounded && speed < 0.6) ? this.stuckT + h : 0;
+    if (this.stuckT > (wall ? 0.3 : 0.6)) {
+      this.stuckT = 0;
+      this.tries++;
+      this.backT = wall ? 2.4 : 0.6 + 0.5 * Math.min(4, this.tries);
+      if (!wall) {
+        const { u } = toRoad(this.position.x, this.position.z);
+        const way = steerInput !== 0 ? Math.sign(steerInput) : (u > 0 ? -1 : 1) * (this.tries % 3 === 0 ? -1 : 1);
+        this.swing = way * 0.5;
+        this.swingT = this.backT + 1.2;
+      }
+    }
+    return false;
   }
 
   /** A can of SKOOSH: a few seconds of shove, engine or no engine. */
@@ -374,6 +424,10 @@ export class Trolley implements Entity {
     // Nothing else does: at engine speeds even this much is a steady pull into the kerb.
     const pull = this.spec.id === 'trolley' ? 0.003 : 0;
     const shimmy = this.launched ? Math.sin(this.wobbleT * 17) * 0.035 * Math.min(1, speed / 6) + pull : 0;
+    const nose = this.forwardDir.setY(0).normalize();
+    const off = Math.atan2(nose.dot(right(this.roadS)), nose.dot(forward(this.roadS))) - this.swing; // + = pointing right of where it wants to
+    const backing = this.unstick(h, control, speed, steerInput, off);
+    if (backing) this.steer = Math.max(-0.45, Math.min(0.45, off * 2)); // rolling backwards, so the wheels point the other way
     this.vc.setWheelSteering(0, -this.steer + shimmy);
     this.vc.setWheelSteering(1, -this.steer);
     for (let i = 0; i < this.spec.wheels.length; i++) this.vc.setWheelBrake(i, this.launched ? 0 : 3);
@@ -388,27 +442,31 @@ export class Trolley implements Entity {
       const push = speed < 1.5 ? 3.6 : speed < 4 ? 2.2 : 1.1;
       this.body.addForce({ x: f.x * this.mass * push, y: 0, z: f.z * this.mass * push }, true);
     }
-    this.engine(roadS, speed);
-    this.skoosh(h);
+    if (backing) {
+      const f = this.forwardDir;
+      const push = this.grounded && speed < 2.5 ? 8 : 0;
+      this.body.addForce({ x: -f.x * this.mass * push, y: 0, z: -f.z * this.mass * push }, true);
+      const turn = Math.max(-1, Math.min(1, off * 5));
+      if (Math.abs(a.y) < 1.6) this.body.addTorque({ x: 0, y: turn * this.mass * 11 * this.spec.body[0], z: 0 }, true);
+    } else {
+      this.engine(roadS, speed);
+      this.skoosh(h);
+    }
     this.buoyancy();
     // nearly stopped? Hamish paddles with his feet: steer keys swivel the trolley on the spot
-    if (control && !this.ejected && this.launched && speed < 2.5 && steerInput !== 0) {
+    if (control && !this.ejected && this.launched && !backing && speed < 2.5 && steerInput !== 0) {
       this.body.addTorque({ x: 0, y: -steerInput * this.mass * 2.2, z: 0 }, true);
       const f = this.forwardDir;
       this.body.addForce({ x: f.x * this.mass * 1.5, y: 0, z: f.z * this.mass * 1.5 }, true);
     }
     // the nose always wants to point down the hill
     if (this.launched && this.upDir.y > 0.5) {
-      const f = this.forwardDir.setY(0);
-      if (f.lengthSq() > 0.01) {
-        f.normalize();
-        const s = this.roadS;
-        const ang = Math.atan2(f.dot(right(s)), f.dot(forward(s))); // + = pointing right of downhill
-        const steering = control && !this.ejected && steerInput !== 0;
-        const slow = 1 + 1.5 * (1 - Math.min(1, speed / 5)); // casters swivel harder at walking pace
-        const k = (this.grounded ? 2.2 * slow : 0.8) * (steering ? 0.35 : 1);
-        this.body.addTorque({ x: 0, y: this.mass * k * ang, z: 0 }, true);
-      }
+      const steering = control && !this.ejected && !backing && steerInput !== 0;
+      const slow = 1 + 1.5 * (1 - Math.min(1, speed / 5)); // casters swivel harder at walking pace
+      // steering lets it wander off line, but steering back out of a slide mustn't be weaker than letting go
+      const back = steerInput * off < 0 ? Math.min(1, Math.max(0, (Math.abs(off) - 0.5) / 0.4)) : 0;
+      const k = (this.grounded ? 2.2 * slow : 0.8) * (steering ? 0.35 + 0.65 * back : 1);
+      this.body.addTorque({ x: 0, y: this.mass * k * off, z: 0 }, true);
     }
     this.clearUnderneath();
     // a soft cushion near the building lines: the trolley is eased away before it scrapes the wall
@@ -430,7 +488,11 @@ export class Trolley implements Entity {
     if (this.launched) {
       const up = this.upDir;
       const k = this.ejected ? 0 : this.grounded ? 22 : 7;
-      const tq = new THREE.Vector3().crossVectors(up, new THREE.Vector3(0, 1, 0)).multiplyScalar(this.mass * k);
+      // on a climb "upright" means square to the road: hold it level there and the nose is pressed down,
+      // the back wheels go light and it spins out at the first touch of steering
+      const rise = this.grounded ? Math.max(0, (Road.baseH(roadS + 1.5) - Road.baseH(roadS - 1.5)) / 3) : 0;
+      const level = forward(roadS).multiplyScalar(-rise).setY(1).normalize();
+      const tq = new THREE.Vector3().crossVectors(up, level).multiplyScalar(this.mass * k);
       // only correct roll/pitch, leave yaw alone
       const av = this.body.angvel();
       const roll = new THREE.Vector3(av.x, 0, av.z).multiplyScalar(-this.mass * (this.ejected ? 0 : 1.2));
