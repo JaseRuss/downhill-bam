@@ -71,6 +71,16 @@ function dressUp(t: { rig: any }, vest: number, cap: number) {
 /** The mouths of the shut side streets, so the direction signs keep out of them. */
 const MOUTHS: { side: number; s0: number; s1: number }[] = [];
 
+/** A round two-sided sign, axis up, for [rim, face, face]: a plain cylinder has the picture on its bottom end upside down. */
+function signDisc(r: number, thick: number) {
+  const g = new THREE.CylinderGeometry(r, r, thick, 20);
+  const uv = g.attributes.uv, end = g.groups[2];
+  const verts = new Set<number>();
+  for (let i = end.start; i < end.start + end.count; i++) verts.add(g.index!.getX(i));
+  for (const v of verts) uv.setXY(v, 1 - uv.getX(v), 1 - uv.getY(v));
+  return g;
+}
+
 function blocked(s: number, side: 1 | -1, name: string, dir?: THREE.Vector3, width = 9, opts?: SideStreetOpts) {
   if (!on(s + 6)) return;
   MOUTHS.push({ side, s0: s, s1: s + width });
@@ -89,7 +99,7 @@ function blocked(s: number, side: 1 | -1, name: string, dir?: THREE.Vector3, wid
   const sg = roadGroup(s + width / 2, side * (e - 0.9), 0);
   sg.add(cyl(0.04, 0.04, 1.3, M.steel(), 0, 0.65, 0, 6));
   const face = mapMat(signTex(['ROAD', 'CLOSED'], '#c4161c', '#fff', 128, 128));
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), [M.white(), face, face]);
+  const disc = new THREE.Mesh(signDisc(0.42, 0.04), [M.white(), face, face]);
   disc.rotation.z = Math.PI / 2;
   disc.rotation.y = Math.PI / 2;
   disc.position.y = 1.55;
