@@ -273,6 +273,7 @@ const FOG = /* glsl */ `
 
 function surface(m: any): Surface {
   if (m.userData.win) return m.userData.win;
+  if (m.polygonOffset) return 'dry'; // paint on the road: somebody has swept it
   if (m.transparent || (m.emissive && m.emissive.getHex() !== 0 && !m.emissiveMap)) return 'dry';
   return 'snow';
 }

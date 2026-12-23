@@ -1,3 +1,4 @@
+import { XMAS } from '../season/Season';
 import * as THREE from 'three';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
@@ -108,6 +109,10 @@ class Tourist implements Entity {
     } else if (this.type === 'tourist') {
       camera(r, this.photographer);
       if (Math.random() < 0.4) bumbag(r);
+      if (XMAS && Math.random() < 0.55) {
+        const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#1b3f7a', '#f4f1ea'], ['#5a2a6a', '#d8c2e8']][Math.floor(Math.random() * 4)];
+        scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
+      }
     }
   }
 

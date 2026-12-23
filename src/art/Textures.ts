@@ -1159,6 +1159,50 @@ export function stripeTex(a: string, b: string, n = 8) {
   });
 }
 
+/** Fair Isle for a Christmas jumper. The pattern's rows run up the texture's U, as `stripeTex`'s do. */
+export function jumperTex(i: number) {
+  return memo(`jumper${i}`, () => {
+    const [base, a, b, d] = [['#b3121c', '#f4f1ea', '#1d6b3a', '#e2b23c'], ['#1b3f7a', '#f4f1ea', '#c4161c', '#8fc4ff'], ['#17573a', '#f4f1ea', '#c4161c', '#e2b23c'], ['#efe9dc', '#c4161c', '#1d6b3a', '#24459c']][i % 4];
+    // one stitch to a cell: 64 rows of 32, repeated round the body
+    const c = canvas(256, 128), g = c.getContext('2d')!, S = 4;
+    g.fillStyle = base;
+    g.fillRect(0, 0, 256, 128);
+    const dot = (row: number, col: number, hex: string) => {
+      g.fillStyle = hex;
+      g.fillRect(row * S, ((col % 32) + 32) % 32 * S, S, S);
+    };
+    const band = (row: number, pat: string[], cols: Record<string, string>) => pat.forEach((l, k) => {
+      for (let x = 0; x < 32; x++) {
+        const ch = l[x % l.length];
+        if (cols[ch]) dot(row + pat.length - 1 - k, x, cols[ch]);
+      }
+    });
+    const zig = ['x...', '.x.x', '..x.'];
+    const flake = ['...x...x', 'x..x..x.', '.x.x.x..', '..xxx...', 'xxxoxxx.', '..xxx...', '.x.x.x..', 'x..x..x.', '...x....'];
+    const tree = ['....o...', '....x...', '...xxx..', '..xxxxx.', '...xxx..', '..xxxxx.', '.xxxxxxx', '....t...'];
+    const deer = ['x.x.....x.x.....', '.xx.....xx......', '..xx............', '..xxx...........', '..xxxxxxxx......', '...xxxxxxxx.....', '...xx....xx.....', '...x......x.....'];
+    for (const row of [2, 34]) band(row, ['x.', '.x'], { x: a });
+    for (const row of [6, 38]) band(row, zig, { x: d });
+    band(11, flake, { x: a, o: d });
+    band(23, tree, { x: i === 2 ? a : b, o: d, t: d });
+    for (const row of [20, 32, 52]) band(row, ['x'], { x: a });
+    band(42, deer, { x: a });
+    band(55, zig, { x: b });
+    band(60, ['x.', '.x'], { x: a });
+    // the knit: every stitch a wee V
+    g.strokeStyle = 'rgba(0,0,0,.16)';
+    g.lineWidth = 1;
+    for (let x = 0; x < 64; x++) for (let y = 0; y < 32; y++) {
+      g.beginPath();
+      g.moveTo(x * S + 3.5, y * S);
+      g.lineTo(x * S + 0.5, y * S + 2);
+      g.lineTo(x * S + 3.5, y * S + 4);
+      g.stroke();
+    }
+    return tex(c);
+  });
+}
+
 export function checkerTex() {
   return memo('checker', () => {
     const c = canvas(256, 32);

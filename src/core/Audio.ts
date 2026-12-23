@@ -300,6 +300,27 @@ export class Sfx {
     }
   }
 
+  /** One shake of a strap of sleigh bells. */
+  sleighBells(gain = 0.08) {
+    if (gain < 0.004) return;
+    for (const f of [5200, 6350, 7100, 8400]) this.tone('sine', f * (0.99 + Math.random() * 0.02), f * 0.995, 0.16 + Math.random() * 0.1, gain * 0.32, Math.random() * 0.02, 0.001);
+    this.burst(0.07, 'highpass', 7800, 0.8, gain, 0.001);
+  }
+
+  /** A hand-bell or a glockenspiel: a clear note with a shimmer on top. */
+  bell(f: number, gain = 0.08, delay = 0, dur = 1.5) {
+    this.tone('sine', f, f, dur, gain, delay, 0.002);
+    this.tone('sine', f * 2.76, f * 2.76, dur * 0.4, gain * 0.3, delay, 0.001);
+    this.tone('sine', f * 5.4, f * 5.4, dur * 0.16, gain * 0.16, delay, 0.001);
+  }
+
+  /** A shell going off overhead: the thud, then the crackle. */
+  firework(power = 1) {
+    this.tone('sine', 150, 38, 0.5, 0.3 * power);
+    this.burst(0.6, 'lowpass', 900, 0.6, 0.35 * power, 0.002, 120);
+    for (let i = 0; i < 9; i++) this.burst(0.03, 'highpass', 3500 + Math.random() * 3000, 1, 0.07 * power, 0.001, undefined, 0.55 + Math.random() * 0.8);
+  }
+
   /** Can cracked open, a big fizz, and a rising whoosh of sugar. */
   fizz() {
     this.burst(0.06, 'bandpass', 3200, 3, 0.5, 0.001);

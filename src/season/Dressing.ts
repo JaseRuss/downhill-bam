@@ -77,7 +77,7 @@ export function acrossStreet(s: number, motif: Motif | null, cols: number[], h =
     const [c0, c1] = MOTIF_COLS[motif];
     for (const [x, y, t] of shape(motif, R, 0.115 * GAP)) bulb(toWorld(s - 0.05, mid + x, base + y), t ? c1 : c0, 0.2, t ? 0.4 : 0, (x * 0.7 + y) % 1);
     for (const k of [-0.6, 0.6]) wire([toWorld(s, mid + k, h - 0.72), toWorld(s, mid + k * 0.7, base + R * 0.8)]);
-    addLamp(toWorld(s, mid, base), c0, 1.1, 12, true);
+    addLamp(toWorld(s, mid, base), c0, 0.7, 12, true);
   } else addLamp(toWorld(s, mid, h - 0.6), cols[0], 0.8, 12, true);
 }
 

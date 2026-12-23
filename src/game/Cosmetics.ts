@@ -2,6 +2,8 @@
  * Optional extras earned from side objectives: a costume and a hat for Hamish, and a bolt-on for
  * whatever he's riding. None of them change how anything drives.
  */
+import { XMAS } from '../season/Season';
+
 export type Slot = 'costume' | 'hat' | 'face' | 'vehicle';
 
 /** Running totals the side objectives count against (kept in the career save). */
@@ -49,8 +51,8 @@ export interface Cosmetic {
 }
 
 export const SLOTS: { slot: Slot; title: string; none: string }[] = [
-  { slot: 'costume', title: 'COSTUME', none: 'The usual: a white shirt that has seen things.' },
-  { slot: 'hat', title: 'HAT', none: 'The usual: a tartan tam.' },
+  { slot: 'costume', title: 'COSTUME', none: XMAS ? 'A Christmas jumper. His mum knitted it. It itches.' : 'The usual: a white shirt that has seen things.' },
+  { slot: 'hat', title: 'HAT', none: XMAS ? 'A Santa hat. The tam is at the cleaners.' : 'The usual: a tartan tam.' },
   { slot: 'face', title: 'FACE', none: 'The usual: a beard and a grin.' },
   { slot: 'vehicle', title: 'VEHICLE', none: 'Nothing bolted on.' },
 ];

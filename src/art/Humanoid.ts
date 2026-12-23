@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M, color } from './Materials';
 import { aim, ball, cyl, enc, extrude, lathe, loft, matrix, model, Parts, pipe, placed, Place, q, rbox, Ring, V3, vcMat } from './Model';
 import { QUALITY } from '../core/Platform';
+import { XMAS } from '../season/Season';
 
 /**
  * Shared character builder. Figures face +X, Z is the lateral axis, feet sit at y = 0.
@@ -14,7 +15,7 @@ import { QUALITY } from '../core/Platform';
  * Z to swing limbs forward (+) and back (-).
  */
 export type LegStyle = 'kilt' | 'trousers' | 'shorts' | 'robe';
-export type HatStyle = 'tam' | 'bucket' | 'cap' | 'feather' | 'top' | 'beret' | null;
+export type HatStyle = 'tam' | 'bucket' | 'cap' | 'feather' | 'top' | 'beret' | 'santa' | 'bobble' | null;
 export type HairStyle = 'short' | 'wild' | 'bald' | 'long' | 'bun';
 
 export interface Outfit {
@@ -631,6 +632,22 @@ export function hatMesh(style: HatStyle, mat: THREE.Material | undefined, s = 1)
         p.add(lathe([[1.0, -0.31], [1.72, -0.3], [1.76, -0.24], [1.08, -0.2], [1.02, -0.19], [1.0, 1.0], [1.1, 2.0], [0, 2.0]].map(([r, y]) => [r * R, y * R] as [number, number]), q(24, 10)), m);
         p.add(cyl(1.04 * R, 1.04 * R, 0.26 * R, q(24, 10), true), color(0x3c3c40, 0.4), at(0, -0.05, 0));
         break;
+      case 'santa': {
+        // a fur trim, and a red cone that has given up halfway
+        const fur = color(0xf6f6f4, 0.98), fluff = (a: number, v: number) => 1 + 0.035 * Math.sin(a * 13 + v * 7) * Math.sin(a * 7 - v * 5);
+        p.add(H([{ t: -0.66, w: 1.0, d: [1.05, 1.13] }, { t: -0.56, w: 1.13, d: [1.18, 1.26] }, { t: -0.3, w: 1.13, d: [1.18, 1.26] }, { t: -0.2, w: 0.98, d: [1.03, 1.1] }], { mod: fluff }), fur);
+        p.add(pipe([at(-0.04, -0.42, 0), at(-0.08, 0.25, 0.02), at(-0.3, 0.95, 0.1), at(-0.85, 1.22, 0.2), at(-1.35, 0.8, 0.26), at(-1.5, 0.2, 0.26)], [1.0, 0.88, 0.64, 0.4, 0.24, 0.12].map((k) => k * R), { curve: true, steps: q(4, 2), seg: q(18, 9) }), color(0xc4121a, 0.82));
+        p.add(ball(0.27 * R, q(12, 6)), fur, at(-1.52, 0.02, 0.26));
+        break;
+      }
+      case 'bobble': {
+        // knitted, with a turn-up and a pom-pom
+        const rib = (a: number) => 1 + 0.018 * Math.sin(a * 24);
+        p.add(H([{ t: -0.6, w: 0.97, d: [1.02, 1.1] }, { t: -0.1, w: 0.97, d: [1.01, 1.08] }, { t: 0.28, w: 0.72, d: [0.76, 0.82] }], { cap: ['flat', 'round'], dome: 0.22 * R, mod: rib, seg: q(44, 12) }), m);
+        p.add(H([{ t: -0.68, w: 1.02, d: [1.07, 1.15] }, { t: -0.6, w: 1.07, d: [1.12, 1.2] }, { t: -0.3, w: 1.07, d: [1.12, 1.2] }, { t: -0.24, w: 1.0, d: [1.05, 1.12] }], { mod: rib, seg: q(44, 12) }), color(0xf2efe8, 0.95));
+        p.add(ball(0.34 * R, q(12, 6)), color(0xf2efe8, 0.98), at(-0.05, 0.66, 0));
+        break;
+      }
       case 'beret':
         p.add(H([
           { t: -0.5, w: 0.95, d: [1.0, 1.08] },
@@ -888,7 +905,34 @@ const SHIRTS = [0xe63946, 0x2a9d8f, 0xf4a261, 0x457b9d, 0xffd166, 0x8e44ad, 0x06
 const PANTS = [0x2b2d42, 0x6c584c, 0x3d5a80, 0x22223b, 0xa3a380, 0xc2b280, 0x4a5a6a];
 const HAIR = [0x2a1d14, 0x5a3a22, 0xc9a35b, 0x111111, 0xb5541c, 0x9a9a9a, 0xe0d6c0];
 
+const WOOLS = [0xc4121a, 0x1d6b3a, 0x24459c, 0xf2efe8, 0xd8a520, 0x7a1f3d, 0x3a3f4a, 0xe07a2a];
+/** December: everybody's in a coat or a daft jumper, and nobody has bare knees unless it's a kilt. */
+function wrapUp(o: Outfit, r: () => number, jumpers = 0.4): Outfit {
+  if (!XMAS) return o;
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+  o.longSleeves = true;
+  if (o.legs === 'shorts') {
+    o.legs = 'trousers';
+    o.legMat = color(pick(PANTS), 0.85);
+  }
+  o.shoes = color(pick([0x3a2a1c, 0x1c1c1e, 0x6b4a2a]), 0.6);
+  if (r() < jumpers) o.shirt = M.jumper(Math.floor(r() * 4));
+  else o.shirt = color(pick([0x1f3a5a, 0x7a2430, 0x2f4a36, 0x4a3a2c, 0x5a5f6a, 0xb0482a, 0x2a2c38, 0xc9a24a]), 0.9);
+  o.gloves = color(pick(WOOLS), 0.95);
+  const h = r();
+  if (h < 0.42) o.hat = 'santa';
+  else if (h < 0.85) (o.hat = 'bobble'), (o.hatMat = color(pick(WOOLS), 0.95));
+  return o;
+}
+
 export function hamishOutfit(): Outfit {
+  // the kilt stays on whatever the weather
+  if (XMAS) return {
+    skin: color(0xf3bba0, 0.7), shirt: M.jumper(0), longSleeves: true,
+    legs: 'kilt', legMat: M.tartan('red'), socks: color(0xe9e4d6, 0.9), shoes: color(0x1a1a1a, 0.5),
+    hair: color(0xc2541c, 0.95), hairStyle: 'wild', beard: color(0xc2541c, 0.95),
+    hat: 'santa', build: 1.15, height: 1.78, detail: 1.2,
+  };
   return {
     skin: color(0xf3c3a3, 0.7), shirt: color(0xf4f1ea, 0.8), longSleeves: true,
     legs: 'kilt', legMat: M.tartan('red'), socks: color(0xe9e4d6, 0.9), shoes: color(0x1a1a1a, 0.5),
@@ -902,23 +946,23 @@ export function touristOutfit(r: () => number): Outfit {
   const hats: HatStyle[] = ['bucket', 'cap', null, null, 'tam', 'bucket'];
   const hat = pick(hats);
   const legs: LegStyle = r() < 0.55 ? 'shorts' : 'trousers';
-  return {
+  return wrapUp({
     skin: color(pick(SKINS), 0.7), shirt: color(pick(SHIRTS), 0.85), longSleeves: r() < 0.3,
     legs, legMat: color(pick(PANTS), 0.85), shoes: color(r() < 0.5 ? 0xf2f2f2 : 0x333333, 0.6),
     hair: color(pick(HAIR), 0.9), hairStyle: pick(['short', 'short', 'long', 'bun', 'bald'] as HairStyle[]),
     beard: r() < 0.15 ? color(pick(HAIR), 0.9) : undefined,
     hat, hatMat: hat === 'tam' ? M.tartan('red') : color(pick([0xf4e3b2, 0x1b4f9c, 0xd7263d, 0x2a2a2a]), 0.85),
     build: 0.9 + r() * 0.35, height: 1.55 + r() * 0.35,
-  };
+  }, r);
 }
 
 /** Match-day fan: Hearts in maroon, Hibs in green, both in jeans. */
 export function fanOutfit(team: 'hearts' | 'hibs', r: () => number): Outfit {
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const shirt = team === 'hearts' ? 0x7a1f3d : 0x0b6b3a;
-  const hat: HatStyle = pick(['bucket', null, null, 'cap', 'bucket'] as HatStyle[]);
+  const hat: HatStyle = pick((XMAS ? ['bobble', 'santa', 'bobble', null, 'bobble'] : ['bucket', null, null, 'cap', 'bucket']) as HatStyle[]);
   return {
-    skin: color(pick(SKINS), 0.7), shirt: color(shirt, 0.75), longSleeves: r() < 0.4,
+    skin: color(pick(SKINS), 0.7), shirt: color(shirt, 0.75), longSleeves: r() < 0.4 || XMAS,
     legs: 'trousers', legMat: color(pick([0x2b3a55, 0x3d5a80, 0x22223b]), 0.85), shoes: color(r() < 0.5 ? 0xf2f2f2 : 0x222222, 0.6),
     hair: color(pick(HAIR), 0.9), hairStyle: pick(['short', 'short', 'bald', 'wild'] as HairStyle[]),
     beard: r() < 0.3 ? color(pick(HAIR), 0.9) : undefined,
@@ -942,13 +986,13 @@ export function wizardOutfit(r: () => number): Outfit {
 export function influencerOutfit(r: () => number): Outfit {
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const hat: HatStyle = r() < 0.3 ? 'cap' : r() < 0.15 ? 'bucket' : null;
-  return {
+  return wrapUp({
     skin: color(pick(SKINS), 0.65), shirt: color(pick([0xff5fa2, 0xf6f1e9, 0xc8a2ff, 0xffd84d, 0x7fe0c8, 0xff8a5c]), 0.7), longSleeves: r() < 0.3,
     legs: r() < 0.5 ? 'shorts' : 'trousers', legMat: color(pick([0xe8e0d0, 0x87a8d0, 0x2b2d42, 0xf2f2f2]), 0.8), shoes: color(0xf6f6f6, 0.5),
     hair: color(pick(HAIR), 0.85), hairStyle: pick(['long', 'bun', 'long', 'short'] as HairStyle[]),
     hat, hatMat: color(pick([0xf6f1e9, 0x111111, 0xff5fa2]), 0.8),
     build: 0.9 + r() * 0.15, height: 1.6 + r() * 0.2,
-  };
+  }, r, 0.6);
 }
 
 /** A wee marcher: green hair, blue robe, about knee high. (A nod to a certain Dundee classic.) */
@@ -956,7 +1000,7 @@ export function marcherOutfit(): Outfit {
   const blue = color(0x2f55d4, 0.6);
   return {
     skin: color(0xf3d2b8, 0.6), shirt: blue, longSleeves: true, legs: 'robe', legMat: blue, shoes: blue,
-    hair: color(0x2fbf3a, 0.7), hairStyle: 'wild', build: 1.15, height: 0.72,
+    hair: color(0x2fbf3a, 0.7), hairStyle: 'wild', hat: XMAS ? 'santa' : null, build: 1.15, height: 0.72,
   };
 }
 

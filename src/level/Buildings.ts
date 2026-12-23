@@ -6,6 +6,7 @@ import { M, color } from '../art/Materials';
 import { XMAS } from '../season/Season';
 import { addLamp } from '../season/Lamps';
 import { dressShop } from '../season/Dressing';
+import { smokes } from '../season/Weather';
 import { facadeTex, shopTex, signTex, SHOP_NAMES, rng, withRelief } from '../art/Textures';
 import { shopWindow } from '../art/Interiors';
 import { ball, cyl, lathe, Parts, pipe, q, rbox, V3 } from '../art/Model';
@@ -132,6 +133,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
   const end = Math.max(0, width / 2 - 1.0);
   const stacks = nCh === 1 ? [(r() < 0.5 ? -1 : 1) * end] : nCh === 2 || width < 9 ? [-end, end] : [-end, 0, end];
   for (const z of stacks) chimney(p, stone, trim, ridge, z, FINE ? 4 : 3);
+  if (XMAS && seed % 2) smokes(g.localToWorld(new THREE.Vector3(0, ridge + 2.5, stacks[0])));
 
   // on the roof: a crow-stepped gable to the street on some lands, dormers on others
   const top = r();

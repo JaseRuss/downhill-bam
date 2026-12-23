@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ashlarTex, barrelTex, cobbleTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, withRelief } from './Textures';
+import { ashlarTex, barrelTex, cobbleTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
 
 const cache = new Map<string, THREE.Material>();
@@ -122,6 +122,8 @@ export const M = {
       return mat;
     }),
   stripes: (a: string, b: string) => m(`str${a}${b}`, () => new THREE.MeshStandardMaterial({ map: stripeTex(a, b), roughness: 0.8, side: THREE.DoubleSide })),
+  /** A Christmas jumper, 0-3. */
+  jumper: (i = 0) => m(`jumper${i}`, () => new THREE.MeshStandardMaterial({ map: jumperTex(i), roughness: 0.95, side: THREE.DoubleSide })),
   emissive: (hex: number, intensity = 1) =>
     m(`em${hex}_${intensity}`, () => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: intensity })),
   basic: (hex: number) => m(`basic${hex}`, () => new THREE.MeshBasicMaterial({ color: hex }) as any),
