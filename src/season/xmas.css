@@ -63,12 +63,16 @@ body.xmas {
 @keyframes twinkle { 0%, 74% { opacity: 1; } 75%, 100% { opacity: .38; } }
 @media (prefers-reduced-motion: reduce) { .xmas .fairy .b { animation: none; } }
 
-@media (max-height: 800px) {
-  body.xmas:not(.mobile) #title h3 { font-size: 20px; margin: 12px 0 16px; }
+/* (short windows: see the matching rules in index.html) */
+@media (max-height: 1020px) {
+  body.xmas:not(.mobile) #title h3 { margin: 10px 0 14px; }
   body.xmas:not(.mobile) #title .bottom { gap: 13px; }
-  body.xmas:not(.mobile) #title .btn { font-size: 22px; padding: 7px 30px; margin: 0; }
-  body.xmas:not(.mobile) #title #kitBtn { font-size: 16px; padding: 4px 22px; }
-  body.xmas:not(.mobile) #title .keys { margin-top: 0; font-size: 14px; line-height: 1.4; }
+  body.xmas:not(.mobile) .ribbon { margin-top: -12px; }
+  body.xmas:not(.mobile) .ribbon span { font-size: 16px; padding: 3px 32px 4px; }
+}
+@media (max-height: 700px) {
+  body.xmas:not(.mobile) #title h3 { margin: 7px 0 10px; }
+  body.xmas:not(.mobile) .ribbon span { font-size: 13px; padding: 2px 26px 3px; }
 }
 
 /* in play */
@@ -104,7 +108,7 @@ body.xmas.mobile .ribbon { margin-top: -4px; }
 body.xmas.mobile .ribbon span { font-size: 11px; padding: 2px 22px 3px; letter-spacing: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%); }
 body.xmas.mobile #title h3 { margin: 7px 0 4px; font-size: 13px; }
 body.xmas.mobile #careerBar, body.xmas.mobile #commentary { border-width: 4px; }
-body.xmas.mobile #startBtn, body.xmas.mobile #kitBtn { position: fixed; }
+body.xmas.mobile #startBtn, body.xmas.mobile #kitBtn, body.xmas.mobile #watchBtn { position: fixed; }
 body.xmas.mobile .btn::before { top: -9px; height: 12px; }
 body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before { top: -10px; height: 13px; }
 body.xmas.mobile #garage { padding-top: 12px; }

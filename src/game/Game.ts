@@ -25,6 +25,7 @@ import { makeEnv } from '../art/Materials';
 import { policeTally, resetWanted } from '../props/Homages';
 import { addRun, Cosmetic, COSMETICS, RunTally, SLOTS } from './Cosmetics';
 import { MobileUI } from '../ui/MobileUI';
+import { Screensaver } from '../ui/Screensaver';
 import { QUALITY, CAM, PLATFORM } from '../core/Platform';
 import { FINISH_S, START_S, toWorld, theta, edgeL, edgeR, baseH } from '../world/Road';
 import * as Road from '../world/Road';
@@ -40,6 +41,8 @@ const BAM_WORDS = ['BAM!', 'WALLOP!', 'SKELP!', 'BOOF!', 'CRASH!', 'KER-RANG!', 
 const BOOT_WORDS = ['BOOT!', 'HOOF!', 'THWUMP!', 'WELLY!', ...(XMAS ? ['HO HO HOOF!', 'SLEIGHED IT!'] : [])];
 /** Boot angle while waiting to swing: cocked up and back, out of the aiming camera's way. */
 const BOOT_REST = 1.15;
+/** Where the pyramid of whisky barrels stands, on both courses. */
+const BARRELS_S = 45;
 const XMAS_PS = [
   'A robin has stolen your mince pie. No refund will be issued.', 'You are on the list. You know which one.', 'Batteries were not included. Nor were brakes.',
   'The reindeer have been spoken to and wish to make no comment.', 'Please return any baubles found in the wheels.',
@@ -111,6 +114,7 @@ export class Game {
   private swingBackT = 0;
   private sideView = false;
   private attractT = 0;
+  readonly saver = new Screensaver(PLATFORM.mobile);
   private recorded = false;
   private frames = 0;
   private fpsT = 0;
@@ -142,6 +146,7 @@ export class Game {
     $('tourBtn').addEventListener('click', () => this.restart(false));
     $('garageBtn').addEventListener('click', () => this.toTitle());
     for (const id of ['kitBtn', 'kitBtn2']) $(id).addEventListener('click', () => this.openKit());
+    $('watchBtn').addEventListener('click', () => this.watch());
     $('kitDone').addEventListener('click', () => {
       $('kit').classList.remove('show');
       // back to whichever screen it was opened from
@@ -303,8 +308,20 @@ export class Game {
   /** PLAY on the title screen: rebuild first if the garage choice changed the course. */
   play() {
     this.sfx.unlock();
-    if (this.career.data.vehicle !== this.vehicle || this.tierFor(this.career.data.vehicle) !== this.tier) this.restart(false);
+    if (this.stale) this.restart(false);
     else this.beginTour();
+  }
+
+  /** The garage choice has moved on from the course and vehicle that are built. */
+  private get stale() {
+    return this.career.data.vehicle !== this.vehicle || this.tierFor(this.career.data.vehicle) !== this.tier;
+  }
+
+  /** SCREENSAVER on the title screen: just the town going by, along whatever the chosen vehicle can reach. */
+  watch() {
+    this.sfx.unlock();
+    this.saver.start();
+    if (this.stale) this.toTitle();
   }
 
   /** Back to the title screen and garage (rebuilding so new unlocks show up). */
@@ -715,7 +732,8 @@ export class Game {
 
   private attract(dt: number) {
     this.attractT += dt;
-    const s0 = START_S + 4, s1 = FINISH_S - 6;
+    // (turning back short of the fountain at the palace)
+    const s0 = START_S + 4, s1 = FINISH_S - (this.tier >= 2 ? 6 : 18);
     const len = Math.max(50, s1 - s0);
     const T = (2 * len) / 7.5; // ~7.5 m/s each way
     const ph = (this.attractT % T) / T;
@@ -725,7 +743,9 @@ export class Game {
     const sl = s + dir * 9;
     const side = dir;
     const edge = side > 0 ? edgeR(sl) : edgeL(sl);
-    const camU = -side * 1.6;
+    // the way back up would brush the whisky barrels, so go round the other side of them
+    const wide = dir < 0 ? 1 - Road.smooth(9, 23, Math.abs(s - BARRELS_S)) : 0;
+    const camU = -side * 1.6 - wide * 4.8;
     const pos = toWorld(s, camU, 2.7 + Math.sin(this.attractT * 0.3) * 0.4);
     const look = toWorld(sl, side * edge, 2.6);
     if (this.stateT < 0.05) {
