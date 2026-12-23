@@ -720,7 +720,7 @@ function palette(o: Outfit, mono: boolean) {
 /** Heads are a touch bigger than life: they read better from a chase camera. */
 export const HEAD_K = 1.12;
 /** Skin, cloth and shoe leather all share the one material; the differences are in the colour. */
-const figureMat = () => vcMat(0.74, 0, THREE.FrontSide, false);
+const figureMat = () => vcMat(0.74, 0, THREE.FrontSide, false, true);
 /** The detail the far-off crowd is baked at. */
 const FAR = 0.4;
 const shapeOf = (o: Outfit) => ({

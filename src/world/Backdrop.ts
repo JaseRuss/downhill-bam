@@ -4,13 +4,17 @@ import { rng, facadeTex } from '../art/Textures';
 import { QUALITY } from '../core/Platform';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roof } from '../art/Architecture';
+import { XMAS } from '../season/Season';
+import { DUSK } from '../season/Winter';
+import { winterSky } from '../season/Sky';
+import { Bulb, bulbPoints } from '../season/Bulbs';
 
 /**
  * Everything beyond the street: an overcast sky with drifting cloud, the Old Town's rooftops and
  * spires falling away on both sides, and hazy far-off Edinburgh landmarks (Calton Hill, Arthur's
  * Seat, the Firth of Forth and Fife, the Pentlands).
  */
-export const HAAR = new THREE.Color(0xb7bfc7);
+export const HAAR = XMAS ? DUSK.haze.clone() : new THREE.Color(0xb7bfc7);
 
 const skyVert = /* glsl */ `
   varying vec3 vDir;
@@ -67,6 +71,23 @@ function haze(hex: number, k: number) {
   return new THREE.Color(hex).lerp(HAAR, k);
 }
 
+/** Snow on the faces of a hill that aren't too steep to hold it. `squash` = height over width. */
+function snowyHill(geo: THREE.BufferGeometry, mat: THREE.MeshBasicMaterial, squash: number) {
+  const k = mat.userData.k as number;
+  const snow = new THREE.Color(0.40, 0.47, 0.72).lerp(HAAR, k * 0.75), lee = new THREE.Color(0.2, 0.25, 0.47).lerp(HAAR, k);
+  const n = geo.getAttribute('normal'), col = new Float32Array(n.count * 3), c = new THREE.Color();
+  const r = rng(n.count);
+  for (let i = 0; i < n.count; i += 3) {
+    const y = n.getY(i) / Math.hypot(n.getX(i) * squash, n.getY(i), n.getZ(i) * squash);
+    const a = Math.min(1, Math.max(0, (y - 0.12 + (r() - 0.5) * 0.35) / 0.4));
+    // the side towards the afterglow is lighter than the side away from it
+    c.copy(mat.color).lerp(lee.clone().lerp(snow, 0.5 - 0.5 * n.getZ(i)), a);
+    for (let j = 0; j < 3; j++) c.toArray(col, (i + j) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+}
+
 export class Backdrop {
   sky: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
@@ -77,7 +98,7 @@ export class Backdrop {
 
   constructor(private scene: THREE.Scene, sunDir: THREE.Vector3, keepOut?: (x: number, z: number) => boolean) {
     this.keepOut = keepOut ?? (() => false);
-    this.skyMat = new THREE.ShaderMaterial({
+    this.skyMat = XMAS ? winterSky() : new THREE.ShaderMaterial({
       vertexShader: skyVert,
       fragmentShader: skyFrag,
       uniforms: {
@@ -98,6 +119,7 @@ export class Backdrop {
     this.ground();
     this.city();
     this.landmarks();
+    if (XMAS) this.farLights();
   }
 
   /** Hazy land falling away from the Old Town ridge. */
@@ -158,7 +180,7 @@ export class Backdrop {
     }
     const box = new THREE.BoxGeometry(1, 1, 1);
     const [fmap, femit] = facadeTex(30, 48, 2);
-    const blocks = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: 0xffffff, map: fmap, emissiveMap: femit, emissive: 0xffffff, emissiveIntensity: 0.6 }), items.length);
+    const blocks = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: 0xffffff, map: fmap, emissiveMap: femit, emissive: 0xffffff, emissiveIntensity: XMAS ? 1.5 : 0.6 }), items.length);
     // a pitched roof between two gables, a chimney stack on the ridge at each end
     const stack = (z: number) => new THREE.BoxGeometry(0.1, 0.5, 0.14).translate(0, 0.95, z).toNonIndexed();
     const roofGeo = mergeGeometries([roof(1, 1, 1), stack(-0.4), stack(0.4)], false)!;
@@ -207,8 +229,13 @@ export class Backdrop {
 
   /** Far-off silhouettes, painted in the haar's colours (unfogged so they still read as shapes). */
   private landmarks() {
-    const basic = (hex: number, k: number) => new THREE.MeshBasicMaterial({ color: haze(hex, k), fog: false });
+    const basic = (hex: number, k: number) => {
+      const m = new THREE.MeshBasicMaterial({ color: haze(hex, k), fog: false });
+      m.userData.k = k;
+      return m;
+    };
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
+      if (XMAS && geo.type === 'DodecahedronGeometry') mat = snowyHill(geo, mat as THREE.MeshBasicMaterial, sy / Math.max(sx, sz));
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
       mesh.scale.set(sx, sy, sz);
@@ -245,6 +272,23 @@ export class Backdrop {
     // the Pentland Hills to the south (right of the street)
     const pent = at(150, 1150);
     for (let i = 0; i < 7; i++) add(new THREE.DodecahedronGeometry(1, 1), basic(0x55603f, 0.75), pent.x + (i - 3) * 40, -20, pent.z + (i - 3) * 260, 180, 110 + (i % 2) * 45, 200);
+  }
+
+  /** The towns along the Fife shore, and a few farms up the hills, with their lights on. */
+  private farLights() {
+    const r = rng(77);
+    const list: Bulb[] = [];
+    const dot = (x: number, y: number, z: number, size: number) =>
+      list.push({ p: new THREE.Vector3(x, y, z), hex: r() < 0.7 ? 0xffb765 : 0xffe2b0, size: -size, speed: r() < 0.3 ? 0.2 + r() * 0.3 : 0, phase: r() });
+    // clustered, the way towns are: north over the water is +x
+    for (let t = 0; t < 7; t++) {
+      const z = -650 + t * 330 + r() * 90;
+      for (let i = 0; i < 26; i++) dot(1160 + r() * 26, -9 + r() * r() * 26, z + (r() + r() + r() - 1.5) * 130, 3.4 + r() * 2.4);
+    }
+    for (let i = 0; i < 36; i++) dot(-1010 - r() * 60, 6 + r() * 60, -700 + r() * 1700, 3 + r() * 2);
+    const p = bulbPoints(list);
+    p.frustumCulled = false;
+    this.scene.add(p);
   }
 
   update(dt: number, camera: THREE.Camera) {

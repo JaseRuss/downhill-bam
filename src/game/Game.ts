@@ -28,6 +28,8 @@ import { MobileUI } from '../ui/MobileUI';
 import { QUALITY, CAM, PLATFORM } from '../core/Platform';
 import { FINISH_S, START_S, toWorld, theta, edgeL, edgeR, baseH } from '../world/Road';
 import * as Road from '../world/Road';
+import { XMAS } from '../season/Season';
+import { Festive } from '../season/Festive';
 
 /** Points that aren't for breaking something or hitting someone. */
 const HARMLESS = new Set(['FINISHED!', 'SPLASHDOWN!', 'SKOOSH!', 'EJECTED!', 'BACK IN!', 'ENGINE ON!', 'KILT LIFT!', 'Pigeon Panic', 'Seagull Scramble']);
@@ -57,6 +59,8 @@ export class Game {
   sun!: THREE.DirectionalLight;
   arrow!: THREE.Mesh;
   backdrop!: Backdrop;
+  /** Snow, lights and everything else that's only up for Christmas. */
+  festive: Festive | null = null;
   boot!: Boot;
   mobile: MobileUI;
   /** Current render resolution multiplier (lowered on the fly on phones if the frame rate drops). */
@@ -113,7 +117,7 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -189,8 +193,9 @@ export class Game {
     scene.background = haar;
     scene.fog = new THREE.FogExp2(haar, 0.005);
     this.scene = scene;
-    scene.add(new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
-    const sun = new THREE.DirectionalLight(0xfff0d8, 2.3);
+    // Christmas: the blue hour, with the snow throwing light back up. Otherwise, dreich.
+    scene.add(XMAS ? new THREE.HemisphereLight(0x8fa8ec, 0x5b5d78, 1.35) : new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
+    const sun = XMAS ? new THREE.DirectionalLight(0xbccaff, 1.35) : new THREE.DirectionalLight(0xfff0d8, 2.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
     const sc = sun.shadow.camera;
@@ -214,6 +219,7 @@ export class Game {
       shake: (a: number) => this.rig.shake(a),
       bigMoment: (s: number) => this.bigMoment(s),
     });
+    if (XMAS) this.festive = new Festive(scene);
     G.fx = new Fx(scene);
     G.destruction = new Destruction(scene, G.physics);
     G.destruction.maxDebris = QUALITY.maxDebris;
@@ -223,9 +229,11 @@ export class Game {
     G.terrain = new Terrain(scene, G.physics);
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
+    this.festive?.dress(this.tier);
     this.backdrop = new Backdrop(scene, new THREE.Vector3(-22, 48, -26), this.level.keepOut);
     // baked scenery chunks that fade into the haar (the far silhouettes ignore fog and stay)
     this.fogged = bake(scene).filter((m) => (m.material as THREE.Material & { fog?: boolean }).fog !== false);
+    this.festive?.finish();
     this.boot = new Boot(scene, START_S, this.spec);
     this.boot.setAngle(BOOT_REST);
     this.hud.setMarks(this.level.tour.slice(1).filter((t) => t.s < FINISH_S + 5), START_S, FINISH_S);
@@ -952,6 +960,7 @@ export class Game {
 
     this.cull();
     this.backdrop.update(dt, this.camera);
+    this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
     if (!this.skipRender) this.renderer.render(this.scene, this.camera);
 
     this.frames++;

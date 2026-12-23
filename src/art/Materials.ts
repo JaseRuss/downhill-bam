@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import { ashlarTex, barrelTex, cobbleTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex } from './Textures';
+import { isDry } from '../season/Winter';
 
 const cache = new Map<string, THREE.Material>();
 
 function m(key: string, make: () => THREE.Material) {
+  const dry = isDry();
+  if (dry) key += '|dry';
   let v = cache.get(key);
   if (!v) {
     v = make();
+    if (dry) v.userData.win = 'dry';
     cache.set(key, v);
   }
   return v as THREE.MeshStandardMaterial;
@@ -85,10 +89,16 @@ export const M = {
   road: () =>
     m('road', () => {
       const t = cobbleTex();
-      return new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.05, vertexColors: true });
+      const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.05, vertexColors: true });
+      mat.userData.win = 'road';
+      return mat;
     }),
   pavement: () =>
-    m('pave', () => new THREE.MeshStandardMaterial({ map: flagTex(), roughness: 0.85, vertexColors: true })),
+    m('pave', () => {
+      const mat = new THREE.MeshStandardMaterial({ map: flagTex(), roughness: 0.85, vertexColors: true });
+      mat.userData.win = 'pave';
+      return mat;
+    }),
   cobbleChunk: () => m('cobchunk', () => new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.8 })),
   slate: () => m('slate', () => new THREE.MeshStandardMaterial({ map: slateTex(), roughness: 0.7 })),
   wood: (hue = 28, light = 30, seed = 5) =>

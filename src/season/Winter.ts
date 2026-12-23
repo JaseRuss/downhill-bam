@@ -1,0 +1,340 @@
+import * as THREE from 'three';
+import { PLATFORM } from '../core/Platform';
+import { XMAS } from './Season';
+import { N_LAMPS, lampUniforms } from './Lamps';
+
+/**
+ * Winter for every surface at once. Three.js's standard and Lambert shaders are extended with:
+ *
+ *  - snow lying on whatever faces up. It's worked out in the mesh's own space, so it settles on the
+ *    baked scenery like weather, and stays stuck to the top of a bin while the bin tumbles;
+ *  - the road and pavements: ploughed banks, slushy wheel tracks, wet setts, snow in the joints;
+ *  - lamplight, from the nearest few lamps (see Lamps.ts) and from what's baked into the street;
+ *  - haze that glows where the sun has just gone down.
+ *
+ * A material can say how it's treated in `userData.win`: 'road', 'pave', or 'dry' (no snow: people,
+ * vehicles, anything under cover). See-through and glowing materials are dry anyway.
+ */
+export type Surface = 'road' | 'pave' | 'dry' | 'snow';
+
+/** Where the sun went down (west-south-west, up the Royal Mile), as a direction on the ground. */
+export const DUSK_DIR = new THREE.Vector2(-0.42, -0.9).normalize();
+/** The winter palette, linear light. */
+export const DUSK = {
+  haze: new THREE.Color(0x66749f),
+  glow: new THREE.Color(0xe59a86),
+};
+
+/** A tiling noise texture: r = height, g/b = its slope, a = white noise for the glints. */
+function noiseTex() {
+  const N = 256;
+  let seed = 90125;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const h = new Float32Array(N * N);
+  let amp = 1;
+  for (const cells of [6, 13, 29, 61]) {
+    const g = new Float32Array(cells * cells).map(() => rnd());
+    for (let y = 0; y < N; y++) {
+      const fy = (y / N) * cells, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < N; x++) {
+        const fx = (x / N) * cells, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx);
+        const at = (i: number, j: number) => g[(j % cells) * cells + (i % cells)];
+        const a = at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx, b = at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx;
+        h[y * N + x] += (a * (1 - sy) + b * sy) * amp;
+      }
+    }
+    amp *= 0.55;
+  }
+  // stretched so it uses the whole range, evenly
+  const sorted = Float32Array.from(h).sort();
+  const lo = sorted[Math.floor(sorted.length * 0.02)], hi = sorted[Math.floor(sorted.length * 0.98)];
+  const px = new Uint8Array(N * N * 4);
+  const v = (x: number, y: number) => Math.min(1, Math.max(0, (h[((y + N) % N) * N + ((x + N) % N)] - lo) / (hi - lo)));
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      px[i] = v(x, y) * 255;
+      px[i + 1] = Math.min(255, Math.max(0, 127.5 + (v(x + 1, y) - v(x - 1, y)) * 900));
+      px[i + 2] = Math.min(255, Math.max(0, 127.5 + (v(x, y + 1) - v(x, y - 1)) * 900));
+      px[i + 3] = rnd() * 255;
+    }
+  }
+  const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+export const winterUniforms = {
+  uWinNoise: { value: null as THREE.Texture | null },
+  uWinHaze: { value: DUSK.haze },
+  uWinGlow: { value: DUSK.glow },
+  uWinDusk: { value: DUSK_DIR },
+  ...lampUniforms,
+};
+
+/** Shared by the sky, so land and sky meet in the same colour. */
+export const HAZE_GLSL = /* glsl */ `
+  uniform vec3 uWinHaze;
+  uniform vec3 uWinGlow;
+  uniform vec2 uWinDusk;
+  vec3 winHaze(vec3 dir) {
+    float k = max(0.0, dot(normalize(dir.xz + 1e-5), uWinDusk));
+    return mix(uWinHaze, uWinGlow, k * k * 0.85);
+  }
+`;
+
+const VERT_PARS = /* glsl */ `
+#include <common>
+varying vec3 vWinP;
+#ifdef WIN_SNOW
+  varying vec3 vWinO;
+  varying vec3 vWinN;
+#endif
+#ifdef WIN_GROUND
+  attribute vec3 glow;
+  varying vec3 vWinGlow;
+  varying vec2 vWinUv;
+#endif
+`;
+
+const VERT = /* glsl */ `
+#include <fog_vertex>
+{
+  vec4 wp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    wp = instanceMatrix * wp;
+  #endif
+  vWinP = (modelMatrix * wp).xyz;
+  #ifdef WIN_SNOW
+    vWinO = position;
+    vWinN = normal;
+    #ifdef USE_INSTANCING
+      mat3 im = mat3(instanceMatrix);
+      vWinN = im * (normal / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
+      vWinO = wp.xyz;
+    #endif
+  #endif
+  #ifdef WIN_GROUND
+    vWinGlow = glow;
+    vWinUv = uv * 2.0;
+  #endif
+}
+`;
+
+const FRAG_PARS = /* glsl */ `
+#include <common>
+varying vec3 vWinP;
+uniform sampler2D uWinNoise;
+uniform vec4 uLampP[${N_LAMPS}];
+uniform vec4 uLampC[${N_LAMPS}];
+${HAZE_GLSL}
+#ifdef WIN_SNOW
+  varying vec3 vWinO;
+  varying vec3 vWinN;
+#endif
+#ifdef WIN_GROUND
+  varying vec3 vWinGlow;
+  varying vec2 vWinUv;
+#endif
+`;
+
+const SNOW = /* glsl */ `
+#include <normal_fragment_maps>
+float winSnow = 0.0;
+#ifdef WIN_SNOW
+{
+  vec2 wq;
+  float cover;
+  #ifdef WIN_GROUND
+    // the street: ru.x across it, ru.y along it, in metres
+    vec2 ru = vWinUv;
+    float au = abs(ru.x);
+    wq = vWinO.xz;
+    vec4 nA = texture2D(uWinNoise, wq * 0.083);
+    vec4 nB = texture2D(uWinNoise, wq * 0.61);
+    float nz = nA.r * 0.55 + nB.r * 0.45;
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    // the joints between the setts hold snow after the tops have worn clear
+    float joint = 1.0 - smoothstep(0.035, 0.12, lum);
+    #ifdef WIN_ROAD
+      float x = ru.x + (texture2D(uWinNoise, vec2(0.37, ru.y * 0.013)).r - 0.5) * 1.3;
+      float t = min(abs(abs(x) - 0.95), abs(abs(x) - 2.7));
+      float track = 1.0 - smoothstep(0.2, 0.75, t + (nB.r - 0.5) * 0.5);
+      cover = mix(0.66, 0.14, track) + (nz - 0.5) * 0.85 + joint * 0.3;
+      cover = mix(cover, 1.0, smoothstep(3.55, 4.35, au + (nB.r - 0.5) * 0.5));
+    #else
+      // pavements: a trodden path down the middle, deeper at the kerb and against the walls
+      float path = 1.0 - smoothstep(0.25, 1.15, abs(au - 6.05) + (nA.r - 0.5) * 0.9);
+      cover = mix(0.98, 0.42, path) + (nz - 0.5) * 0.7 + joint * 0.2;
+    #endif
+    // craters are dug through it
+    cover *= smoothstep(0.42, 0.66, vColor.r);
+    winSnow = smoothstep(0.42, 0.78, cover);
+    // what isn't snow is wet: darker, and shiny enough to catch the lamps
+    float wet = 1.0 - winSnow;
+    diffuseColor.rgb *= mix(1.0, 0.62, wet);
+    #ifdef STANDARD
+      roughnessFactor = mix(roughnessFactor, 0.34 + nB.r * 0.22, wet * WIN_WET);
+    #endif
+    vec3 snowCol = mix(vec3(0.60, 0.61, 0.64), vec3(0.84, 0.885, 0.95), smoothstep(0.35, 1.0, cover));
+  #else
+    vec3 on = normalize(vWinN);
+    #ifdef DOUBLE_SIDED
+      on *= faceDirection;
+    #endif
+    wq = vWinO.xz + vWinO.y * vec2(0.31, 0.17);
+    vec4 nA = texture2D(uWinNoise, wq * 0.083);
+    vec4 nB = texture2D(uWinNoise, wq * 0.61);
+    float nz = nA.r * 0.5 + nB.r * 0.5;
+    cover = on.y + (nz - 0.5) * 0.5;
+    winSnow = smoothstep(0.38, 0.56, cover);
+    // a shadow line where it stops
+    diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.22, 0.4, cover) * (1.0 - winSnow);
+    vec3 snowCol = vec3(0.84, 0.885, 0.95);
+  #endif
+  vec3 lumpy = nonPerturbedNormal - (viewMatrix * vec4(nA.g - 0.5, 0.0, nA.b - 0.5, 0.0)).xyz * 0.7 - (viewMatrix * vec4(nB.g - 0.5, 0.0, nB.b - 0.5, 0.0)).xyz * 0.5;
+  normal = normalize(mix(normal, lumpy, winSnow));
+  diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, winSnow);
+  #ifdef STANDARD
+    roughnessFactor = mix(roughnessFactor, 0.86, winSnow);
+    metalnessFactor *= 1.0 - winSnow;
+  #endif
+  #ifdef WIN_FINE
+    // glints: single grains that catch the light as you move past
+    float wd = length(vViewPosition);
+    if (wd < 16.0) {
+      float g = texelFetch(uWinNoise, ivec2(mod(floor(wq * 70.0), 256.0)), 0).a;
+      float tw = fract(g * 37.0 + dot(normalize(vViewPosition), vec3(5.1, 3.7, 4.3)) * 2.2);
+      totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * step(0.8, g) * pow(tw, 22.0) * winSnow * (1.0 - wd / 16.0) * 1.1;
+    }
+  #endif
+}
+#endif
+#ifdef STANDARD
+  vec3 winAlb = diffuseColor.rgb * (1.0 - metalnessFactor);
+  float winGloss = 1.0 - roughnessFactor;
+#else
+  vec3 winAlb = diffuseColor.rgb;
+  float winGloss = 0.0;
+#endif
+`;
+
+const LAMPS = /* glsl */ `
+#include <lights_fragment_end>
+{
+  vec3 wn = inverseTransformDirection(normal, viewMatrix);
+  vec3 wv = normalize(cameraPosition - vWinP);
+  float shin = exp2(2.0 + 7.0 * winGloss);
+  vec3 dif = vec3(0.0), spc = vec3(0.0);
+  for (int i = 0; i < ${N_LAMPS}; i++) {
+    vec3 L = uLampP[i].xyz - vWinP;
+    float d2 = dot(L, L);
+    float k = 1.0 - d2 * uLampC[i].w;
+    if (k > 0.0) {
+      vec3 l = L * inversesqrt(d2 + 1e-4);
+      vec3 c = uLampC[i].rgb * (k * k * uLampP[i].w / (1.0 + d2 * 0.09));
+      #ifndef WIN_GROUND
+        dif += c * max(0.0, dot(wn, l) * 0.75 + 0.25);
+      #endif
+      spc += c * pow(max(0.0, dot(wn, normalize(l + wv))), shin) * (0.06 + winGloss * winGloss * 2.6);
+    }
+  }
+  #ifdef WIN_GROUND
+    dif += vWinGlow;
+  #endif
+  reflectedLight.directDiffuse += dif * winAlb;
+  reflectedLight.directSpecular += spc;
+}
+`;
+
+const FOG = /* glsl */ `
+#ifdef USE_FOG
+  {
+    #ifdef FOG_EXP2
+      float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #else
+      float ff = smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    vec3 fc = winHaze(vWinP - cameraPosition);
+    #ifdef TONE_MAPPING
+      fc = toneMapping(fc);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(fc, 1.0)).rgb, ff);
+  }
+#endif
+`;
+
+function surface(m: any): Surface {
+  if (m.userData.win) return m.userData.win;
+  if (m.transparent || (m.emissive && m.emissive.getHex() !== 0 && !m.emissiveMap)) return 'dry';
+  return 'snow';
+}
+
+/** What makes one winter shader different from another. */
+export const winterKey = (m: THREE.Material) => (XMAS ? `win|${surface(m)}` : '');
+
+type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
+
+/** Extend a shader that's about to be compiled for `m`. */
+export function winterize(m: THREE.Material, sh: Shader) {
+  if (!XMAS) return;
+  winterUniforms.uWinNoise.value ??= noiseTex();
+  Object.assign(sh.uniforms, winterUniforms);
+  const s = surface(m);
+  const defs: string[] = [];
+  if (s !== 'dry') defs.push('WIN_SNOW');
+  if (s === 'road' || s === 'pave') defs.push('WIN_GROUND', `WIN_WET ${s === 'road' ? '1.0' : '0.75'}`);
+  if (s === 'road') defs.push('WIN_ROAD');
+  if (!PLATFORM.mobile) defs.push('WIN_FINE');
+  const head = defs.map((d) => `#define ${d}\n`).join('');
+  sh.vertexShader = head + sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <fog_vertex>', VERT);
+  sh.fragmentShader = head + sh.fragmentShader
+    .replace('#include <common>', FRAG_PARS)
+    .replace('#include <normal_fragment_maps>', SNOW)
+    .replace('#include <lights_fragment_end>', LAMPS)
+    .replace('#include <fog_fragment>', FOG);
+}
+
+if (XMAS) {
+  // on the prototypes, so copies of a material get it too
+  for (const C of [THREE.MeshStandardMaterial, THREE.MeshLambertMaterial]) {
+    C.prototype.onBeforeCompile = function (this: THREE.Material, sh: Shader) {
+      winterize(this, sh);
+    };
+    C.prototype.customProgramCacheKey = function (this: THREE.Material) {
+      return winterKey(this);
+    };
+  }
+}
+
+// ------------------------------------------------------------------ keeping things dry
+let dryDepth = 0;
+/** Anything whose materials are fetched while `make` runs gets no snow on it. */
+export function dry<T>(make: () => T): T {
+  if (!XMAS) return make();
+  dryDepth++;
+  try {
+    return make();
+  } finally {
+    dryDepth--;
+  }
+}
+export const isDry = () => dryDepth > 0;
+
+const dryCopies = new WeakMap<THREE.Material, THREE.Material>();
+/** A copy of a material that snow doesn't stick to. */
+export function dryOf<T extends THREE.Material>(m: T): T {
+  if (!XMAS || m.userData.win === 'dry' || m.userData.vc) return m;
+  let d = dryCopies.get(m);
+  if (!d) {
+    d = m.clone();
+    d.userData.win = 'dry';
+    dryCopies.set(m, d);
+  }
+  return d as T;
+}

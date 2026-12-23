@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { QUALITY } from '../core/Platform';
 import { envReady } from './Materials';
+import { isDry, winterize, winterKey } from '../season/Winter';
 
 /**
  * Modelling toolkit. Shapes are lofted, lathed, swept and extruded rather than stacked from boxes,
@@ -375,16 +376,19 @@ const nearest = (a: number[], v: number) => a.reduce((b, x) => (Math.abs(x - v) 
  * The shared material for a class of surface (how rough, how metallic). Colour comes from the
  * vertices, stored as one byte per channel with a gamma of 2 so dark cloth keeps its shading.
  */
-export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSide, snap = true) {
+export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSide, snap = true, dry = isDry()) {
   const r = snap ? nearest(ROUGH, rough) : rough, m = snap ? nearest(METAL, metal) : metal;
-  const key = `${r}|${m}|${side}`;
+  const key = `${r}|${m}|${side}|${dry}`;
   let mat = vcCache.get(key);
   if (!mat) {
     mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m, side });
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n\tvColor.rgb *= vColor.rgb;\n#endif');
+      winterize(mat!, sh);
     };
+    mat.customProgramCacheKey = () => `vc|${winterKey(mat!)}`;
     mat.userData.vc = true;
+    if (dry) mat.userData.win = 'dry';
     if (m > 0 || r < 0.5) envReady(mat, m > 0.5 ? 1 : m > 0 ? 0.7 : 0.45);
     vcCache.set(key, mat);
   }
@@ -476,7 +480,7 @@ export class Parts {
       const n = g.getAttribute('position').count;
       const sm = it.mat as THREE.MeshStandardMaterial;
       const plain = isPlain(sm);
-      const mat = plain ? vcMat(sm.roughness, sm.metalness, sm.side) : it.mat;
+      const mat = plain ? vcMat(sm.roughness, sm.metalness, sm.side, true, sm.userData.win === 'dry' || isDry()) : it.mat;
       const shade = g.getAttribute('shade');
       if (plain) {
         g.setAttribute('color', paint(n, sm.color, shade ? (shade.array as Float32Array) : null, it.shade));

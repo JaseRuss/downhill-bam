@@ -3,6 +3,8 @@ import { RAPIER, Physics, Entity } from '../core/Physics';
 import { G } from '../ctx';
 import { M } from '../art/Materials';
 import { flagTex } from '../art/Textures';
+import { allLamps, falloff, Lamp, onLampOut } from '../season/Lamps';
+import { XMAS } from '../season/Season';
 import { U_MIN, U_MAX, HALF_ROAD, S_MAX, S_MIN, H, toWorld, toRoad } from './Road';
 
 const DS = 0.5, DU = 0.5;
@@ -28,6 +30,8 @@ export class Terrain implements Entity {
   xs: Float32Array;
   zs: Float32Array;
   colors: Float32Array;
+  /** Lamplight on the street, per vertex (Christmas only). */
+  private glow: Float32Array | null = null;
   chunks: Chunk[] = [];
   body: RAPIER.RigidBody;
   private lastCrater = 0;
@@ -112,6 +116,7 @@ export class Terrain implements Entity {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (XMAS) geo.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(nr * cols * 3), 3));
     geo.setIndex([...road, ...pave]);
     geo.addGroup(0, road.length, 0);
     geo.addGroup(road.length, pave.length, 1);
@@ -119,6 +124,45 @@ export class Terrain implements Entity {
     const mesh = new THREE.Mesh(geo, mats);
     mesh.receiveShadow = true;
     return mesh;
+  }
+
+  /** Bake the light of every lamp on the course into the street. Call once they're all placed. */
+  bakeLamps() {
+    this.glow = new Float32Array(this.rows * this.cols * 3);
+    for (const l of allLamps()) this.shine(l, 1);
+    for (const ch of this.chunks) this.showGlow(ch);
+    onLampOut((l) => {
+      const [i0, i1] = this.shine(l, -1);
+      for (const ch of this.chunks) if (ch.r1 >= i0 && ch.r0 <= i1) this.showGlow(ch);
+    });
+  }
+
+  /** Add (or take away) one lamp's light. Returns the rows it reached. */
+  private shine(l: Lamp, sign: 1 | -1): [number, number] {
+    const { s, u } = toRoad(l.pos.x, l.pos.z);
+    const R = l.radius;
+    const i0 = Math.max(0, Math.floor((s - R - S_MIN) / DS)), i1 = Math.min(this.rows - 1, Math.ceil((s + R - S_MIN) / DS));
+    const j0 = Math.max(0, Math.floor((u - R - U_MIN) / DU)), j1 = Math.min(this.cols - 1, Math.ceil((u + R - U_MIN) / DU));
+    const g = this.glow!;
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const k = i * this.cols + j;
+        const f = falloff(l, l.pos.x - this.xs[k], l.pos.y - this.heights[k], l.pos.z - this.zs[k]) * sign;
+        if (!f) continue;
+        g[k * 3] += l.color.r * f;
+        g[k * 3 + 1] += l.color.g * f;
+        g[k * 3 + 2] += l.color.b * f;
+      }
+    }
+    return [i0, i1];
+  }
+
+  private showGlow(ch: Chunk) {
+    const a = ch.mesh.geometry.getAttribute('glow') as THREE.BufferAttribute;
+    const from = ch.r0 * this.cols * 3;
+    const out = a.array as Float32Array;
+    for (let i = 0; i < out.length; i++) out[i] = Math.max(0, this.glow![from + i]);
+    a.needsUpdate = true;
   }
 
   private rebuildCollider(ch: Chunk) {
