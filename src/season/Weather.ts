@@ -154,7 +154,8 @@ export class Tracks {
   private pos = new Float32Array(TRACK_N * 2 * 2 * 3);
   private alpha = new Float32Array(TRACK_N * 2 * 2);
   private geo = new THREE.BufferGeometry();
-  private head = 0;
+  /** Each wheel keeps its own place: they don't always step on the same frame. */
+  private head = [0, 0];
   private last: THREE.Vector3[] = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)];
   private side = new THREE.Vector3();
   private p = new THREE.Vector3();
@@ -194,20 +195,19 @@ export class Tracks {
       this.last[k].copy(this.p);
       const y = G.terrain.heightAt(this.p.x, this.p.z) + 0.03;
       const on = !jump && t.grounded && this.p.y - y < 0.5;
-      const i = (k * TRACK_N + this.head) * 2;
+      const i = (k * TRACK_N + this.head[k]) * 2;
       for (const [j, s] of [[0, -0.055], [1, 0.055]]) {
         this.pos.set([this.p.x + this.side.x * s, y, this.p.z + this.side.z * s], (i + j) * 3);
         this.alpha[i + j] = on ? 0.34 : 0;
       }
       // the slot after the newest joins the newest to the oldest: keep it invisible
-      const n = (k * TRACK_N + ((this.head + 1) % TRACK_N)) * 2;
+      this.head[k] = (this.head[k] + 1) % TRACK_N;
+      const n = (k * TRACK_N + this.head[k]) * 2;
       this.alpha[n] = this.alpha[n + 1] = 0;
-      const nx = (k * TRACK_N + ((this.head + 1) % TRACK_N)) * 6;
-      this.pos.copyWithin(nx, i * 3, i * 3 + 6);
+      this.pos.copyWithin(n * 3, i * 3, i * 3 + 6);
       moved = true;
     });
     if (moved) {
-      this.head = (this.head + 1) % TRACK_N;
       this.geo.attributes.position.needsUpdate = true;
       this.geo.attributes.aA.needsUpdate = true;
     }

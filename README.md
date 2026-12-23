@@ -70,7 +70,7 @@ George IV Bridge diversion (signs, an occupied portaloo) · Victoria Street's pa
 
 ## Christmas
 
-Through December (on the player's own clock) the whole game is the Christmas one: there's no switch and no separate mode. On 1 January it goes back to normal by itself, and it returns the next December. The test is `inSeason()` in `src/season/Season.ts`, made once per page load, and none of what follows is built or drawn the rest of the year.
+Through December (on the player's own clock) the whole game is the Christmas one: there's no switch and no separate mode. On 1 January it goes back to normal by itself, and it returns the next December. The test is `inSeason()` in `src/season/Season.ts`, made once per page load, and none of what follows is built or drawn the rest of the year. The redrawn stone, setts, paving, windows and shopfronts that came with it (`src/art/Textures.ts`, with relief maps on computers) are there all year.
 
 - **Weather.** Snow lies on everything that faces up, drifts at the kerbs and wears down to wet setts in the wheel tracks. Vehicles leave ruts in it. It's all done by extending three.js's own shaders in one place (`src/season/Winter.ts`), so new models get snow without asking. A material opts out with `userData.win = 'dry'`, or `dry(() => …)` round the code that makes it.
 - **Light.** Dusk, a full moon and the northern lights; lamps, shop windows and lit trees that colour the street around them; floodlit landmarks (`Flood.ts`); a soft glow on bright things (`Bloom.ts`), which a slow computer drops on its own. Phones do without it.
