@@ -72,6 +72,7 @@ export class Terrain implements Entity {
     const tex = flagTex();
     tex.repeat.set(0.85, 0.85);
     pave.map = tex;
+    pave.normalMap?.repeat.copy(tex.repeat);
     const mats = [M.road(), pave];
     for (let r0 = 0; r0 < this.rows - 1; r0 += CHUNK_ROWS) {
       const r1 = Math.min(r0 + CHUNK_ROWS, this.rows - 1);

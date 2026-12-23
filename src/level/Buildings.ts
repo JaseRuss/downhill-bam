@@ -3,7 +3,10 @@ import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color } from '../art/Materials';
-import { facadeTex, shopTex, signTex, SHOP_NAMES, rng } from '../art/Textures';
+import { XMAS } from '../season/Season';
+import { addLamp } from '../season/Lamps';
+import { dressShop } from '../season/Dressing';
+import { facadeTex, shopTex, signTex, SHOP_NAMES, rng, withRelief } from '../art/Textures';
 import { shopWindow } from '../art/Interiors';
 import { ball, cyl, lathe, Parts, pipe, q, rbox, V3 } from '../art/Model';
 import { FINE, UNIT, archFrame, dressed, gable, moulding, roof, sbox } from '../art/Architecture';
@@ -100,7 +103,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
   em.repeat.copy(map.repeat);
   em.offset.copy(map.offset);
   em.needsUpdate = true;
-  const facade = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 });
+  const facade = withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
   if (tint !== undefined) facade.color.setHex(tint);
   const plain = M.stone(hue, light - 6, 3, width / 8, hTotal / 8);
   const stone = M.stone(hue, light - 6, 3); // the same stone, for pieces laid out in metres
@@ -207,6 +210,8 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
     win.position.set(f * (depth / 2 + 0.262), groundLocal + ((256 - 220) / 256) * 3.6, zc);
     win.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
     g.add(win);
+    // and its light spilling out across the pavement
+    if (XMAS) for (const k of ww > 5 ? [-0.25, 0.25] : [0]) addLamp(g.localToWorld(new THREE.Vector3(f * (depth / 2 + 1.3), groundLocal + 1.9, zc + k * ww)), 0xffbe68, 1.1, 6.5, true);
   }
   // the shopfront's joinery: pilasters, console brackets and a cornice over the fascia
   const SX = X + f * 0.25;
@@ -222,6 +227,11 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
     // a striped awning out over the pavement
     p.add(new THREE.BoxGeometry(1.5, 0.04, shopW - 0.9), M.stripes(AWNINGS[Math.floor(r() * AWNINGS.length)], '#f4ecd8'), [SX + f * 0.72, groundLocal + 2.56, 0], [0, 0, -f * 0.3]);
     for (const sz of [-1, 1]) p.add(cyl(0.015, 0.015, 1.5, 4), M.metal(), [SX + f * 0.72, groundLocal + 2.54, sz * (shopW / 2 - 0.47)], [0, 0, Math.PI / 2 - f * 0.3]);
+  }
+
+  if (XMAS) {
+    const dc = (doorLeft ? 68 : 420) / 512;
+    dressShop(g, p, { X: SX, f, y: groundLocal, w: shopW, door: side > 0 ? shopW / 2 - dc * shopW : -shopW / 2 + dc * shopW, land: width, y0, top: hTotal }, seed);
   }
 
   // projecting hanging sign now and again
@@ -256,7 +266,7 @@ export function backLand(s: number, u: number, along: number, across: number, h:
     const em = femit.clone();
     em.repeat.copy(map.repeat);
     em.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 });
+    return withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
   };
   const sideM = face(across), endM = face(along);
   const g = roadGroup(s, u, 0);
@@ -441,7 +451,7 @@ export function sideStreet(s: number, side: 1 | -1, name: string, angle = 90, wi
       const em = femit.clone();
       em.repeat.copy(map.repeat);
       em.needsUpdate = true;
-      const fm = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 });
+      const fm = withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
       const plain = M.stone(30, 40, 3);
       const lateral = new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(k * (width / 2 + 4.5));
       const centre = mouth.clone().addScaledVector(dir, d + w / 2).add(lateral);
@@ -480,7 +490,7 @@ export function sideStreet(s: number, side: 1 | -1, name: string, angle = 90, wi
     const em = femit.clone();
     em.repeat.copy(map.repeat);
     em.needsUpdate = true;
-    const fm = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 });
+    const fm = withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
     const plain = M.stone(30, 40, 3);
     const blk = new THREE.Group();
     blk.position.copy(mouth).addScaledVector(dir, len + 4.5);
@@ -620,7 +630,7 @@ export function angledWall(sA: number, uA: number, sB: number, uB: number, seed:
   const em = femit.clone();
   em.repeat.copy(map.repeat);
   em.needsUpdate = true;
-  const facade = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 });
+  const facade = withRelief(new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.9 }));
   const plain = M.stone(30, 40, 3);
   const xDir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const facadeOnPlusX = xDir.dot(out) < 0;

@@ -27,14 +27,14 @@ function canonical(m: THREE.Material): THREE.Material {
   if (!t) return m;
   const s: any = m;
   const key = [
-    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.color?.getHex(), s.emissive?.getHex(),
+    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.normalMap?.source?.uuid, s.userData.win, s.color?.getHex(), s.emissive?.getHex(),
     s.emissiveIntensity, s.roughness, s.metalness, m.transparent, m.opacity, m.side,
   ].join('|');
   let c = canon.get(key);
   if (!c) {
     c = m.clone();
     const cs: any = c;
-    for (const k of ['map', 'emissiveMap']) {
+    for (const k of ['map', 'emissiveMap', 'normalMap']) {
       if (cs[k]) {
         const tt: THREE.Texture = cs[k].clone();
         tt.repeat.set(1, 1);

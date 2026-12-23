@@ -7,6 +7,7 @@ import { theta, toWorld, toWorldAbs } from '../world/Road';
 import type { Part, PartOpts } from '../destruction/Destruction';
 import { XMAS } from '../season/Season';
 import { addLamp, lampOut } from '../season/Lamps';
+import { lampDressing } from '../season/Decor';
 
 const Y = new THREE.Vector3(0, 1, 0);
 export const yawQ = (a: number) => new THREE.Quaternion().setFromAxisAngle(Y, a);
@@ -166,12 +167,15 @@ export function bollard(s: number, u: number) {
   });
 }
 
+let lampN = 0;
 export function lampPost(s: number, u: number) {
   if (XMAS) {
     // lit, and it goes dark when it's knocked down
-    const light = addLamp(toWorld(s, u, 4.8), 0xffa84e, 1.7, 12);
+    const visual = lampPostModel();
+    visual.add(lampDressing(lampN++, u > 0 ? 1 : -1));
+    const light = addLamp(toWorld(s, u, 4.8), 0xffb04a, 2.3, 14);
     return G.destruction.add(toWorld(s, u, 2.3), theta(s), [0.09, 2.3, 0.09], {
-      shape: 'cyl', visual: lampPostModel(), density: 1200, release: 35, points: 120, label: 'Lamp Post', sound: 'metal', retain: 0.88,
+      shape: 'cyl', visual, density: 1200, release: 35, points: 120, label: 'Lamp Post', sound: 'metal', retain: 0.88,
       onRelease: () => lampOut(light),
     });
   }

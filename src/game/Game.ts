@@ -194,7 +194,7 @@ export class Game {
     scene.fog = new THREE.FogExp2(haar, 0.005);
     this.scene = scene;
     // Christmas: the blue hour, with the snow throwing light back up. Otherwise, dreich.
-    scene.add(XMAS ? new THREE.HemisphereLight(0x8fa8ec, 0x5b5d78, 1.35) : new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
+    scene.add(XMAS ? new THREE.HemisphereLight(0x93a8dd, 0x5e5d72, 1.4) : new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
     const sun = XMAS ? new THREE.DirectionalLight(0xbccaff, 1.35) : new THREE.DirectionalLight(0xfff0d8, 2.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);

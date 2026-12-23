@@ -155,8 +155,9 @@ float winSnow = 0.0;
     vec2 ru = vWinUv;
     float au = abs(ru.x);
     wq = vWinO.xz;
-    vec4 nA = texture2D(uWinNoise, wq * 0.083);
-    vec4 nB = texture2D(uWinNoise, wq * 0.61);
+    // turned off the street's own line, so the pattern never repeats straight down it
+    vec4 nA = texture2D(uWinNoise, mat2(0.80, 0.60, -0.60, 0.80) * wq * 0.083);
+    vec4 nB = texture2D(uWinNoise, mat2(0.92, -0.39, 0.39, 0.92) * wq * 0.61);
     float nz = nA.r * 0.55 + nB.r * 0.45;
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     // the joints between the setts hold snow after the tops have worn clear
@@ -164,8 +165,9 @@ float winSnow = 0.0;
     #ifdef WIN_ROAD
       float x = ru.x + (texture2D(uWinNoise, vec2(0.37, ru.y * 0.013)).r - 0.5) * 1.3;
       float t = min(abs(abs(x) - 0.95), abs(abs(x) - 2.7));
-      float track = 1.0 - smoothstep(0.2, 0.75, t + (nB.r - 0.5) * 0.5);
-      cover = mix(0.66, 0.14, track) + (nz - 0.5) * 0.85 + joint * 0.3;
+      float track = 1.0 - smoothstep(0.15, 0.85, t + (nB.r - 0.5) * 0.4);
+      float broad = texture2D(uWinNoise, wq.yx * 0.0217 + 0.3).r;
+      cover = mix(0.70, 0.2, track) + (nz - 0.5) * 0.62 + (broad - 0.5) * 0.5 + joint * 0.3;
       cover = mix(cover, 1.0, smoothstep(3.55, 4.35, au + (nB.r - 0.5) * 0.5));
     #else
       // pavements: a trodden path down the middle, deeper at the kerb and against the walls
@@ -174,10 +176,10 @@ float winSnow = 0.0;
     #endif
     // craters are dug through it
     cover *= smoothstep(0.42, 0.66, vColor.r);
-    winSnow = smoothstep(0.42, 0.78, cover);
+    winSnow = smoothstep(0.40, 0.82, cover);
     // what isn't snow is wet: darker, and shiny enough to catch the lamps
     float wet = 1.0 - winSnow;
-    diffuseColor.rgb *= mix(1.0, 0.62, wet);
+    diffuseColor.rgb *= mix(1.0, 0.8, wet);
     #ifdef STANDARD
       roughnessFactor = mix(roughnessFactor, 0.34 + nB.r * 0.22, wet * WIN_WET);
     #endif
