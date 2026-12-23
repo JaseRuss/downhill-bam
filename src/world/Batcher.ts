@@ -71,7 +71,7 @@ function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, pa
 }
 
 export function bake(scene: THREE.Scene, chunk = 90) {
-  const buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
+  const buckets = new Map<string, { mat: THREE.Material; near: number; geos: THREE.BufferGeometry[] }>();
   for (const root of statics) {
     root.updateMatrixWorld(true);
     root.traverse((o: any) => {
@@ -95,24 +95,27 @@ export function bake(scene: THREE.Scene, chunk = 90) {
         }
         sub.applyMatrix4(mesh.matrixWorld);
         const cm = canonical(mat);
-        const key = `${cm.uuid}|${ci}`;
+        // wee details can ask not to be drawn past a certain distance
+        const near: number = mesh.userData.near ?? 0;
+        const key = `${cm.uuid}|${ci}|${near}`;
         let b = buckets.get(key);
-        if (!b) buckets.set(key, (b = { mat: cm, geos: [] }));
+        if (!b) buckets.set(key, (b = { mat: cm, near, geos: [] }));
         b.geos.push(sub);
       }
     });
   }
   const out: THREE.Mesh[] = [];
-  for (const { mat, geos } of buckets.values()) {
+  for (const { mat, near, geos } of buckets.values()) {
     const merged = mergeGeometries(geos, false);
     geos.forEach((g) => g.dispose());
     if (!merged) continue;
     merged.computeBoundingSphere();
     const m = new THREE.Mesh(merged, mat);
     const transparent = (mat as any).transparent;
-    m.castShadow = !transparent;
+    m.castShadow = !transparent && !near;
     m.receiveShadow = true;
     m.userData.batch = true;
+    m.userData.near = near;
     scene.add(m);
     out.push(m);
   }

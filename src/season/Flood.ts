@@ -21,7 +21,9 @@ export function floodlight<T extends THREE.Object3D>(o: T, hex: number, k = 1, h
     let f = lit.get(key);
     if (!f) {
       f = copyMat(m as THREE.MeshStandardMaterial);
-      f.userData.flood = [c.r, c.g, c.b, h, y] satisfies Flood;
+      // black basalt drinks it up
+      const e = m.userData.win === 'rock' ? [0.5, 0.62, 0.7] : [1, 1, 1];
+      f.userData.flood = [c.r * e[0], c.g * e[1], c.b * e[2], h, y] satisfies Flood;
       lit.set(key, f);
     }
     return f;

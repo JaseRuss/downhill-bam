@@ -33,8 +33,8 @@ export interface Front {
 }
 
 /** Greenery, a wreath and lights for one shopfront, and ice along its gutters. */
-export function dressShop(g: THREE.Object3D, p: Parts, o: Front, seed: number) {
-  const r = rng(seed * 7 + 3);
+export function dressShop(g: THREE.Object3D, o: Front, seed: number) {
+  const r = rng(seed * 7 + 3), p = new Parts();
   const w2l = (x: number, y: number, z: number) => g.localToWorld(new THREE.Vector3(x, y, z));
   const { X, f, y, w } = o;
   const x = X + f * 0.3, yy = y + 3.62;
@@ -64,6 +64,11 @@ export function dressShop(g: THREE.Object3D, p: Parts, o: Front, seed: number) {
     wreath(p, [X + f * 0.12, y + 1.68, o.door], 0.23, [0, (f * Math.PI) / 2, 0], seed % 5);
     if (r() < 0.75) p.add(icicles(o.land - 0.3, 0.75, seed), ice(), [X + f * 0.36 - f * 0.25, o.top - 0.42, 0]);
     if (r() < 0.5) p.add(icicles(w, 0.34, seed + 5), ice(), [X + f * 0.16, y + 3.56, 0]);
+  }  // from the far end of the street it's only the lights you see
+  const small = p.build();
+  for (const m of [...small.children]) {
+    m.userData.near = 110;
+    g.add(m);
   }
 }
 

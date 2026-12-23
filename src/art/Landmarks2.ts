@@ -4,7 +4,8 @@ import { ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3
 import {
   FINE, OCTA, UNIT, archFrame, archSlab, band, battlements, corbels, dressed, drum, gable, moulding, pinnacle, planar, ringBattlements, roof, sbox, spire,
 } from './Architecture';
-import { clockTex, saltireTex } from './Textures';
+import { clockTex, rng, saltireTex } from './Textures';
+import { XMAS } from '../season/Season';
 
 /**
  * More landmarks: the Mercat Cross, the Tron, the Tolbooth, Holyrood, the market stalls, and the
@@ -580,6 +581,17 @@ export function walnutWhipModel() {
     const clad = color(0xcfcac2, 0.6), glass = color(0x2a3540, 0.2, 0.5), bronze = color(0x8a5a2b, 0.35, 0.8);
     p.add(UNIT, clad, [0, 7, 0], null, [26, 14, 36]);
     for (let y = 2; y < 14; y += 3) p.add(UNIT, glass, [0, y, 0], null, [26.1, 1.6, 36.1]);
+    if (XMAS) {
+      // rooms: about half of them have somebody in
+      const r = rng(1812), on = [M.emissive(0xffc873, 0.95), M.emissive(0xffe2b0, 0.7), M.emissive(0xff9d5c, 0.6)];
+      const pane = (x: number, y: number, z: number, along: boolean) => {
+        if (r() < 0.55) p.add(UNIT, on[Math.floor(r() * r() * 3)], [x, y, z], null, along ? [0.04, 1.3, 1.65] : [1.65, 1.3, 0.04]);
+      };
+      for (let y = 2; y < 14; y += 3) {
+        for (let z = -16; z <= 16; z += 2) for (const sx of [-1, 1]) pane(sx * 13.06, y, z, true);
+        for (let x = -11; x <= 11; x += 2) for (const sz of [-1, 1]) pane(x, y, sz * 18.06, false);
+      }
+    }
     // fins down the glazing, a canopy over the door
     const fins = FINE ? 2 : 4;
     for (let z = -17; z <= 17; z += fins) for (const sx of [-1, 1]) p.add(UNIT, clad, [sx * 13.1, 7, z], null, [0.25, 14, 0.3], 0.9);

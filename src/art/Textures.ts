@@ -868,6 +868,19 @@ export function shopTex(name: string, seed: number): [THREE.Texture, THREE.Textu
     gilt.addColorStop(1, '#f0d27a');
     g.fillStyle = gilt;
     g.fillText(name, W / 2, 31);
+    if (XMAS) {
+      // a strip light over the board, so the gilt catches
+      const strip = ge.createLinearGradient(0, 4, 0, 58);
+      strip.addColorStop(0, 'rgba(255,214,150,.20)');
+      strip.addColorStop(1, 'rgba(255,190,110,.04)');
+      ge.fillStyle = strip;
+      ge.fillRect(8, 6, W - 16, 48);
+      ge.font = g.font;
+      ge.textAlign = 'center';
+      ge.textBaseline = 'middle';
+      ge.fillStyle = '#b98238';
+      ge.fillText(name, W / 2, 31);
+    }
     // windows + door
     const doorX = r() < 0.5 ? 40 : W - 120;
     for (const [x, w] of [[24, doorX - 40], [doorX + 96, W - doorX - 120]] as [number, number][]) {
@@ -938,9 +951,15 @@ export function shopTex(name: string, seed: number): [THREE.Texture, THREE.Textu
   });
 }
 
+/** Marks a texture as a sign: something with its own wee light, once it gets dark. */
+function sign(t: THREE.Texture) {
+  t.userData.sign = true;
+  return t;
+}
+
 /** Generic sign/banner texture with text. */
 export function signTex(lines: string[], bg = '#14284a', fg = '#fff', w = 256, h = 128, font = 'Lilita One, Arial Black') {
-  return memo(`sign_${lines.join('|')}_${bg}_${fg}_${w}x${h}`, () => {
+  return sign(memo(`sign_${lines.join('|')}_${bg}_${fg}_${w}x${h}`, () => {
     const c = canvas(w, h);
     const g = c.getContext('2d')!;
     g.fillStyle = bg;
@@ -964,12 +983,12 @@ export function signTex(lines: string[], bg = '#14284a', fg = '#fff', w = 256, h
     const t = tex(c);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
-  });
+  }));
 }
 
 /** A bend chevron board: white chevrons on red, pointing right (`dir` 1) or left (-1). */
 export function chevronTex(dir: 1 | -1) {
-  return memo(`chevron_${dir}`, () => {
+  return sign(memo(`chevron_${dir}`, () => {
     const c = canvas(256, 96);
     const g = c.getContext('2d')!;
     g.fillStyle = '#c4161c';
@@ -994,12 +1013,12 @@ export function chevronTex(dir: 1 | -1) {
     const t = tex(c);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
-  });
+  }));
 }
 
 /** A yellow diversion sign: DIVERSION, an arrow bending right (`dir` 1) or left (-1), and where it leads. */
 export function diversionTex(dir: 1 | -1, place: string) {
-  return memo(`diversion_${dir}_${place}`, () => {
+  return sign(memo(`diversion_${dir}_${place}`, () => {
     const c = canvas(256, 256);
     const g = c.getContext('2d')!;
     g.fillStyle = '#f2c14e';
@@ -1036,7 +1055,7 @@ export function diversionTex(dir: 1 | -1, place: string) {
     const t = tex(c);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
-  });
+  }));
 }
 
 export function heartTex() {

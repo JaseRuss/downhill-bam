@@ -12,13 +12,17 @@ import { N_LAMPS, lampUniforms } from './Lamps';
  *  - lamplight, from the nearest few lamps (see Lamps.ts) and from what's baked into the street;
  *  - haze that glows where the sun has just gone down.
  *
- * A material can say how it's treated in `userData.win`: 'road', 'pave', or 'dry' (no snow: people,
- * vehicles, anything under cover). See-through and glowing materials are dry anyway.
+ * A material can say how it's treated in `userData.win`: 'road', 'pave', 'rock' (strata and cracks),
+ * 'paint' (markings, half snowed over), 'sea' (reflects the sky and the moon), or 'dry' (no snow:
+ * people, vehicles, anything under cover). See-through and glowing materials are dry anyway. A
+ * texture with `userData.sign` set is lit well enough to read.
  */
-export type Surface = 'road' | 'pave' | 'dry' | 'snow';
+export type Surface = 'road' | 'pave' | 'dry' | 'snow' | 'rock' | 'paint' | 'sea';
 
 /** Where the sun went down (west-south-west, up the Royal Mile), as a direction on the ground. */
 export const DUSK_DIR = new THREE.Vector2(-0.42, -0.9).normalize();
+/** The moon hangs over the foot of the Royal Mile. */
+export const MOON_DIR = new THREE.Vector3(0.16, 0.37, 1).normalize();
 /** The winter palette, linear light. */
 export const DUSK = {
   haze: new THREE.Color(0x66749f),
@@ -74,6 +78,7 @@ export const winterUniforms = {
   uWinHaze: { value: DUSK.haze },
   uWinGlow: { value: DUSK.glow },
   uWinDusk: { value: DUSK_DIR },
+  uWinMoon: { value: MOON_DIR },
   ...lampUniforms,
 };
 
@@ -130,6 +135,7 @@ const FRAG_PARS = /* glsl */ `
 #include <common>
 varying vec3 vWinP;
 uniform sampler2D uWinNoise;
+uniform vec3 uWinMoon;
 uniform vec4 uLampP[${N_LAMPS}];
 uniform vec4 uLampC[${N_LAMPS}];
 #ifdef WIN_FLOOD
@@ -150,6 +156,24 @@ ${HAZE_GLSL}
 const SNOW = /* glsl */ `
 #include <normal_fragment_maps>
 float winSnow = 0.0;
+#ifdef WIN_SIGN
+  totalEmissiveRadiance += diffuseColor.rgb * 0.34;
+#endif
+#ifdef WIN_ROCK
+{
+  // basalt: beds that dip a little, broken by upright joints, lichen in the hollows
+  vec2 ra = vec2(vWinP.x + vWinP.z, vWinP.y + (vWinP.x - vWinP.z) * 0.12);
+  vec4 r1 = texture2D(uWinNoise, ra * vec2(0.017, 0.055));
+  vec4 r2 = texture2D(uWinNoise, ra * vec2(0.13, 0.071) + 0.37);
+  vec4 r3 = texture2D(uWinNoise, ra * vec2(0.41, 0.33) + 0.11);
+  float rv = r1.r * 0.45 + r2.r * 0.35 + r3.r * 0.2;
+  float crack = smoothstep(0.045, 0.0, abs(r2.r - 0.47)) * 0.65 + smoothstep(0.03, 0.0, abs(r1.r - 0.55)) * 0.6;
+  diffuseColor.rgb *= mix(vec3(0.42, 0.43, 0.47), vec3(1.18, 1.12, 1.02), smoothstep(0.2, 0.8, rv)) * (1.0 - 0.75 * min(1.0, crack));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.15, 0.08), smoothstep(0.62, 0.85, r1.b * 0.4 + r3.r * 0.6) * 0.45);
+  vec3 side = normalize(cross(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + 1e-4), upv = cross(side, normal);
+  normal = normalize(normal + side * ((r2.g - 0.5) * 0.7 + (r3.g - 0.5) * 0.45) + upv * ((r1.b - 0.5) * 0.6 + (r2.b - 0.5) * 0.5 + (r3.b - 0.5) * 0.4));
+}
+#endif
 #ifdef WIN_SNOW
 {
   vec2 wq;
@@ -198,6 +222,9 @@ float winSnow = 0.0;
     vec4 nB = texture2D(uWinNoise, wq * 0.61);
     float nz = nA.r * 0.5 + nB.r * 0.5;
     cover = on.y + (nz - 0.5) * 0.5;
+    #ifdef WIN_PAINT
+      cover = 0.42 + (nz - 0.5) * 1.3;
+    #endif
     winSnow = smoothstep(0.38, 0.56, cover);
     // a shadow line where it stops
     diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.22, 0.4, cover) * (1.0 - winSnow);
@@ -257,6 +284,16 @@ const LAMPS = /* glsl */ `
     // lamps on the ground pointing up: brightest at the foot, and nothing on the tops of ledges
     dif += uFloodC.rgb * (0.16 + 0.84 * exp(-max(0.0, vWinP.y - uFloodY) / uFloodC.w)) * (0.12 + 0.88 * smoothstep(0.85, -0.15, wn.y));
   #endif
+  #ifdef WIN_SEA
+  {
+    vec3 R = reflect(-wv, wn);
+    R.y = abs(R.y);
+    float fr = 0.025 + 0.975 * pow(1.0 - max(0.0, dot(wn, wv)), 5.0);
+    spc += mix(winHaze(R), vec3(0.02, 0.04, 0.13), smoothstep(0.0, 0.5, R.y)) * fr * 0.85;
+    float mg = max(0.0, dot(normalize(R), uWinMoon));
+    spc += vec3(0.8, 0.88, 1.0) * (pow(mg, 160.0) * 3.2 + pow(mg, 18.0) * 0.09);
+  }
+  #endif
   reflectedLight.directDiffuse += dif * winAlb;
   reflectedLight.directSpecular += spc;
 }
@@ -281,7 +318,7 @@ const FOG = /* glsl */ `
 
 function surface(m: any): Surface {
   if (m.userData.win) return m.userData.win;
-  if (m.polygonOffset) return 'dry'; // paint on the road: somebody has swept it
+  if (m.polygonOffset && !m.transparent) return 'paint';
   if (m.transparent || (m.emissive && m.emissive.getHex() !== 0 && !m.emissiveMap)) return 'dry';
   return 'snow';
 }
@@ -290,7 +327,8 @@ function surface(m: any): Surface {
 export type Flood = [number, number, number, number, number];
 
 /** What makes one winter shader different from another. */
-export const winterKey = (m: THREE.Material) => (XMAS ? `win|${surface(m)}${m.userData.flood ? '|f' : ''}` : '');
+export const winterKey = (m: THREE.Material) => (XMAS ? `win|${surface(m)}${m.userData.flood ? '|f' : ''}${isSign(m) ? '|s' : ''}` : '');
+const isSign = (m: any) => !!m.map?.userData.sign && !m.emissiveMap;
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
@@ -301,7 +339,9 @@ export function winterize(m: THREE.Material, sh: Shader) {
   Object.assign(sh.uniforms, winterUniforms);
   const s = surface(m);
   const defs: string[] = [];
-  if (s !== 'dry') defs.push('WIN_SNOW');
+  if (s !== 'dry' && s !== 'sea') defs.push('WIN_SNOW');
+  if (s === 'rock' || s === 'paint' || s === 'sea') defs.push(`WIN_${s.toUpperCase()}`);
+  if (isSign(m)) defs.push('WIN_SIGN');
   if (s === 'road' || s === 'pave') defs.push('WIN_GROUND', `WIN_WET ${s === 'road' ? '1.0' : '0.75'}`);
   if (s === 'road') defs.push('WIN_ROAD');
   const fl = m.userData.flood as Flood | undefined;

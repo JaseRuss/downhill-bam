@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G } from '../ctx';
 import { PLATFORM, QUALITY } from '../core/Platform';
 import { N_LAMPS, lampUniforms } from './Lamps';
-import { MOON_DIR } from './Sky';
+import { MOON_DIR } from './Winter';
 
 /** The shared soft-round sprite, as GLSL: `r` runs 0 at the middle to 1 at the rim. */
 const POINT = 'float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;';

@@ -233,7 +233,7 @@ export function tenement(s0: number, width: number, side: 1 | -1, height: number
 
   if (XMAS) {
     const dc = (doorLeft ? 68 : 420) / 512;
-    dressShop(g, p, { X: SX, f, y: groundLocal, w: shopW, door: side > 0 ? shopW / 2 - dc * shopW : -shopW / 2 + dc * shopW, land: width, y0, top: hTotal }, seed);
+    dressShop(g, { X: SX, f, y: groundLocal, w: shopW, door: side > 0 ? shopW / 2 - dc * shopW : -shopW / 2 + dc * shopW, land: width, y0, top: hTotal }, seed);
   }
 
   // projecting hanging sign now and again

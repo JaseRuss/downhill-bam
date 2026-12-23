@@ -1,8 +1,5 @@
 import * as THREE from 'three';
-import { HAZE_GLSL, winterUniforms } from './Winter';
-
-/** The moon hangs over the foot of the Royal Mile. */
-export const MOON_DIR = new THREE.Vector3(0.16, 0.37, 1).normalize();
+import { HAZE_GLSL, MOON_DIR, winterUniforms } from './Winter';
 
 /** Late dusk in December: afterglow in the west, stars overhead, a big moon and a hint of aurora. */
 export function winterSky() {

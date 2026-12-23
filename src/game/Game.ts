@@ -742,7 +742,7 @@ export class Game {
       const cut = 2.3 / fog.density;
       for (const m of this.fogged) {
         const bs = m.geometry.boundingSphere!;
-        m.visible = bs.center.distanceTo(c) - bs.radius < cut;
+        m.visible = bs.center.distanceTo(c) - bs.radius < (m.userData.near || cut);
       }
     }
     const R2 = QUALITY.cullDistance * QUALITY.cullDistance;

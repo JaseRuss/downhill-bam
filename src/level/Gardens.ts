@@ -320,6 +320,7 @@ export function princesGardens(limit: number) {
   // castle rock where the far side is under the castle, grass further east
   const rockEnd = Math.min(sGardensEnd, p0 + 118);
   const rock = new THREE.MeshStandardMaterial({ color: 0x7a7165, roughness: 0.95, flatShading: true });
+  rock.userData.win = 'rock';
   // the rock gets a craggy, uneven face
   const crag = (s: number): [number, number][] => {
     const f = farSide(s);

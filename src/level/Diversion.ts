@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
-import { dry } from '../season/Winter';
+import { dry, dryOf } from '../season/Winter';
 import { floodlight } from '../season/Flood';
 import { addLamp } from '../season/Lamps';
 import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
@@ -812,7 +812,7 @@ function tram() {
   vis.visible = false;
   G.scene.add(vis);
   // tracks (both lanes)
-  const rail = color(0x6b6b6b, 0.3, 0.8);
+  const rail = XMAS ? dryOf(new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.22, metalness: 0.6 })) : color(0x6b6b6b, 0.3, 0.8);
   for (let s = MARKS.princes + 2; s < Math.min(MARKS.eastend, LIMIT); s += 6) {
     const g = roadGroup(s + 3, 0, 0);
     for (const uu of [-u, u]) for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -(uu + d), 0.0, 0));
@@ -936,7 +936,7 @@ function walnutWhip() {
   const g = roadGroup(s, e + 14, 0);
   g.position.y = baseH(s) - 0.6;
   g.add(LM2.walnutWhipModel());
-  floodlight(g, 0xffa050, 1.5, 26);
+  floodlight(g, 0xffa050, 0.8, 30, 24);
   add(g);
   trigger(s - 20, () => G.commentary.say('walnut'));
 }
@@ -1422,7 +1422,7 @@ function seaTex() {
 /** The Firth of Forth: a sea plane beyond the Starbank sea wall and past the end of the road. */
 function sea(scene: THREE.Scene) {
   const mat = new THREE.MeshStandardMaterial({ color: XMAS ? 0x24364c : 0x5f7f8f, roughness: XMAS ? 0.3 : 0.25, metalness: 0.2 });
-  mat.userData.win = 'dry';
+  mat.userData.win = 'sea';
   mat.normalMap = seaTex();
   mat.normalScale.set(0.55, 0.55);
   const s0 = Road.SEA_S0;

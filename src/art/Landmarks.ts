@@ -6,6 +6,7 @@ import {
   moulding, pierced, pinnacle, planar, ringBattlements, roof, sbox, spire, statue, tracery,
 } from './Architecture';
 import { clockTex, stainedGlassTex } from './Textures';
+import { XMAS } from '../season/Season';
 
 /**
  * The landmarks, as models. Each is built in the local frame its set piece already used (so the
@@ -41,7 +42,18 @@ export function rock(i: number) {
   const k = ((i % 3) + 3) % 3;
   return (rocks[k] ??= rockGeo(1.3 + k * 2.1));
 }
-export const ROCK = () => color(0x7a7165, 0.95);
+export const ROCK = () => rocky(0x7a7165);
+const rockMats = new Map<number, THREE.MeshStandardMaterial>();
+/** Bare rock. At Christmas the winter shader draws its beds and cracks; otherwise it's a plain colour. */
+export function rocky(hex: number, flat = false): THREE.MeshStandardMaterial {
+  if (!XMAS) return color(hex, 0.95);
+  let m = rockMats.get(hex);
+  if (!m) {
+    rockMats.set(hex, (m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92, flatShading: flat })));
+    m.userData.win = 'rock';
+  }
+  return m;
+}
 
 /** One crag as a model: radius, squash/stretch, turn. */
 export function cragModel(i: number, sx: number, sy: number, sz: number, yaw = 0, tint = ROCK()) {
