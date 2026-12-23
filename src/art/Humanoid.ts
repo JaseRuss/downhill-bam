@@ -958,6 +958,18 @@ export function touristOutfit(r: () => number): Outfit {
   }, r);
 }
 
+/** Carol singers: a good dark coat each, and a warm hat. */
+export function carollerOutfit(r: () => number): Outfit {
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+  const o = touristOutfit(r);
+  o.shirt = color(pick([0xb3202c, 0x1f7044, 0x2f51a0, 0x8f3470, 0xc08a2c]), 0.92);
+  o.legs = 'trousers';
+  o.legMat = color(pick([0x4a4c5c, 0x5c4e42, 0x3c4e6e]), 0.9);
+  o.shoes = color(0x1c1c1e, 0.6);
+  o.hat = r() < 0.55 ? 'santa' : 'bobble';
+  return o;
+}
+
 /** Match-day fan: Hearts in maroon, Hibs in green, both in jeans. */
 export function fanOutfit(team: 'hearts' | 'hibs', r: () => number): Outfit {
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];

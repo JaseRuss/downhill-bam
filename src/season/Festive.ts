@@ -6,7 +6,12 @@ import { Fireworks, resetSmoke, Smoke, Snowfall, Tracks } from './Weather';
 import { Sleigh } from './Sleigh';
 import { acrossStreet, bigTree, lightPole, lightsAlong, nutcracker, presents, scatterCheer } from './Dressing';
 import { alongside } from './Rides';
+import { Choir, ringCarol } from './Carols';
+import { Bloom } from './Bloom';
+import { PLATFORM } from '../core/Platform';
 import { edgeL, edgeR, MARKS, S_MAX, SEA_S0, toWorld } from '../world/Road';
+
+let glow: Bloom | null = null;
 
 /** Everything that's only there at Christmas, for one course. Rebuilt with the world. */
 export class Festive {
@@ -15,6 +20,10 @@ export class Festive {
   private tracks: Tracks;
   readonly fireworks: Fireworks;
   readonly sleigh: Sleigh;
+  /** One for the whole session: it outlives any one course. */
+  readonly bloom = PLATFORM.mobile ? null : (glow ??= new Bloom());
+  private choirs: Choir[] = [];
+  private encore = 0;
   private sprayT = 0;
 
   constructor(private scene: THREE.Scene) {
@@ -48,6 +57,7 @@ export class Festive {
     for (const d of [-22, -11, 0, 11, 22]) string(toWorld(gs + d * 0.05, gu, 11.2), toWorld(gs + d, -edgeL(gs + d) + 0.1, 8), 1.6, 0.42, d % 2 ? WARM : FESTIVE, { size: 0.26, speed: 0.35 });
     lights(m.grassmarket + 20, m.grassmarket + 64, 21);
     presents(gs - 3, gu - 4.6, 5);
+    this.choir(gs - 9, 9.6, 6, 0);
     const skip: [number, number][] = [[36, 56], [88, 118], [m.junction - 6, m.givb + 6], [m.grassmarket + 18, m.grassmarket + 74], [m.ksr - 8, m.lothian + 6]];
     if (tier === 2) return scatterCheer(20, end - 14, skip);
 
@@ -65,7 +75,10 @@ export class Festive {
     }
     for (const [a, b] of [[m.princes + 16, m.princes + 92], [m.princes + 158, m.eastend - 8]]) alongside(a, Math.min(b, end), (s) => edgeR(s) + 0.32, { h: 2.9, every: 8, poles: true });
     // the tree Norway sends every year, on the Mound
-    if (on(m.princes + 170)) bigTree(m.princes + 166.5, 18.4, 17, 2, 0.2);
+    if (on(m.princes + 170)) {
+      bigTree(m.princes + 166.5, 18.4, 17, 2, 0.2);
+      this.choir(m.princes + 171, edgeR(m.princes + 171) - 2.2, 6, 3);
+    }
     skip.push([m.princes + 88, m.princes + 158], [m.eastend - 8, m.leithst + 6]);
     if (tier === 3) return scatterCheer(20, end - 14, skip);
 
@@ -73,6 +86,7 @@ export class Festive {
     lights(m.leithst + 6, m.picardy - 6, 17);
     lights(m.leithwalk + 21, m.foot - 8, 26);
     bigTree(m.foot + 20, -edgeL(m.foot + 20) + 2.6, 12, 7);
+    this.choir(m.foot + 27, -edgeL(m.foot + 27) + 2.4, 5, 2);
     lights(m.foot + 30, m.newhaven - 4, 18);
     alongside(SEA_S0 + 2, m.end - 14, (s) => edgeR(s) + 0.28, { h: 3.4, every: 8.5 });
     skip.push([m.leithwalk + 16, m.foot - 16], [m.foot - 2, m.foot + 34], [m.end - 24, m.end + 10]);
@@ -87,7 +101,19 @@ export class Festive {
     }
     bigTree(203.5, 10.6, 11, 3);
     presents(201, 8.4, 5);
-    scatterCheer(20, 566, [[36, 56], [88, 106], [200, 214], [224, 232], [280, 310], [334, 368], [418, 434], [484, 506]]);
+    this.choir(196.5, 7.3, 6, 0);
+    this.choir(452, -6.3, 5, 1);
+    scatterCheer(20, 566, [[36, 56], [88, 106], [192, 214], [224, 232], [280, 310], [334, 368], [418, 434], [484, 506]]);
+  }
+
+  private choir(s: number, u: number, n: number, tune: number) {
+    this.choirs.push(new Choir(s, u, n, tune));
+  }
+
+  /** The end of a run: fireworks over the finish, and the bells. */
+  celebrate(at: THREE.Vector3, big = true) {
+    this.fireworks.show(at, big ? 26 : 10, big ? 13 : 7);
+    if (big) this.encore = 1.4;
   }
 
   /** Once everything's placed: hang the lights and bake their glow into the street. */
@@ -107,6 +133,8 @@ export class Festive {
     this.tracks.update();
     this.fireworks.update(sdt, camera, pixels);
     this.sleigh.update(sdt, camera);
+    for (const c of this.choirs) c.update(sdt, camera.position);
+    if (this.encore > 0 && (this.encore -= dt) <= 0) ringCarol(1, 0.035, 1.05, 8);
     this.spray(sdt);
   }
 

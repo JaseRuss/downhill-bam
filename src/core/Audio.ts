@@ -314,6 +314,44 @@ export class Sfx {
     this.tone('sine', f * 5.4, f * 5.4, dur * 0.16, gain * 0.16, delay, 0.001);
   }
 
+  /** One singer holding a note: an "aah", more or less in tune. */
+  sing(f: number, dur: number, gain: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = this.t, end = t + dur;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(gain, t + Math.min(0.09, dur * 0.3));
+    out.gain.setValueAtTime(gain * 0.85, Math.max(t + 0.1, end - 0.06));
+    out.gain.linearRampToValueAtTime(0, end + 0.12);
+    out.connect(this.master);
+    // the shape of a mouth: three resonances
+    const mouth = [[Math.max(620, f * 1.02), 4, 1], [1080, 7, 0.55], [2650, 9, 0.16]].map(([freq, q, g]) => {
+      const b = ctx.createBiquadFilter(), v = ctx.createGain();
+      b.type = 'bandpass';
+      b.frequency.value = freq;
+      b.Q.value = q;
+      v.gain.value = g * 2.2;
+      b.connect(v).connect(out);
+      return b;
+    });
+    const wob = ctx.createOscillator(), wobble = ctx.createGain();
+    wob.frequency.value = 4.8 + Math.random();
+    wobble.gain.value = f * 0.006;
+    wob.connect(wobble);
+    for (const cents of [-7 + Math.random() * 4, 5 + Math.random() * 5]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = cents;
+      wobble.connect(o.frequency);
+      for (const m of mouth) o.connect(m);
+      o.start(t);
+      o.stop(end + 0.15);
+    }
+    wob.start(t);
+    wob.stop(end + 0.15);
+  }
+
   /** A shell going off overhead: the thud, then the crackle. */
   firework(power = 1) {
     this.tone('sine', 150, 38, 0.5, 0.3 * power);

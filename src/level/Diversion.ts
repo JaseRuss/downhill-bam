@@ -812,7 +812,7 @@ function tram() {
   vis.visible = false;
   G.scene.add(vis);
   // tracks (both lanes)
-  const rail = XMAS ? dryOf(new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.22, metalness: 0.6 })) : color(0x6b6b6b, 0.3, 0.8);
+  const rail = XMAS ? dryOf(new THREE.MeshStandardMaterial({ color: 0x7d8694, roughness: 0.32, metalness: 0.35 })) : color(0x6b6b6b, 0.3, 0.8);
   for (let s = MARKS.princes + 2; s < Math.min(MARKS.eastend, LIMIT); s += 6) {
     const g = roadGroup(s + 3, 0, 0);
     for (const uu of [-u, u]) for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -(uu + d), 0.0, 0));

@@ -36,10 +36,14 @@ const HARMLESS = new Set(['FINISHED!', 'SPLASHDOWN!', 'SKOOSH!', 'EJECTED!', 'BA
 
 type State = 'title' | 'tour' | 'aim' | 'run' | 'ending' | 'results';
 
-const BAM_WORDS = ['BAM!', 'WALLOP!', 'SKELP!', 'BOOF!', 'CRASH!', 'KER-RANG!', 'SMASH!', 'OCH!'];
-const BOOT_WORDS = ['BOOT!', 'HOOF!', 'THWUMP!', 'WELLY!'];
+const BAM_WORDS = ['BAM!', 'WALLOP!', 'SKELP!', 'BOOF!', 'CRASH!', 'KER-RANG!', 'SMASH!', 'OCH!', ...(XMAS ? ['HO HO BAM!', 'BAH, HUMBAM!', 'JINGLE BAM!', 'CRACKER!'] : [])];
+const BOOT_WORDS = ['BOOT!', 'HOOF!', 'THWUMP!', 'WELLY!', ...(XMAS ? ['HO HO HOOF!', 'SLEIGHED IT!'] : [])];
 /** Boot angle while waiting to swing: cocked up and back, out of the aiming camera's way. */
 const BOOT_REST = 1.15;
+const XMAS_PS = [
+  'A robin has stolen your mince pie. No refund will be issued.', 'You are on the list. You know which one.', 'Batteries were not included. Nor were brakes.',
+  'The reindeer have been spoken to and wish to make no comment.', 'Please return any baubles found in the wheels.',
+];
 
 const $ = (id: string) => document.getElementById(id)!;
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -621,8 +625,9 @@ export class Game {
     const no = 'DB-' + Math.floor(1000 + Math.random() * 9000);
     const stamp = t.splashed ? 'SPLASHDOWN!' : res.record ? 'NEW RECORD!' : this.finished ? `REACHED ${stage.finish.toUpperCase()}` : 'DID NOT FINISH';
     const html = `
+      ${XMAS ? '<div class="greet">Season\'s Greetings from</div>' : ''}
       <h2>THE CITY OF EDINBURGH COUNCIL</h2>
-      <div class="sub">DAMAGE INVOICE ${no} · ${stage.name} · Payment due: immediately, ideally yesterday</div>
+      <div class="sub">DAMAGE INVOICE ${no} · ${stage.name} · Payment due: ${XMAS ? 'Hogmanay. We know when you are sleeping' : 'immediately, ideally yesterday'}</div>
       <table>
         ${rows.length ? rows.map((r) => `<tr><td>${r.desc}</td><td class="r">×${r.qty}</td><td class="r">${money(r.cost)}</td></tr>`).join('') : '<tr><td>Nothing broken. Suspicious.</td><td></td><td class="r">£0</td></tr>'}
         <tr class="tot"><td>TOTAL DUE</td><td></td><td class="r">${money(total)}</td></tr>
@@ -630,7 +635,7 @@ export class Game {
       <div class="score"><span>SCORE</span><span class="big">${sc.score.toLocaleString()}</span></div>
       <div>Stage best: ${best.toLocaleString()} · Top speed: ${Math.round(t.topSpeed * 2.237)} mph · Biggest hit: ${sc.biggest.label || '—'} (${sc.biggest.pts.toLocaleString()})</div>
       <div class="stamp">${stamp}</div>
-      <div class="gull">P.S. ${t.splashed ? 'The coastguard would like a word.' : 'A seagull has stolen your chips. No refund will be issued.'}</div>`;
+      <div class="gull">P.S. ${t.splashed ? 'The coastguard would like a word.' : XMAS ? XMAS_PS[Math.floor(Math.random() * XMAS_PS.length)] : 'A seagull has stolen your chips. No refund will be issued.'}</div>`;
     $('results').querySelector('.invoice')!.innerHTML = html;
 
     const d = c.data;
@@ -687,6 +692,7 @@ export class Game {
     this.sfx.splash();
     G.scoring.award('SPLASHDOWN!', 5000, p.clone().add(new THREE.Vector3(0, 2.5, 0)), true, 'splash');
     this.commentary.say('splash', true);
+    this.festive?.celebrate(p.clone().addScaledVector(f, 60));
     this.bigMoment(1);
   }
 
@@ -863,6 +869,7 @@ export class Game {
           if (this.tier < 4) {
             this.commentary.say(this.tier === 1 ? 'finish' : this.tier === 2 ? 'finish_gm' : 'finish_ps', true);
             this.sfx.cheer(3);
+            this.festive?.celebrate(t.position.addScaledVector(Road.forward(Math.min(t.roadS, FINISH_S)), 55));
           }
         }
         if (Road.SEA_Y > -500 && !t.splashed && t.position.y < Road.SEA_Y + 0.4) this.splashdown();
@@ -961,12 +968,16 @@ export class Game {
     this.cull();
     this.backdrop.update(dt, this.camera);
     this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
-    if (!this.skipRender) this.renderer.render(this.scene, this.camera);
+    if (!this.skipRender) {
+      this.renderer.render(this.scene, this.camera);
+      this.festive?.bloom?.render(this.renderer);
+    }
 
     this.frames++;
     this.fpsT += dtReal;
     if (this.fpsT > 0.5) {
       this.adaptResolution(this.frames / this.fpsT, this.fpsT);
+      this.festive?.bloom?.watch(this.frames / this.fpsT, this.fpsT);
       this.hud.fps.textContent = `${Math.round(this.frames / this.fpsT)} fps · ${this.renderer.info.render.calls} draws · ${G.destruction.debris.length} debris`;
       this.frames = 0;
       this.fpsT = 0;

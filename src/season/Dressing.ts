@@ -143,6 +143,7 @@ export function pottedTree(s: number, u: number, seed = 1) {
     onRelease: (p) => {
       G.fx.dust(p.mesh.position.clone(), 0.5, 0xe9f0fb, 8);
       G.fx.sparkle(p.mesh.position.clone(), 10);
+      G.commentary.maybe('tree', 0.5);
     },
   });
 }
@@ -171,7 +172,10 @@ export function presents(s: number, u: number, n = 4) {
     G.destruction.add(toWorld(s + Math.cos(a) * (top ? 0 : rr), u + Math.sin(a) * (top ? 0.1 : rr), top ? 0.62 : h + 0.02), Math.random() * 3, [w, h, d], {
       visual: presentModel(i + Math.floor(s), [w, h, d]), dynamic: true, density: 45, points: 35, label: 'Present', sound: 'soft', restitution: 0.35,
       fracture: [2, 1, 2], fractureLoad: 150, pieceMat: M.red(),
-      onRelease: (p) => G.fx.sparkle(p.mesh.position.clone(), 5),
+      onRelease: (p) => {
+        G.fx.sparkle(p.mesh.position.clone(), 5);
+        G.commentary.maybe('presents', 0.3);
+      },
     });
   }
 }
@@ -179,6 +183,7 @@ export function presents(s: number, u: number, n = 4) {
 export function nutcracker(s: number, u: number, i = 0) {
   return G.destruction.add(toWorld(s, u, 1.17), theta(s) + Math.PI + (u > 0 ? -0.5 : 0.5), [0.32, 1.15, 0.3], {
     visual: nutcrackerModel(i), density: 260, release: 26, points: 160, label: 'Nutcracker', sound: 'wood', retain: 0.93, fracture: [2, 4, 1], fractureLoad: 240, pieceMat: M.red(),
+    onRelease: () => G.commentary.maybe('nutcracker', 0.6),
   });
 }
 

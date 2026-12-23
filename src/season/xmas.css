@@ -1,0 +1,112 @@
+/* Christmas dressing for the page. Everything hangs off body.xmas, so out of season none of it applies. */
+body.xmas {
+  --berry: #c4161c;
+  --pine: #14512f;
+  --candy: repeating-linear-gradient(-45deg, #c4161c 0 9px, #fff 9px 18px);
+  --drift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M2 15C4 7 14 5 24 7C33 1 52 1 62 6C74 3 88 0 102 5C116 1 131 2 142 6C156 2 176 2 184 7C194 6 199 10 198 15C190 19 184 13 174 15C166 20 158 14 148 14C138 14 134 20 124 17C116 13 106 14 96 15C86 20 78 14 68 14C58 14 54 19 44 17C34 13 28 15 20 15C12 19 6 19 2 15Z' fill='%23fff'/%3E%3Cpath d='M2 15C6 19 12 19 20 15C28 15 34 13 44 17C54 19 58 14 68 14C78 14 86 20 96 15C106 14 116 13 124 17C134 20 138 14 148 14C158 14 166 20 174 15C184 13 190 19 198 15C198 12 190 12 184 12C166 15 156 11 144 11C132 12 124 14 112 12C96 12 84 14 70 11C52 12 40 13 28 11C14 13 4 12 2 15Z' fill='%23b9cdea'/%3E%3C/svg%3E");
+}
+
+/* candy-stripe edges */
+.xmas #careerBar, .xmas #commentary, .xmas #tracker, .xmas #results .careerBox {
+  border-color: transparent;
+  background: linear-gradient(#16222e, #101a24) padding-box, var(--candy) border-box;
+}
+.xmas #careerBar, .xmas #commentary { border-width: 5px; }
+.xmas #tracker.done { background: linear-gradient(var(--gold), var(--gold)) padding-box, var(--candy) border-box; }
+.xmas .meter div { background: repeating-linear-gradient(-45deg, #d7263d 0 8px, #fff 8px 16px); }
+.xmas .meter { background: rgba(255, 255, 255, .16); }
+
+/* snow lying along the top of things */
+.xmas #careerBar, .xmas .car, .xmas .btn, .xmas #results .careerBox { position: relative; }
+.xmas #careerBar::before, .xmas .car::before, .xmas .btn::before, .xmas #results .careerBox::before {
+  content: '';
+  position: absolute;
+  left: 1%;
+  right: 1%;
+  top: -15px;
+  height: 20px;
+  background: var(--drift) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.xmas .btn::before { left: 7%; right: 7%; top: -11px; height: 16px; }
+.xmas .car::before { top: -13px; height: 17px; left: -1%; right: -1%; }
+.xmas .car.locked::before { opacity: .8; }
+
+.xmas .btn { background: linear-gradient(#e8323a, #b80f18); color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.xmas .btn.alt { background: linear-gradient(#1f7a46, #115230); color: #fff; }
+.xmas .car.sel { border-color: var(--berry); background: #fffaf0; box-shadow: 0 5px 0 rgba(0, 0, 0, .35), 0 0 22px rgba(255, 205, 110, .55); }
+
+/* the title */
+.xmas #title { background: linear-gradient(180deg, rgba(8, 12, 30, .5) 0%, rgba(8, 12, 30, 0) 40%, rgba(8, 12, 30, 0) 52%, rgba(8, 12, 30, .78) 100%); }
+.xmas #title h1.snowy { -webkit-text-stroke: 0; text-shadow: none; line-height: 0; margin-top: 0; }
+.xmas #title { padding-top: 2.5vh; }
+.xmas #title h1 canvas { height: min(1.62em, 27vh); width: auto; max-width: 96vw; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+.xmas #title h3 { margin: 14px 0 18px; font-size: 24px; text-shadow: 0 2px 0 rgba(0, 0, 0, .6), 0 0 14px rgba(0, 0, 0, .6); }
+.xmas .ribbon { margin: -20px 0 0; transform: rotate(-4deg); font-family: 'Lilita One'; }
+.xmas .ribbon span {
+  display: inline-block;
+  padding: 4px 38px 6px;
+  font-size: 20px;
+  letter-spacing: 5px;
+  color: #fff;
+  background: linear-gradient(#e02a33, #a90d16);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 50%, 100% 100%, 0 100%, 15px 50%);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .4);
+}
+.xmas .fairy { z-index: -1; position: absolute; left: 0; right: 0; top: 0; height: 72px; overflow: hidden; pointer-events: none; }
+.xmas .fairy svg { width: 100%; height: 100%; min-width: 1100px; }
+.xmas .fairy .halo { fill: currentColor; opacity: .28; filter: blur(5px); }
+.xmas .fairy .b { animation: twinkle 2.4s steps(1) infinite; }
+.xmas .fairy .b1 { animation-delay: -.6s; }
+.xmas .fairy .b2 { animation-delay: -1.2s; }
+.xmas .fairy .b3 { animation-delay: -1.8s; }
+@keyframes twinkle { 0%, 74% { opacity: 1; } 75%, 100% { opacity: .38; } }
+@media (prefers-reduced-motion: reduce) { .xmas .fairy .b { animation: none; } }
+
+@media (max-height: 800px) {
+  body.xmas:not(.mobile) #title h3 { font-size: 20px; margin: 12px 0 16px; }
+  body.xmas:not(.mobile) #title .bottom { gap: 13px; }
+  body.xmas:not(.mobile) #title .btn { font-size: 22px; padding: 7px 30px; margin: 0; }
+  body.xmas:not(.mobile) #title #kitBtn { font-size: 16px; padding: 4px 22px; }
+  body.xmas:not(.mobile) #title .keys { margin-top: 0; font-size: 14px; line-height: 1.4; }
+}
+
+/* in play */
+.xmas #score span { color: #fff; }
+.xmas #progress { border-color: #fff; background: rgba(10, 18, 40, .5); }
+.xmas #progress .fill { background: repeating-linear-gradient(-45deg, #d7263d 0 8px, #fff 8px 16px); }
+.xmas #progress .fill::after { content: '🛷'; position: absolute; right: -15px; top: -15px; font-size: 25px; transform: scaleX(-1); text-shadow: none; }
+.xmas #progress .mark.done { background: #38e05a; }
+.xmas .pop.huge { color: #ff4a4a; }
+.xmas #bam { color: #ff3b3b; -webkit-text-stroke: 6px #fff; filter: drop-shadow(0 8px 0 #0f3d24) drop-shadow(0 0 26px rgba(0, 0, 0, .5)); text-align: center; line-height: .95; }
+.xmas #intro { border-color: var(--berry); }
+.xmas #intro .pts { color: var(--pine); }
+
+/* the bill */
+.xmas #results { background: radial-gradient(ellipse at center, rgba(12, 22, 48, .3), rgba(6, 10, 26, .82)); }
+.xmas #results .invoice {
+  border-top: 0;
+  background: linear-gradient(#fbf8ee, #fbf8ee) padding-box, var(--candy) border-box;
+  border: 10px solid transparent;
+  border-width: 12px 0 0;
+}
+.xmas .invoice .greet { font-family: 'Bangers', cursive; font-size: 25px; letter-spacing: 1px; color: var(--berry); line-height: 1; margin-bottom: 2px; }
+.xmas .invoice .greet::before { content: '❄ '; color: #7fb0e6; }
+.xmas .invoice .greet::after { content: ' ❄'; color: #7fb0e6; }
+.xmas .invoice h2 { color: var(--pine); }
+.xmas #kit h2, .xmas #kit .slot h3 { color: #ffd77a; }
+.xmas #kit .opts { padding-top: 12px; }
+
+/* phones */
+body.xmas.mobile .fairy { height: 42px; }
+body.xmas.mobile .fairy svg { min-width: 0; }
+body.xmas.mobile .ribbon { margin-top: -4px; }
+body.xmas.mobile .ribbon span { font-size: 11px; padding: 2px 22px 3px; letter-spacing: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%); }
+body.xmas.mobile #title h3 { margin: 7px 0 4px; font-size: 13px; }
+body.xmas.mobile #careerBar, body.xmas.mobile #commentary { border-width: 4px; }
+body.xmas.mobile #startBtn, body.xmas.mobile #kitBtn { position: fixed; }
+body.xmas.mobile .btn::before { top: -9px; height: 12px; }
+body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before { top: -10px; height: 13px; }
+body.xmas.mobile #garage { padding-top: 12px; }
+body.xmas.mobile .invoice .greet { font-size: 18px; }
+body.xmas #kitDone { position: fixed; }

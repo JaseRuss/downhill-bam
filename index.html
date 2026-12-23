@@ -202,8 +202,13 @@
     body.mobile #results .invoice { max-height: calc(100dvh - 76px); }
     body.mobile #results .careerBox { max-height: calc(100dvh - 76px); overflow: auto; }
     body.mobile #results .row { position: fixed; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); margin: 0; text-align: center; z-index: 7; }
+    /* the loading screen in December, before any of the game's own code has arrived */
+    .december #loading { background: radial-gradient(ellipse at 50% 120%, #7a4a6a 0, #2a2f62 45%, #0d1433 100%); flex-direction: column; gap: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+    .december #loading::before { content: ''; width: 236px; height: 20px; background: radial-gradient(circle at 50% 50%, #ff3b3b 0 6px, transparent 7px) 0 0 / 60px 20px, radial-gradient(circle at 50% 50%, #38e05a 0 6px, transparent 7px) 30px 0 / 60px 20px; animation: dec 1s steps(2) infinite; }
+    @keyframes dec { from { filter: brightness(1.25) drop-shadow(0 0 7px rgba(255,190,120,.9)); } to { filter: brightness(.65); } }
     #fps { bottom: 6px; left: 8px; font-size: 12px; font-family: monospace; opacity: .7; }
   </style>
+  <script>if (new Date().getMonth() === 11) document.documentElement.classList.add('december');</script>
 </head>
 <body>
   <canvas id="game"></canvas>

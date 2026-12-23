@@ -7,15 +7,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { color } from '../art/Materials';
 import { ball, cyl, loft, model, Parts, q, rbox } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
-import { bakeFigure, buildHuman, cyclistOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
-import { bagpipes, bicycle, bumbag, camera, helmet, lantern, phone, pointyHat, scarf, shades, specs, umbrella, wand } from '../art/Accessories';
+import { bakeFigure, buildHuman, carollerOutfit, cyclistOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
+import { bagpipes, bicycle, bumbag, camera, helmet, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
-export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist';
+export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller';
 
 /** How a wee marcher behaves: walking back and forth across the street, blocking, or floating down. */
 export type MarchRole = 'walker' | 'blocker' | 'floater';
 
-class Tourist implements Entity {
+export class Tourist implements Entity {
   kind = 'tourist';
   mass: number;
   body: RAPIER.RigidBody;
@@ -52,7 +52,7 @@ class Tourist implements Entity {
 
   constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0) {
     const fan = type === 'hearts' || type === 'hibs';
-    const outfit = type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
+    const outfit = type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
     this.rig = buildHuman(outfit);
     this.half = this.rig.height / 2;
     const p = toWorld(s, u, this.half + yOff + 0.03);
@@ -86,6 +86,11 @@ class Tourist implements Entity {
       r.root.add(this.bike);
       helmet(r, [0xffd400, 0xf2f2f2, 0x1e6fd0, 0xff3b3b][Math.floor(Math.random() * 4)]);
     } else if (this.type === 'piper') bagpipes(r);
+    else if (this.type === 'caroller') {
+      songbook(r);
+      const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#f4f1ea', '#b3121c']][Math.floor(Math.random() * 3)];
+      scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
+    }
     else if (this.type === 'ghost') lantern(r);
     else if (this.type === 'wizard') {
       specs(r);
@@ -191,6 +196,7 @@ class Tourist implements Entity {
         G.commentary.say('piper', true);
       } else if (this.type === 'mime') G.commentary.show('The mime screamed. Silently. Respect.');
       else if (this.type === 'wizard') G.commentary.maybe('wizard', 0.6);
+      else if (this.type === 'caroller') G.commentary.maybe('caroller', 0.6);
       else if (this.type === 'marcher') G.commentary.maybe('marcher', 0.5);
       else if (this.type === 'influencer') G.commentary.maybe('influencer', 0.6);
       else G.commentary.maybe('tourist', 0.6);
@@ -235,6 +241,17 @@ class Tourist implements Entity {
       this.body.lockRotations(true, true);
       G.fx.dizzy(this.mesh, this.half + 0.15, 4);
     }
+  }
+
+  /** On their feet, and so able to carry a tune. */
+  get standing() {
+    return this.state === 'idle';
+  }
+
+  /** Turn to face a point. */
+  lookAt(p: THREE.Vector3) {
+    const t = this.body.translation();
+    this.faceYaw = Math.atan2(-(p.z - t.z), p.x - t.x);
   }
 
   /** Put a cyclist in a lane at `u`, riding downhill at `speed` once the trolley gets near. */
@@ -324,6 +341,15 @@ class Tourist implements Entity {
       rig.elbowR.rotation.z = 1.4 + Math.sin(this.bob * 8) * 0.08;
       rig.chest.rotation.z = Math.sin(this.bob * 3) * 0.05; // swaying to the tune
       rig.kneeL.rotation.z = -Math.max(0, Math.sin(this.bob * 3)) * 0.3; // tapping a foot
+    } else if (this.type === 'caroller') {
+      // book up in both hands, swaying to the tune, chin up on the high notes
+      const ph = this.bob * 1.9;
+      rig.shoulderL.rotation.set(-0.12, 0.35, 0.62);
+      rig.shoulderR.rotation.set(0.12, -0.35, 0.62);
+      rig.elbowL.rotation.z = 1.05;
+      rig.elbowR.rotation.z = 1.05;
+      rig.chest.rotation.x = Math.sin(ph) * 0.05;
+      rig.head.rotation.set(-Math.sin(ph) * 0.06, 0, 0.06 + Math.max(0, Math.sin(ph * 0.5 + this.seed)) * 0.22);
     } else if (this.type === 'mime') {
       // trapped in an invisible box
       const push = Math.sin(this.bob * 2.2);

@@ -1,8 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Game } from './game/Game';
 import { installDebug } from './debug';
+import { dressPage } from './season/Page';
 
 async function boot() {
+  dressPage();
   await RAPIER.init();
   // wait for the fonts so canvas signs render with the right typefaces
   try {

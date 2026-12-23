@@ -224,6 +224,25 @@ export function bumbag(r: Rig, hex = 0x3a86ff) {
 }
 
 /** A phone at arm's length (on a stick, if `len` says so). Returns the screen, which can flash. */
+/** Carols, by candlelight: an open book held in front of the chest. */
+export function songbook(r: Rig) {
+  const g = model('songbook', () => {
+    const p = new Parts(), cover = color(0x8a1420, 0.6), page = color(0xf6f0de, 0.9), ink = color(0x2a2622, 0.9);
+    for (const k of [-1, 1]) {
+      const leaf = new Parts();
+      leaf.add(rbox(0.2, 0.012, 0.135, 0.004, 1), cover, [0, 0, k * 0.07]);
+      leaf.add(rbox(0.186, 0.012, 0.125, 0.004, 1), page, [0, 0.009, k * 0.069]);
+      for (let i = 0; i < 6; i++) leaf.add(rbox(0.006, 0.002, 0.1, 0.0005, 1), ink, [-0.072 + i * 0.029, 0.0162, k * 0.069]);
+      p.sub(leaf, null, [k * 0.24, 0, 0]);
+    }
+    return p.build();
+  });
+  g.position.set(0.37, 0.13, 0);
+  g.rotation.z = 0.75;
+  r.chest.add(g);
+  return g;
+}
+
 export function phone(r: Rig, stick: boolean) {
   const len = stick ? 0.75 : 0.02;
   const g = model(`phone|${stick}`, () => {

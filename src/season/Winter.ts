@@ -13,11 +13,12 @@ import { N_LAMPS, lampUniforms } from './Lamps';
  *  - haze that glows where the sun has just gone down.
  *
  * A material can say how it's treated in `userData.win`: 'road', 'pave', 'rock' (strata and cracks),
+ * 'fir' (needles, with snow caught in them),
  * 'paint' (markings, half snowed over), 'sea' (reflects the sky and the moon), or 'dry' (no snow:
  * people, vehicles, anything under cover). See-through and glowing materials are dry anyway. A
  * texture with `userData.sign` set is lit well enough to read.
  */
-export type Surface = 'road' | 'pave' | 'dry' | 'snow' | 'rock' | 'paint' | 'sea';
+export type Surface = 'road' | 'pave' | 'dry' | 'snow' | 'rock' | 'fir' | 'paint' | 'sea';
 
 /** Where the sun went down (west-south-west, up the Royal Mile), as a direction on the ground. */
 export const DUSK_DIR = new THREE.Vector2(-0.42, -0.9).normalize();
@@ -222,6 +223,14 @@ float winSnow = 0.0;
     vec4 nB = texture2D(uWinNoise, wq * 0.61);
     float nz = nA.r * 0.5 + nB.r * 0.5;
     cover = on.y + (nz - 0.5) * 0.5;
+    #ifdef WIN_FIR
+      vec2 fq = vWinO.xz * 1.9 + vWinO.y * vec2(1.3, -0.9);
+      vec4 nC = texture2D(uWinNoise, fq * vec2(1.0, 0.36)), nD = texture2D(uWinNoise, fq.yx * vec2(1.7, 0.5) + 0.4);
+      float needle = nC.r * 0.5 + nD.r * 0.5;
+      diffuseColor.rgb *= mix(vec3(0.38, 0.42, 0.45), vec3(1.75, 1.6, 1.15), smoothstep(0.25, 0.75, needle));
+      normal = normalize(normal + (viewMatrix * vec4(nC.g - 0.5, 0.0, nD.g - 0.5, 0.0)).xyz * 1.5);
+      cover = on.y * 0.5 + (nA.r - 0.5) * 0.42 + (needle - 0.5) * 0.95 + 0.03;
+    #endif
     #ifdef WIN_PAINT
       cover = 0.42 + (nz - 0.5) * 1.3;
     #endif
@@ -340,7 +349,7 @@ export function winterize(m: THREE.Material, sh: Shader) {
   const s = surface(m);
   const defs: string[] = [];
   if (s !== 'dry' && s !== 'sea') defs.push('WIN_SNOW');
-  if (s === 'rock' || s === 'paint' || s === 'sea') defs.push(`WIN_${s.toUpperCase()}`);
+  if (s === 'rock' || s === 'fir' || s === 'paint' || s === 'sea') defs.push(`WIN_${s.toUpperCase()}`);
   if (isSign(m)) defs.push('WIN_SIGN');
   if (s === 'road' || s === 'pave') defs.push('WIN_GROUND', `WIN_WET ${s === 'road' ? '1.0' : '0.75'}`);
   if (s === 'road') defs.push('WIN_ROAD');

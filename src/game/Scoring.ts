@@ -38,6 +38,14 @@ const COSTS: Record<string, [number, string]> = {
   'Ghost Tour Guide': [0, 'Ghost tour guide (now actually spooked)'],
   'EJECTED!': [0, 'Ambulance (non-emergency, mostly laughing)'],
   'KILT LIFT!': [0, 'Counselling for witnesses'],
+  // only at Christmas
+  'Christmas Tree': [95, 'Christmas tree (real; now really mulch)'],
+  Snowman: [0, 'Snowman (three bairns inconsolable)'],
+  Present: [40, 'Present, opened early'],
+  Nutcracker: [650, 'Nutcracker, cracked'],
+  'Candy Cane': [15, 'Candy cane, ornamental (do not lick)'],
+  'Carol Singer': [0, 'Carol singer (went up an octave)'],
+  'SILENT NIGHT!': [250, 'Choir practice, from the top'],
   // the long course
   'Diversion Sign': [70, 'Diversion sign (now diverted)'],
   Portaloo: [1200, 'Portaloo, occupied (deep clean + therapy)'],

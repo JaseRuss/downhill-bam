@@ -409,7 +409,7 @@ export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSi
 /** Can this material be folded into vertex colour? Plain colours only. */
 export function isPlain(m: any) {
   return !!m && m.isMeshStandardMaterial && !m.map && !m.emissiveMap && !m.alphaMap && !m.normalMap && !m.transparent && !m.vertexColors
-    && m.alphaTest === 0 && m.opacity === 1 && m.emissive.getHex() === 0 && m.userData.win !== 'rock';
+    && m.alphaTest === 0 && m.opacity === 1 && m.emissive.getHex() === 0 && m.userData.win !== 'rock' && m.userData.win !== 'fir';
 }
 
 export const enc = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);

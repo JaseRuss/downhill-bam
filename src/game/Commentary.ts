@@ -1,3 +1,5 @@
+import { XMAS } from '../season/Season';
+
 /** Dougie, the deadpan commentator. */
 const LINES: Record<string, string[]> = {
   intro: [
@@ -85,6 +87,48 @@ const LINES: Record<string, string[]> = {
   finish_gm: ["That's the Grassmarket! End of the line... for now.", "Road closed! That's as far as the council lets ye go."],
   finish_ps: ["Princes Street conquered! The East End's closed beyond. Unlock more, son."],
 };
+
+/** Said as well as, or (with `!`) instead of, the usual lines while it's Christmas. */
+const FESTIVE_LINES: Record<string, string[]> = {
+  '!intro': [
+    "Welcome tae the Royal Mile at Christmas. Snow on the cobbles, lights in the windows, and a trolley at the top.",
+    "'Twas the night before the invoice, and all through the toon...",
+    "Conditions on the Mile: snow, ice, and one eejit in a trolley.",
+  ],
+  '!aim': ["Line it up. The council's put grit down. Some grit. A bit of grit.", "Take yer time. Santa's no' due for hours."],
+  launch_good: ["Dashing through the snow! In a one-wheel-squeaks open trolley!", "And he's away! Quicker than Santa on a deadline!"],
+  launch_over: ["That's put him on the naughty list AND the no-fly list."],
+  launch_weak: ["I've seen turkeys leave the oven faster."],
+  hit: ["That's coming off somebody's Christmas list.", "Deck the halls! And the bins! And the bollards!", "Ho ho... oh no."],
+  big: ["IT'S A CHRISTMAS MIRACLE!", "Somebody wake the bairns, they'll want tae see this!"],
+  combo: ["Naughty list! Naughty list! NAUGHTY LIST!", "He's going through them like a tin o' Quality Street!"],
+  tourist: ["Merry Christmas, pal! Mind yer back!", "He's away in a manger. Well, a doorway."],
+  pigeon: ["Two turtle doves? Try forty angry pigeons."],
+  eject: ["Up on the housetop! No, really, he's nearly up there!"],
+  chase: ["Run, Rudolph, run!"],
+  shop: ["That's the window display ruined. Took them three weeks, that."],
+  finish: ["Bottom of the Mile! Get that man a mince pie!"],
+  '!stopped': ["Stopped deid. Somebody fetch the reindeer.", "And that's him stuck in the snow. Silent night indeed."],
+  '!wreck': ["It's a write-off. Santa'll need tae bring a new trolley."],
+  '!results': ["The council will be in touch. After Boxing Day.", "Same time tomorrow? The snow'll still be here.", "All I want for Christmas is a smaller invoice."],
+  boot: ["Season's beatings!", "Better tae give than tae receive, son!"],
+  market: ["That's the mulled wine away. NOBODY PANIC. There's more mulled wine."],
+  splash: ["The Loony Dook's no' till New Year's Day, son! Ye're early!"],
+  tram: ["All aboard the Polar... no. No, just the tram."],
+  wheel: ["Jingle bells, that wheel's away, it's rolling down the street!"],
+  snowman: ["Not the snowman! He had a FAMILY!", "He's walking in the air! Bits of him, anyway.", "Do you want tae kill a snowman? Apparently, aye.", "That carrot's landed in Fife."],
+  caroller: ["That's put him up an octave!", "O come, all ye... oh. Down ye go.", "Ding dong merrily on HIGH!"],
+  silentnight: ["The whole choir! Silent night at last.", "All is calm. All is flat on its back."],
+  presents: ["That's Christmas morning come early for somebody!", "Hope it wasnae the good china."],
+  nutcracker: ["That's the nutcracker cracked. Tchaikovsky's birlin'.", "He was only standing there! In a lovely hat!"],
+  tree: ["TIMBER! Baubles everywhere!", "That's the needles all over the Mile till March."],
+};
+if (XMAS) {
+  for (const [k, l] of Object.entries(FESTIVE_LINES)) {
+    const key = k.replace('!', '');
+    LINES[key] = k[0] === '!' ? l : [...(LINES[key] ?? []), ...l];
+  }
+}
 
 export class Commentary {
   private el = document.getElementById('commentary')!;

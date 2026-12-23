@@ -132,8 +132,8 @@ export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true }: TreeOpts
     const d = FINE ? 1 : 0.6;
     p.add(cyl(h * 0.012, h * 0.03, h * 0.9, q(10, 5)), color(0x4a3020, 0.95), [0, h * 0.45, 0]);
     p.add(lathe([[R * 0.62, y0], [R * 0.4, y0 + h * 0.2], [R * 0.2, h * 0.6], [0.0001, h * 0.97]], q(12, 7), { cap: 'flat' }), color(0x0d2a18, 1));
-    p.add(boughs(h, R, y0, seed, d), color(PINE, 0.95));
-    p.add(boughs(h * 0.985, R * 0.9, y0 + h * 0.03, seed + 40, d * 0.8), color(PINE_LO, 0.95));
+    p.add(boughs(h, R, y0, seed, d), fir());
+    p.add(boughs(h * 0.985, R * 0.9, y0 + h * 0.03, seed + 40, d * 0.8), fir());
     if (baubles) {
       const r = rng(seed + 7), cols = [BERRY, GILT, 0xd8dde6, 0x2456c4, BERRY, GILT];
       const n = Math.round((FINE ? 26 : 12) + h * (FINE ? 9 : 3));
@@ -156,6 +156,16 @@ export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true }: TreeOpts
   });
   g.add(treeLights(h, seed, trunk));
   return g;
+}
+
+let _fir: THREE.MeshStandardMaterial | null = null;
+/** Needles: the winter shader does the rest. */
+function fir() {
+  if (!_fir) {
+    _fir = new THREE.MeshStandardMaterial({ color: PINE, roughness: 0.95 });
+    _fir.userData.win = 'fir';
+  }
+  return _fir;
 }
 
 const lightGeo = new Map<string, THREE.Points>();
