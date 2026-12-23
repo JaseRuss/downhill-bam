@@ -15,6 +15,9 @@ import { aim, ball, crease, cyl, extrude, lathe, loft, matrix, model, Parts, pip
 const HALF = Math.PI / 2, TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ helpers
+/** A block with its edges eased, or on a phone, where there are hundreds of them, just a block. */
+export const block = (w: number, h: number, d: number, r: number): THREE.BufferGeometry => (FINE ? rbox(w, h, d, r) : new THREE.BoxGeometry(w, h, d));
+
 /** One board of `w` x `h`, `l` long (along Z), with the grain of board `k` running its length. */
 function plank(w: number, h: number, l: number, k: number) {
   const g = new THREE.BoxGeometry(w, h, l);
@@ -74,13 +77,21 @@ export function cloth(face: THREE.Texture, w: number, h: number, o: { sag?: numb
   return p.build();
 }
 
-/** A flag flying along +X from its hoist at the origin. `wave(t)` moves it. */
+/** A flag flying along +X from its hoist at the origin, reading the right way round from both sides. `wave(t)` moves it. */
 export function flag(map: THREE.Texture, w: number, h: number) {
-  const g = new THREE.PlaneGeometry(w, h, 14, 5);
-  g.translate(w / 2, 0, 0);
+  const one = new THREE.PlaneGeometry(w, h, 14, 5);
+  one.translate(w / 2, 0, 0);
+  // the back is the same sheet again, wound the other way and printed the other way
+  const n = one.getAttribute('position').count, ix = Array.from(one.index!.array), uv = Array.from(one.getAttribute('uv').array);
+  const g = new THREE.BufferGeometry(), pos = Array.from(one.getAttribute('position').array);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...pos, ...pos], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([...uv, ...uv.map((v, i) => (i % 2 ? v : 1 - v))], 2));
+  const back: number[] = [];
+  for (let i = 0; i < ix.length; i += 3) back.push(ix[i] + n, ix[i + 2] + n, ix[i + 1] + n);
+  g.setIndex([...ix, ...back]);
   const rest = (g.getAttribute('position').array as Float32Array).slice();
   const a = g.getAttribute('position') as THREE.BufferAttribute;
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.9 }));
+  const mesh = new THREE.Mesh(g, mapMat(map, { roughness: 0.9 }));
   mesh.castShadow = true;
   const wave = (t: number) => {
     for (let i = 0; i < a.count; i++) {
@@ -663,7 +674,7 @@ export function memorialGroundModel(r: number) {
   p.add(repeatUV(lathe([[r - 0.22, 0.1], [r - 0.2, 0.17], [r - 0.03, 0.17], [r, 0.14], [r + 0.02, 0]].reverse() as [number, number][], q(48, 20), { cap: 'none', uv: [9, 0.3] }), 1, 1), kerb);
   p.add(cyl(r - 0.21, r - 0.21, 0.1, q(48, 20), true), M.both(0x7d776d, 0.9), [0, 0.13, 0]);
   p.add(cyl(r - 0.18, r - 0.18, 0.1, q(40, 18)), color(0x4a4641, 0.95), [0, 0.05, 0]);
-  const c = 0.17, sett = rbox(c - 0.02, 0.06, c - 0.02, 0.016);
+  const c = 0.17, sett = block(c - 0.02, 0.06, c - 0.02, 0.016);
   for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
     const x = i * c, z = j * c;
     if (Math.hypot(x, z) > r - 0.31) continue;
@@ -835,10 +846,10 @@ export function slipwayModel(hw: number, len: number) {
   p.add(UNIT, color(0x3b3833, 0.95), [0, -0.02, 0], null, [hw * 2 - 0.04, 0.2, len - 0.04]);
   for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
     const off = j % 2 ? w / 2 : 0, a = Math.max(-hw, -hw + i * w - off), b = Math.min(hw, -hw + (i + 1) * w - off);
-    p.add(planar(rbox(b - a - 0.02, 0.1, l - 0.02, 0.018), 1.5), slabs[(i * 7 + j * 5 + ((i * j) % 2)) % 3], [(a + b) / 2, 0.075, -len / 2 + (j + 0.5) * l]);
-    if (j % 2 && i === n - 1) p.add(planar(rbox(hw - b - 0.02, 0.1, l - 0.02, 0.018), 1.5), slabs[j % 3], [(b + hw) / 2, 0.075, -len / 2 + (j + 0.5) * l]);
+    p.add(planar(block(b - a - 0.02, 0.1, l - 0.02, 0.018), 1.5), slabs[(i * 7 + j * 5 + ((i * j) % 2)) % 3], [(a + b) / 2, 0.075, -len / 2 + (j + 0.5) * l]);
+    if (j % 2 && i === n - 1) p.add(planar(block(hw - b - 0.02, 0.1, l - 0.02, 0.018), 1.5), slabs[j % 3], [(b + hw) / 2, 0.075, -len / 2 + (j + 0.5) * l]);
   }
-  for (let z = -len / 2 + 0.65; z < len / 2; z += 0.65) p.add(rbox(hw * 2 - 0.7, 0.05, 0.09, 0.015), color(0x453a2c, 0.95), [0, 0.135, z]);
+  for (let z = -len / 2 + 0.65; z < len / 2; z += 0.65) p.add(block(hw * 2 - 0.7, 0.05, 0.09, 0.015), color(0x453a2c, 0.95), [0, 0.135, z]);
   for (const x of [-1, 1]) {
     p.add(plank(0.24, 0.34, len, 2), wood, [x * (hw - 0.12), 0.07, 0]);
     for (let z = -len / 2 + 0.5; z < len / 2; z += 1.4) p.add(cyl(0.035, 0.035, 0.03, 6), iron, [x * (hw - 0.12), 0.25, z]);

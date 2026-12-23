@@ -955,7 +955,7 @@ export function shopTex(name: string, seed: number): [THREE.Texture, THREE.Textu
       for (let k = 0; k < w / 22; k++) {
         g.fillStyle = ['#c22', '#2a6', '#24a', '#eee', '#a63', '#dd3'][Math.floor(r() * 6)];
         const gx = x + 8 + k * 22, gh = 16 + r() * 34;
-        g.fillRect(gx, 218 - gh, 16, gh);
+        g.fillRect(gx, 218 - gh, Math.min(16, x + w - gx - 2), gh);
       }
       g.fillStyle = paint;
       for (let k = 1; k < 3; k++) g.fillRect(x + (w * k) / 3 - 2, 80, 4, 140);

@@ -85,13 +85,15 @@ To see the ordinary game in December (or this one in June), change your computer
 
 ## Shop interiors
 
-Every ground-floor shop window shows a room behind the glass using interior mapping, the trick open-world games use for city windows. At start-up four little 3D rooms (a pub, a gift shop, a café and a kilt shop) are built and rendered once into cubemaps (`src/art/Interiors.ts`). Each window is then a single flat quad whose shader traces the view ray into an imaginary box room and looks the hit point up in the cubemap, so the rooms have depth and parallax as you drive past. All windows share one material, so they batch into a handful of draw calls.
+Every ground-floor shop window shows a room behind the glass using interior mapping, the trick open-world games use for city windows. At start-up four little 3D rooms (a pub, a gift shop, a café and a kilt shop) are built and rendered once into cubemaps (`src/art/Interiors.ts`). Each window is then a single flat quad whose shader traces the view ray into an imaginary box room and looks the hit point up in the cubemap, so the rooms have depth and parallax as you drive past. The name over the door decides which room you see (`roomFor`). All windows share one material, so they batch into a handful of draw calls.
 
 ## Models
 
 Everything is modelled in code (`src/art/Model.ts`): shapes are lofted through cross-sections, lathed, swept along paths and extruded, rather than stacked from boxes and spheres. A finished model is merged into a handful of meshes, with every plain coloured surface stored as vertex colour on a shared material, so a prop is three or four draw calls instead of forty. Chrome, paint and glass reflect a small generated sky.
 
 People (`src/art/Humanoid.ts`) are one skinned body and a head. The body and head are sculpted once per shape (legwear, sleeves, build, hair) and shared; each person owns only their colours, and their height and build are applied through the skeleton. Hats, scarves, cameras and bagpipes are in `src/art/Accessories.ts`; cars, the tram and the digger in `src/art/Motors.ts`.
+
+The things the set pieces are made of (gantries, ramps, the Fringe stage, signs, stalls' neighbours) are in `src/art/Fixtures.ts`. Each one fits the collision box its set piece gives it, so you can change a model without changing how it falls over. Trees in leaf, for when it isn't Christmas, are in `src/art/Trees.ts`.
 
 `viewer.html` (dev server only, e.g. `/viewer.html?m=people`) is a turntable for looking at models under the game's lighting; `window.cam(yaw, pitch, distance)` moves the camera.
 

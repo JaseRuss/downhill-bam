@@ -10,7 +10,8 @@ import { floodlight } from '../season/Flood';
 import { starFlyer } from '../season/Rides';
 import { treeModel, winterTreeModel, winterTreeTips } from '../season/Decor';
 import { LEAFY, leafyTreeModel } from '../art/Trees';
-import { ball, Parts, rbox } from '../art/Model';
+import { ball, Parts } from '../art/Model';
+import { block } from '../art/Fixtures';
 import { sbox } from '../art/Architecture';
 import { benchModel } from '../props/Props';
 import { bulb, FESTIVE, ICE, WARM } from '../season/Bulbs';
@@ -293,7 +294,7 @@ export function princesGardens(limit: number) {
     p.add(sbox(0.07, 1.28, 0.07), M.black(), [0, 0.94, 2]);
     p.add(ball(0.06, 8), M.black(), [0, 1.62, 2]);
     p.add(sbox(0.4, 0.3, 4.05), M.stone(30, 40, 6), [0, 0.08, 0]);
-    p.add(rbox(0.46, 0.1, 4.05, 0.03), M.granite(0xa09a8e), [0, 0.27, 0]);
+    p.add(block(0.46, 0.1, 4.05, 0.03), M.granite(0xa09a8e), [0, 0.27, 0]);
     p.build(g);
     add(g);
   }

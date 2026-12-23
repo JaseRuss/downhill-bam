@@ -356,13 +356,13 @@ const VIC_NAMES = ['BIBLIOMANIA BOOKS', 'THE CHEESE CAVE', 'MOODY MAGIC CO.', 'O
 function victoriaStreet() {
   const sA = MARKS.victoria + 6, sB = MARKS.westbow - 4;
   // Victoria Terrace: a raised walkway over a row of wee shops on the outside of the bend
-  const r = rng(5);
   for (let s = sA; s < sB; s += 6) {
     const e = edgeL(s + 3);
-    const tint = VIC_TINTS[Math.floor(r() * VIC_TINTS.length)];
+    // no two the same side by side
+    const i = Math.round((s - sA) / 6), tint = VIC_TINTS[(i * 3 + 1) % VIC_TINTS.length], name = VIC_NAMES[(i * 5 + 4) % VIC_NAMES.length];
     const g = roadGroup(s + 3, -(e + 2.2), 0);
     g.position.y = baseH(s + 3) - 0.4;
-    const i = Math.round((s - sA) / 6), d = i % 2 ? 1 : -1, name = VIC_NAMES[Math.floor(r() * VIC_NAMES.length)];
+    const d = i % 2 ? 1 : -1;
     const paint = color(tint, 0.6), trim = color(new THREE.Color(tint).multiplyScalar(0.55).getHex(), 0.55), dark = color(0x1c1c1c, 0.6);
     const X = -2.2, vp = new MParts();
     vp.add(UNIT, color(tint, 0.85), [0, 2.4, 0], null, [4.4, 4.8, 6.2]);
@@ -373,25 +373,25 @@ function victoriaStreet() {
     win.rotation.y = -Math.PI / 2; // facing the street (local -x on this side)
     g.add(win);
     vp.add(UNIT, trim, [X - 0.03, 0.68, wz], null, [0.08, 0.6, ww + 0.16]);
-    for (let k = 0; k < 4; k++) vp.add(rbox(0.05, 0.38, ww / 4 - 0.16, 0.015), paint, [X - 0.065, 0.7, wz + ((k + 0.5) / 4 - 0.5) * ww]);
-    vp.add(rbox(0.2, 0.07, ww + 0.24, 0.02), trim, [X - 0.08, 0.985, wz]);
+    for (let k = 0; k < 4; k++) vp.add(F.block(0.05, 0.38, ww / 4 - 0.16, 0.015), paint, [X - 0.065, 0.7, wz + ((k + 0.5) / 4 - 0.5) * ww]);
+    vp.add(F.block(0.2, 0.07, ww + 0.24, 0.02), trim, [X - 0.08, 0.985, wz]);
     for (const z of [-1, 1]) vp.add(UNIT, trim, [X - 0.04, 2.05, wz + (z * (ww + 0.08)) / 2], null, [0.1, 2.16, 0.08]);
     vp.add(UNIT, trim, [X - 0.04, 3.12, wz], null, [0.1, 0.08, ww + 0.16]);
     // the door on the other, half glazed, with a fanlight and a step
     const dz = d * 2.22;
     vp.add(UNIT, dark, [X - 0.005, 1.78, dz], null, [0.05, 2.76, 1.06]);
-    vp.add(rbox(0.07, 2.06, 0.92, 0.015), trim, [X - 0.03, 1.44, dz]);
-    vp.add(rbox(0.05, 0.62, 0.66, 0.015), paint, [X - 0.05, 0.86, dz]);
+    vp.add(F.block(0.07, 2.06, 0.92, 0.015), trim, [X - 0.03, 1.44, dz]);
+    vp.add(F.block(0.05, 0.62, 0.66, 0.015), paint, [X - 0.05, 0.86, dz]);
     vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.055, 1.82, dz], null, [0.03, 0.95, 0.62]);
     vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.035, 2.82, dz], null, [0.03, 0.42, 0.86]);
     for (const w of [[1.82, 0.03, 0.62], [1.82, 0.95, 0.03], [2.82, 0.42, 0.03]]) vp.add(UNIT, trim, [X - 0.066, w[0], dz], null, [0.03, w[1], w[2]]);
     vp.add(ball(0.035, 8), M.gold(), [X - 0.1, 1.38, dz - d * 0.36]);
-    vp.add(rbox(0.34, 0.14, 1.1, 0.03), M.granite(0x9a948a), [X - 0.16, 0.44, dz]);
+    vp.add(F.block(0.34, 0.14, 1.1, 0.03), M.granite(0x9a948a), [X - 0.16, 0.44, dz]);
     // pilasters on plinths, the name on its fascia, a cornice
     for (const z of [-2.96, 2.96]) {
       vp.add(UNIT, paint, [X - 0.05, 2.3, z], null, [0.14, 3.8, 0.28]);
       vp.add(UNIT, trim, [X - 0.08, 0.7, z], null, [0.2, 0.6, 0.34]);
-      vp.add(rbox(0.26, 0.62, 0.32, 0.05), trim, [X - 0.1, 3.64, z]);
+      vp.add(F.block(0.26, 0.62, 0.32, 0.05), trim, [X - 0.1, 3.64, z]);
     }
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 0.62), mapMat(signTex([name], '#1c1c1c', '#f2c14e', 512, 58)));
     sign.position.set(X - 0.075, 3.62, 0);
@@ -1547,6 +1547,7 @@ function styleAt(s: number): StreetStyle {
 export function buildDiversion(tier: number): Level {
   LIMIT = Road.S_MAX - 2;
   MOUTHS.length = 0;
+  plainFronts.length = 0; // the Fringe stage is only on the Royal Mile
   const m = MARKS;
   const sTo = tier >= 4 ? m.end : Road.S_MAX - 1;
   const R = (side: 1 | -1, s0: number, s1: number): Reserved => ({ side, s0, s1 });
