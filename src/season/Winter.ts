@@ -141,7 +141,7 @@ float winSnow = 0.0;
     #ifdef WIN_ROAD
       float x = ru.x + (texture2D(uWinNoise, vec2(0.37, ru.y * 0.013)).r - 0.5) * 1.3;
       // two wheels in each lane
-      float lane = (abs(ru.x) - min(ek, 0.0)) * 0.5;
+      float lane = vRoad.w * 0.5;
       float t = abs(abs(abs(x) - lane) - 0.86);
       float track = 1.0 - smoothstep(0.15, 0.85, t + (nB.r - 0.5) * 0.4);
       float broad = texture2D(uWinNoise, wq.yx * 0.0217 + 0.3).r;

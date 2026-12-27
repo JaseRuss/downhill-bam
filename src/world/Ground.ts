@@ -3,18 +3,20 @@ import { M } from '../art/Materials';
 import { XMAS } from '../season/Season';
 import type { Terrain } from './Terrain';
 import {
-  CROWN, KERB, S_MAX, S_MIN, STREETS, SEA_S0, WALL_S0, Street, Surf, along, edge, flat, fromStreet, gaps, halfRoad, kerbWorld, profile, streetGround, surface, toRoad, groundBase, kerbAt,
+  CROWN, KERB, S_MAX, S_MIN, STREETS, SEA_S0, WALL_S0, Street, Surf, along, edge, flat, fromStreet, gaps, halfRoad, kerbWorld, profile, streetGround, surface, toRoad, groundBase, kerbAt, painted,
 } from './Road';
 
 /** Width of a kerbstone. */
 export const STONE = 0.16;
 /** Where the paving starts, just under the back of the kerbstones. */
 const LAP = STONE - 0.015;
+import { PAINT } from './StreetMap';
+
 /** How far past the building line the route's own ground runs into the mouth of a side street. */
 const MOUTH = 2.7;
 
 /** One vertex: position, normal, then across / along / from the kerb / from the building line, then where it is on the route. */
-type V = [number, number, number, number, number, number, number, number, number, number, number, number];
+type V = number[];
 const D = 8;
 
 /** Triangles with the ground's own attributes, which can be sunk into a crater later. */
@@ -23,6 +25,7 @@ class Patch {
   nor: number[] = [];
   road: number[] = [];
   at: number[] = [];
+  mark: number[] = [];
   idx: number[] = [];
   s0 = Infinity;
   s1 = -Infinity;
@@ -35,6 +38,7 @@ class Patch {
     this.nor.push(v[3], v[4], v[5]);
     this.road.push(v[6], v[7], v[8], v[9]);
     this.at.push(v[10], v[11]);
+    this.mark.push(v[12], v[13], v[14]);
     if (v[10] < this.s0) this.s0 = v[10];
     if (v[10] > this.s1) this.s1 = v[10];
     return this.pos.length / 3 - 1;
@@ -47,6 +51,7 @@ class Patch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('aRoad', new THREE.Float32BufferAttribute(this.road, 4));
+    g.setAttribute('aMark', new THREE.Float32BufferAttribute(this.mark, 3));
     const uv = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
       uv[i * 2] = this.road[i * 4];
@@ -194,6 +199,8 @@ export class Ground {
       const l = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1) || 1;
       return ny === 0 ? [0, 1, 0] : [nx / l, ny / l, nz / l];
     };
+    const hws = Float32Array.from({ length: t.rows }, (_, i) => halfRoad(t.rowS(i)));
+    const marks = Array.from({ length: t.rows }, (_, i) => painted(t.rowS(i)));
     const lims = [-1, 1].map((side) => Float32Array.from({ length: t.rows }, (_, i) => this.limit(t.rowS(i), side)));
     for (let r0 = 0; r0 < t.rows - 1; r0 += CH) {
       const r1 = Math.min(r0 + CH, t.rows - 1);
@@ -202,7 +209,7 @@ export class Ground {
       const make = (y: Float32Array, i: number, j: number): V => {
         const k = i * C + j, s = t.rowS(i), u = t.us[k];
         const nn = normal(y, i, j);
-        return [t.xs[k], y[k], t.zs[k], nn[0], nn[1], nn[2], u, s, t.kerb[k], edge(s, u < 0 ? -1 : 1) - Math.abs(u), s, u];
+        return [t.xs[k], y[k], t.zs[k], nn[0], nn[1], nn[2], u, s, t.kerb[k], y === yR ? hws[i] : edge(s, u < 0 ? -1 : 1) - Math.abs(u), s, u, ...marks[i]];
       };
       const emit = (p: Patch, map: Map<number, number>, y: Float32Array, quad: [number, number][], keep: ((v: V) => number) | null, trim: number) => {
         if (!keep && !trim) {
@@ -259,7 +266,7 @@ export class Ground {
     const p = new THREE.Vector3();
     const C = vs.length;
     interface P { v: V; vp: V; f: number }
-    const grid: P[] = [];
+    const grid: P[] = [], mk = st.surf === 'setts' ? [0, 60, 0] : [PAINT.CENTRE | PAINT.YELLOW_L | PAINT.YELLOW_R, 60, 0];
     for (const t of ts) for (const v of vs) {
       fromStreet(st, t, v, p);
       const r = toRoad(p.x, p.z);
@@ -270,8 +277,8 @@ export class Ground {
       // where the route's own ground stops (and only on this side of it)
       const f = side === st.side ? Math.abs(r.u) - (edge(r.s, side) + MOUTH - 0.3) : -5;
       grid.push({
-        v: [p.x, y, p.z, 0, 1, 0, v, t, d, st.w - Math.abs(v), r.s, r.u],
-        vp: [p.x, b + KERB, p.z, 0, 1, 0, v, t, d, st.w - Math.abs(v), r.s, r.u],
+        v: [p.x, y, p.z, 0, 1, 0, v, t, d, st.hw, r.s, r.u, ...mk],
+        vp: [p.x, b + KERB, p.z, 0, 1, 0, v, t, d, st.w - Math.abs(v), r.s, r.u, ...mk],
         f: Math.abs(r.u) > 60 ? 50 : f,
       });
     }

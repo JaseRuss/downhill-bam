@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Bay, LONG, longStreets, longZones, RM_BAYS, RM_STREETS, SideStreet, Surf, surfaceAt } from './StreetMap';
+import { Bay, LONG, longStreets, longZones, RM_BAYS, RM_STREETS, SideStreet, Surf, surfaceAt, crossingsOf, paintAt } from './StreetMap';
 
 /**
  * The course in "road space": s = distance along the street (metres), u = sideways offset
@@ -95,6 +95,13 @@ export const halfRoad = (s: number) => eased(stepsW, HALF_ROAD, s);
 export const pavement = (s: number, side: number) => (side * (halfRoad(s) + edge(s, side))) / 2;
 /** What the carriageway is laid with. */
 export const surface = (s: number): Surf => surfaceAt(COURSE === 'royalmile' ? null : MARKS, s);
+/** What's painted on it (see `PAINT`), then how far it is to the nearest crossing and which side of that this is. */
+export function painted(s: number): [number, number, number] {
+  const m = COURSE === 'royalmile' ? null : MARKS;
+  let d = 60, before = 0;
+  for (const c of crossingsOf(m)) if (Math.abs(s - c) < d) { d = Math.abs(s - c); before = s < c ? 1 : 0; }
+  return [paintAt(m, s), d, before];
+}
 
 // ------------------------------------------------------------------ the Royal Mile profile
 function rmGrade(s: number) {

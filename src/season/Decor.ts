@@ -3,7 +3,8 @@ import { M, color } from '../art/Materials';
 import { aim, ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3 } from '../art/Model';
 import { QUALITY } from '../core/Platform';
 import { rng } from '../art/Textures';
-import { Bulb, bulbPoints, FESTIVE, WARM } from './Bulbs';
+import { Bulb, bulbPoints, WARM } from './Bulbs';
+import { spruce, spruceLights, TreeOpts } from './Fir';
 
 /**
  * Christmas decorations, as models. Plain ones are cached and cloned like every other prop; their
@@ -91,81 +92,11 @@ export function wreath(p: Parts, at: V3, R = 0.3, rot: V3 = [0, 0, 0], seed = 3)
 }
 
 // ------------------------------------------------------------------ the tree
-export interface TreeOpts { h: number; seed?: number; trunk?: number; baubles?: boolean; lights?: boolean }
-
-/** Drooping boughs in tiers, each a wee ridged blade: thousands of flat faces for the snow to sit on. */
-function boughs(h: number, R: number, y0: number, seed: number, dense: number) {
-  const r = rng(seed);
-  const tiers = Math.max(6, Math.round(h * 1.5 * dense) + 3);
-  const pos: number[] = [];
-  const V = (a: number, rr: number, y: number) => [Math.cos(a) * rr, y, Math.sin(a) * rr];
-  for (let k = 0; k < tiers; k++) {
-    const t = k / tiers;
-    const reach = R * Math.pow(1 - t, 0.92) + 0.05 * h * 0.3;
-    const y = y0 + (h - y0) * t + 0.02 * h;
-    const n = Math.max(6, Math.round((8 + reach * 5.5) * dense));
-    const drop = reach * 0.42;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + (k % 2) * 0.5 + r() * 0.35) / n) * Math.PI * 2;
-      const L = reach * (0.82 + r() * 0.3), wd = (Math.PI * 0.85) / n + 0.05;
-      const yy = y + (r() - 0.5) * 0.1 * reach;
-      const root = V(a, L * 0.12, yy + drop * 0.35), tip = V(a, L, yy - drop * (0.75 + r() * 0.4));
-      const m = L * 0.62, l = V(a - wd, m, yy - drop * 0.55), rt = V(a + wd, m, yy - drop * 0.55), ridge = V(a, m * 0.95, yy - drop * 0.12);
-      // split tips, so the outline is feathery
-      const l2 = V(a - wd * 0.75, L * 0.92, yy - drop * 0.95), r2 = V(a + wd * 0.75, L * 0.92, yy - drop * 0.95);
-      for (const tri of [[root, ridge, l], [root, rt, ridge], [l, ridge, l2], [ridge, tip, l2], [ridge, r2, tip], [rt, r2, ridge]]) for (const v of tri) pos.push(...v);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-const treeRadius = (h: number) => h * 0.3;
-
 /** A Christmas tree standing on y = 0, with its lights on (or, with neither baubles nor lights, just a tree). */
 export function treeModel({ h, seed = 1, trunk = 0.1, baubles = true, lights = true }: TreeOpts): THREE.Object3D {
-  const g = model(`xtree|${h}|${seed}|${trunk}|${baubles}`, () => {
-    const p = new Parts();
-    const R = treeRadius(h), y0 = h * trunk;
-    const d = FINE ? 1 : 0.6;
-    p.add(cyl(h * 0.012, h * 0.03, h * 0.9, q(10, 5)), color(0x4a3020, 0.95), [0, h * 0.45, 0]);
-    p.add(lathe([[R * 0.62, y0], [R * 0.4, y0 + h * 0.2], [R * 0.2, h * 0.6], [0.0001, h * 0.97]], q(12, 7), { cap: 'flat' }), color(0x0d2a18, 1));
-    p.add(boughs(h, R, y0, seed, d), fir());
-    p.add(boughs(h * 0.985, R * 0.9, y0 + h * 0.03, seed + 40, d * 0.8), fir());
-    if (baubles) {
-      const r = rng(seed + 7), cols = [BERRY, GILT, 0xd8dde6, 0x2456c4, BERRY, GILT];
-      const n = Math.round((FINE ? 26 : 12) + h * (FINE ? 9 : 3));
-      const s = Math.min(0.16, 0.045 + h * 0.009);
-      for (let i = 0; i < n; i++) {
-        const t = Math.pow(r(), 1.4) * 0.9, a = i * 2.39996;
-        const rr = R * Math.pow(1 - t, 0.92) * 0.97;
-        const y = y0 + (h - y0) * t - rr * 0.33;
-        p.add(ball(s, FINE ? 9 : 6), color(cols[i % 6], 0.18, 0.55), [Math.cos(a) * rr, y, Math.sin(a) * rr]);
-      }
-      // the star
-      const S = 0.09 + h * 0.035, out: [number, number][] = [];
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + HALF, rr = i % 2 ? S * 0.42 : S;
-        out.push([Math.cos(a) * rr, Math.sin(a) * rr]);
-      }
-      p.add(extrude(out, S * 0.3, S * 0.08), M.emissive(0xffd77a, 2.6), [0, h + S * 0.75, 0]);
-    }
-    return p.build();
-  });
-  if (lights) g.add(treeLights(h, seed, trunk));
+  const g = spruce(h, seed, trunk, baubles);
+  if (lights) g.add(again(`tree|${h}|${seed}|${trunk}`, () => spruceLights(h, seed, trunk)));
   return g;
-}
-
-let _fir: THREE.MeshStandardMaterial | null = null;
-/** Needles: the winter shader does the rest. */
-function fir() {
-  if (!_fir) {
-    _fir = new THREE.MeshStandardMaterial({ color: PINE, roughness: 0.95 });
-    _fir.userData.win = 'fir';
-  }
-  return _fir;
 }
 
 const lightGeo = new Map<string, THREE.Points>();
@@ -176,28 +107,6 @@ function again(key: string, make: () => Bulb[]) {
   const c = new THREE.Points(p.geometry, p.material);
   c.renderOrder = p.renderOrder;
   return c;
-}
-
-function treeLights(h: number, seed: number, trunk: number) {
-  return again(`tree|${h}|${seed}|${trunk}`, () => {
-    const out: Bulb[] = [], R = treeRadius(h), y0 = h * trunk;
-    const turns = 4 + h * 0.75, gap = (FINE ? 0.2 : 0.34) * (0.6 + h * 0.055);
-    // round and round, from the bottom to the top
-    let t = 0, i = 0;
-    const warm = seed % 2 === 0;
-    while (t < 1) {
-      const rr = R * Math.pow(1 - t, 0.92) * 1.02 + 0.03;
-      const a = t * turns * Math.PI * 2;
-      out.push({
-        p: new THREE.Vector3(Math.cos(a) * rr, y0 + (h - y0) * t - rr * 0.36, Math.sin(a) * rr),
-        hex: warm ? WARM[0] : FESTIVE[i % 5], size: 0.14 + h * 0.012, speed: i % 3 ? 0.25 + (i % 7) * 0.06 : 0, phase: (i * 0.618) % 1,
-      });
-      t += gap / Math.max(gap * 2, turns * Math.PI * 2 * rr * 0.55 + h * 0.25);
-      i++;
-    }
-    out.push({ p: new THREE.Vector3(0, h + 0.1 + h * 0.03, 0), hex: 0xffd77a, size: 0.7 + h * 0.12, speed: 0, phase: 0 });
-    return out;
-  });
 }
 
 // ------------------------------------------------------------------ on the street

@@ -535,55 +535,75 @@ export class Tourist implements Entity {
 export function bird(gull: boolean) {
   return model(`bird|${gull}`, () => {
     const g = new THREE.Group();
-    const coat = color(gull ? 0xf4f4f0 : 0x565c66, 0.62), wingC = color(gull ? 0xa9b0b8 : 0x7b838d, 0.62);
-    const neck = color(gull ? 0xffffff : 0x3c434c, 0.62), beak = color(gull ? 0xf2b630 : 0x2a2a2c, 0.62), leg = color(gull ? 0xe8a23a : 0xa8505c, 0.62), sheen = color(0x3d5a50, 0.42);
-    const k = gull ? 1.25 : 1;
+    const c = (hex: number, r = 0.62) => color(hex, r);
+    const coat = c(gull ? 0xf6f6f2 : 0x6d7681), back = c(gull ? 0xa3abb4 : 0x7d8791), dark = c(gull ? 0x17181a : 0x23262b);
+    const beak = c(gull ? 0xf0b52c : 0x2a2a2c, 0.45), leg = c(gull ? 0xe3a08a : 0xb0525c), hood = c(gull ? 0xfafaf6 : 0x3d454f);
+    const s = q(14, 7), k = gull ? 1.3 : 1;
+    // tail, belly and breast all in one, then the folded back over the top
     const body = new Parts();
     body.add(loft([
-      { t: -0.21, w: 0.035, d: 0.005, x: 0.035 },
-      { t: -0.12, w: 0.046, d: [0.02, 0.012], x: 0.022 },
-      { t: -0.05, w: 0.075, d: [0.056, 0.05] },
-      { t: 0.03, w: 0.082, d: [0.06, 0.062] },
-      { t: 0.1, w: 0.062, d: [0.056, 0.05], x: 0.012 },
-      { t: 0.145, w: 0.03, d: [0.034, 0.026], x: 0.034 },
-    ], { axis: 'x', seg: q(10, 6), sub: 1, cap: 'round', dome: 0.012 }), coat);
-    for (const z of [-0.03, 0.03]) {
-      body.add(cyl(0.006, 0.005, 0.06, 4), leg, [0.0, -0.075, z]);
-      body.add(rbox(0.05, 0.006, 0.03, 0.002, 1), leg, [0.014, -0.1, z]);
+      { t: -0.125, w: 0.022, d: [0.012, 0.012], x: 0.03 },
+      { t: -0.08, w: 0.046, d: [0.032, 0.03], x: 0.017 },
+      { t: -0.02, w: 0.06, d: [0.05, 0.05], x: 0.002 },
+      { t: 0.045, w: 0.065, d: [0.056, 0.058], x: 0 },
+      { t: 0.092, w: 0.054, d: [0.05, 0.05], x: 0.016 },
+      { t: 0.12, w: 0.03, d: [0.034, 0.03], x: 0.036 },
+    ], { axis: 'x', seg: s, sub: 2, cap: 'round', dome: 0.012 }), coat);
+    body.add(loft([
+      { t: -0.215, w: 0.036, d: [0.004, 0.004], x: 0.026 },
+      { t: -0.15, w: 0.03, d: [0.007, 0.006], x: 0.03 },
+      { t: -0.09, w: 0.028, d: [0.014, 0.01], x: 0.03 },
+    ], { axis: 'x', seg: 8, sub: 1, cap: 'flat' }), gull ? coat : back);
+    if (!gull) body.add(rbox(0.028, 0.0095, 0.074, 0.003, 1), dark, [-0.202, 0.026, 0]);
+    for (const z of [-0.026, 0.026]) {
+      body.add(cyl(0.0045, 0.0045, 0.062, 5), leg, [0.006, -0.073, z]);
+      for (const a of [-0.45, 0, 0.45]) body.add(rbox(0.034, 0.005, 0.0065, 0.002, 1), leg, [0.006 + Math.cos(a) * 0.016, -0.1015, z - Math.sin(a) * 0.016], [0, a, 0]);
     }
     g.add(body.build(new THREE.Group()));
-    const head = new Parts();
-    head.add(ball(0.047, q(10, 6)), neck);
-    head.add(loft([{ t: 0.035, w: 0.014, d: 0.012 }, { t: gull ? 0.095 : 0.075, w: 0.002, d: 0.003, x: -0.006 }], { axis: 'x', seg: 5, cap: 'flat' }), beak);
-    for (const z of [-1, 1]) head.add(ball(0.008, 5), color(0x111111, 0.62), [0.026, 0.014, z * 0.036]);
-    // green and purple on a pigeon's neck, where the light catches it
-    head.add(cyl(0.034, 0.046, 0.07, q(10, 6)), gull ? neck : sheen, [-0.022, -0.04, 0], [0, 0, 0.5]);
-    if (!gull) {
-      head.add(cyl(0.045, 0.052, 0.03, q(10, 6)), color(0x5a4660, 0.42), [-0.044, -0.078, 0], [0, 0, 0.5]);
-      for (const z of [-1, 1]) head.add(ball(0.0115, 6), color(0xd0662a, 0.4), [0.023, 0.014, z * 0.0335]);
-      head.add(ball(0.012, 6), color(0xd9d9d4, 0.6), [0.042, 0.008, 0]);
+    // neck and head as one, so there's no join; it bobs up and down as they peck
+    const head = new Parts(), sheen = gull ? hood : c(0x3f6152, 0.38);
+    head.add(loft([
+      { t: -0.115, w: 0.03, d: 0.03, x: -0.034 },
+      { t: -0.085, w: 0.0535, d: 0.05, x: -0.034 },
+      { t: -0.05, w: 0.043, d: 0.041, x: -0.019 },
+      { t: -0.02, w: 0.0325, d: 0.032, x: -0.003 },
+      { t: 0.004, w: 0.031, d: 0.032, x: 0.003 },
+    ], { axis: 'y', seg: s, sub: 2, cap: 'none' }), sheen);
+    head.add(ball(0.033, s, 0.94, 1.12, 0.94), hood, [0.004, 0.0, 0]);
+    head.add(loft([{ t: 0.03, w: 0.0095, d: [0.01, 0.008], x: -0.003 }, { t: gull ? 0.062 : 0.05, w: 0.006, d: [0.007, 0.006], x: -0.004 }, { t: gull ? 0.079 : 0.062, w: 0.002, d: [0.003, 0.004], x: -0.009 }], { axis: 'x', seg: 6, sub: 1, cap: 'round', dome: 0.002 }), beak);
+    if (gull) head.add(ball(0.0045, 5), c(0xc8241c), [0.066, -0.008, 0]);
+    else {
+      head.add(loft([{ t: -0.094, w: 0.0535, d: 0.05, x: -0.034 }, { t: -0.077, w: 0.0525, d: 0.049, x: -0.031 }, { t: -0.064, w: 0.0485, d: 0.0462, x: -0.0255 }], { axis: 'y', seg: s, sub: 1, cap: 'none' }), c(0x65486c, 0.38));
+      head.add(ball(0.0065, 6), c(0xe4e2da), [0.036, 0.004, 0]);
+    }
+    for (const z of [-1, 1]) {
+      head.add(ball(0.0062, 7), c(gull ? 0xe9d26a : 0xd4622a, 0.3), [0.0165, 0.007, z * 0.0262]);
+      head.add(ball(0.0042, 6), c(0x08080a, 0.12), [0.0178, 0.007, z * 0.0296]);
     }
     const h = head.build(new THREE.Group());
-    h.position.set(0.13, 0.08, 0);
+    h.position.set(0.118, 0.1, 0);
     g.add(h);
     for (const z of [-1, 1]) {
       const wing = new Parts();
       wing.add(loft([
-        { t: 0, w: 0.07, d: 0.008 },
-        { t: 0.1, w: 0.062, d: 0.006, z: -0.006 },
-        { t: 0.19, w: 0.04, d: 0.004, z: -0.02, sh: gull ? 0.25 : 0.6 },
-        { t: 0.24, w: 0.012, d: 0.003, z: -0.04, sh: gull ? 0.15 : 0.5 },
-      ], { axis: 'z', seg: 6, cap: 'flat' }), wingC, null, null, [1, 1, z]);
-      const w = wing.build(new THREE.Group());
+        { t: -0.032, w: 0.022, d: [0.003, 0.004], x: -0.006 },
+        { t: -0.014, w: 0.045, d: [0.009, 0.005], x: -0.002 },
+        { t: 0.02, w: 0.057, d: [0.013, 0.006], x: 0 },
+        { t: 0.07, w: 0.06, d: [0.012, 0.006], x: 0.002 },
+        { t: 0.14, w: 0.047, d: [0.009, 0.005], x: -0.008 },
+        { t: 0.19, w: 0.028, d: 0.004, x: -0.024 },
+      ], { axis: 'z', seg: 10, sub: 1, cap: 'flat' }), back, null, null, [1, 1, z]);
+      wing.add(loft([
+        { t: 0.182, w: 0.029, d: 0.0045, x: -0.022 },
+        { t: 0.225, w: 0.016, d: 0.0035, x: -0.036 },
+        { t: 0.25, w: 0.004, d: 0.002, x: -0.044 },
+      ], { axis: 'z', seg: 8, sub: 1, cap: 'flat' }), dark, null, null, [1, 1, z]);
       // two dark bars across a pigeon's wing
-      if (!gull) {
-        const bars = new Parts();
-        for (const [t, n] of [[0.115, 0.058], [0.155, 0.049]]) bars.add(loft([{ t: t - 0.009, w: n, d: 0.0085, z: -0.01 }, { t: t + 0.009, w: n * 0.92, d: 0.0082, z: -0.014 }], { axis: 'z', seg: 6, cap: 'flat' }), color(0x24272c, 0.62), null, null, [1, 1, z]);
-        bars.build(w);
-      }
+      if (!gull) for (const [t, n] of [[0.098, 0.0575], [0.132, 0.05]]) wing.add(loft([{ t: t - 0.007, w: n, d: 0.0122, x: -0.001 }, { t: t + 0.007, w: n * 0.96, d: 0.0112, x: -0.003 }], { axis: 'z', seg: 10, cap: 'flat' }), dark, null, null, [1, 1, z]);
+      const w = wing.build(new THREE.Group());
       w.name = 'wing';
-      w.position.set(-0.01, 0.036, z * 0.06);
-      w.rotation.y = -z * 1.42; // folded
+      w.position.set(0.056, 0.024, z * 0.064);
+      w.rotation.set(z * 0.1, -z * 1.74, -1.0, 'YXZ'); // folded along the flank, front edge down
       g.add(w);
     }
     g.scale.setScalar(k);

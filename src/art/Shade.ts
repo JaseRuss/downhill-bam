@@ -171,6 +171,10 @@ varying vec3 vWinP;
 #ifdef GROUND
   attribute vec4 aRoad;
   varying vec4 vRoad;
+  #ifdef GROUND_ROAD
+    attribute vec3 aMark;
+    varying vec3 vMark;
+  #endif
 #endif
 `;
 const VERT = /* glsl */ `
@@ -185,6 +189,9 @@ const VERT = /* glsl */ `
   vWinP = (modelMatrix * wp).xyz;
   #ifdef GROUND
     vRoad = aRoad;
+    #ifdef GROUND_ROAD
+      vMark = aMark;
+    #endif
   #endif
   #ifdef TINTED
     // tints are kept as square roots, over twice their range
@@ -233,6 +240,12 @@ const FRAG_PARS = /* glsl */ `
 varying vec3 vWinP;
 #ifdef GROUND
   varying vec4 vRoad;
+  #ifdef GROUND_ROAD
+    varying vec3 vMark;
+    /** A line this far from its middle, w wide either way, as much of the pixel as it covers. */
+    float ln(float d, float w) { float f = fwidth(d) + 1e-4; return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / f); }
+    float ln2(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / f); }
+  #endif
 #endif
 ${LIGHT_GLSL}
 `;
@@ -280,7 +293,7 @@ const MAPS = /* glsl */ `
   float gx = vRoad.x, gy = vRoad.y, gd = vRoad.z, ge = vRoad.w;
   vec4 g1 = texture2D(uNoise, vec2(gx * 0.11, gy * 0.019)), g2 = texture2D(uNoise, vec2(gx, gy) * 0.33 + 0.2);
   #ifdef GROUND_ROAD
-    float hw = abs(gx) + max(0.0, -gd), lane = abs(abs(gx) - hw * 0.5) + (g1.r - 0.5) * 0.5;
+    float hw = ge, lane = abs(abs(gx) - hw * 0.5) + (g1.r - 0.5) * 0.5;
     float track = 1.0 - smoothstep(0.12, 0.5, abs(lane - 0.78));
     float drip = 1.0 - smoothstep(0.1, 0.6, lane);
     float gut = smoothstep(-0.75, -0.04, gd + (g2.r - 0.5) * 0.4);
@@ -301,6 +314,57 @@ const MAPS = /* glsl */ `
       roughnessFactor *= 1.0 - 0.16 * track;
     #endif
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.56, 0.50), gut * (0.55 + 0.45 * g2.r));
+    {
+      // ironwork: a gully by the kerb every so often, and the odd manhole
+      vec2 fw = fwidth(vRoad.xy) + 1e-4;
+      float gc = floor(gy / 23.0), gh = fract(sin(gc * 37.7 + step(0.0, gx) * 91.3) * 43758.5);
+      vec2 gq = vec2(gd + 0.30, gy - (gc + 0.2 + gh * 0.6) * 23.0), ga = abs(gq) - vec2(0.2, 0.22);
+      float gf = max(fw.x, fw.y), gin = clamp(0.5 - max(ga.x, ga.y) / gf, 0.0, 1.0);
+      float bars = mix(smoothstep(-0.2, 0.35, sin(gq.y * 78.0)), 0.55, smoothstep(0.012, 0.05, gf));
+      bars *= 1.0 - ln2(gq.x, 0.016, gf) * 0.0;
+      bars = max(bars, clamp(0.5 + (max(ga.x, ga.y) + 0.035) / gf, 0.0, 1.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.004), vec3(0.075, 0.07, 0.066), bars), gin);
+      roughnessFactor = mix(roughnessFactor, mix(1.0, 0.5, bars), gin);
+      float mc = floor(gy / 19.0 + 0.37), m1 = fract(sin(mc * 71.3) * 43758.5), m2 = fract(m1 * 77.7), m3 = fract(m1 * 517.0);
+      if (m1 > 0.45) {
+        vec2 q = vec2(gx - (m2 - 0.5) * hw * 1.1, gy - (mc - 0.37 + 0.3 + m3 * 0.4) * 19.0);
+        float md = m3 > 0.45 ? length(q) - 0.32 : max(abs(q.x), abs(q.y)) - 0.3, cover = clamp(0.5 - md / gf, 0.0, 1.0);
+        float tread = mix(step(0.0, sin(q.x * 90.0) * sin(q.y * 90.0)), 0.5, smoothstep(0.01, 0.04, gf));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.057, 0.055) * (0.7 + 0.6 * tread), cover);
+        diffuseColor.rgb *= 1.0 - 0.7 * ln2(md, 0.018, gf);
+        roughnessFactor = mix(roughnessFactor, 0.42 + 0.2 * tread, cover);
+      }
+    }
+    int kind = int(vMark.x + 0.5);
+    if (kind > 0) {
+      float yel = 0.0, whi = 0.0, cd = vMark.y, along = fwidth(gy) + 1e-4;
+      bool route = (kind & 32) != 0, left = gx < 0.0;
+      float zig = route && cd < 26.0 ? 1.0 : 0.0;
+      if (((kind & 4) != 0 && left) || ((kind & 8) != 0 && !left)) yel = (ln(gd + 0.30, 0.03) + ln(gd + 0.42, 0.03)) * (1.0 - zig);
+      float off = route ? smoothstep(3.2, 3.4, cd) : 1.0, dash = clamp((1.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0);
+      if ((kind & 1) != 0) whi = max(whi, ln(gx, 0.05) * mix(dash, clamp((2.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0), step(cd, 30.0)) * off);
+      if ((kind & 2) != 0) whi = max(whi, ln(abs(gx) - hw * 0.5, 0.05) * dash * off);
+      if ((kind & 16) != 0 && left) {
+        // parking down the left: a broken line, and a bar across at each end of a car's length
+        float len = mod(gy, 6.0);
+        whi = max(whi, ln(gd + 2.05, 0.04) * step(0.35, fract(gy * 1.0)) * 0.9);
+      }
+      if (zig > 0.0) {
+        // up to the crossing: zigzags, a line to stop at, and two rows of studs
+        float w = abs(mod(gy, 4.0) - 2.0) - 1.0, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
+        whi = max(whi, ln2(gd + 0.42 + w * 0.13, 0.055, fwidth(gd) + 0.13 * along) * run);
+        if (vMark.z > 0.5 ? left : !left) whi = max(whi, ln2(cd - 3.6, 0.11, along) * step(gd, -0.12));
+        whi = max(whi, ln2(cd - 1.5, 0.05, along) * smoothstep(0.0, 0.1, 0.2 - abs(fract(gx * 2.0) - 0.5)) * step(gd, -0.1));
+      }
+      // give way at the mouths of the side streets
+      if (route && gd < -0.35) whi = max(whi, max(ln(abs(gx) - hw - 0.12, 0.07), ln(abs(gx) - hw - 0.42, 0.07)) * step(0.33, fract(gy * 1.11)));
+      // worn down to the stones where it's driven on
+      float worn = smoothstep(0.16, 0.62, g2.r * 0.55 + g1.g * 0.35 + dot(diffuseColor.rgb, vec3(0.8)) - 0.12 * track);
+      vec3 pc = diffuseColor.rgb * 0.5;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.60, 0.57) * 0.82 + pc, whi * (0.35 + 0.6 * worn));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.42, 0.055) * 0.85 + pc * 0.5, yel * (0.35 + 0.6 * worn));
+      roughnessFactor = mix(roughnessFactor, 0.62, max(whi, yel) * 0.7);
+    }
   #else
     // grubby along the foot of the buildings, scuffed pale where folk walk
     float foot = 1.0 - smoothstep(0.05, 0.8, ge + (g2.r - 0.5) * 0.6);

@@ -197,6 +197,24 @@ export const longStreets = (m: M, J: number): SideStreet[] => [
   { name: 'LAVEROCKBANK ROAD', s: m.starbank + 40, side: -1, ang: 94, w: 5.6, hw: 3.4, len: 46, grade: -0.05, surf: 'asphalt', look: 'newhaven', r: 4 },
 ];
 
+/** What's painted on the road, added together. */
+export const PAINT = { CENTRE: 1, LANES: 2, YELLOW_L: 4, YELLOW_R: 8, BAYS_L: 16, ROUTE: 32 } as const;
+export function paintAt(m: M | null, s: number): number {
+  const P = PAINT, yellow = P.YELLOW_L | P.YELLOW_R;
+  if (surfaceAt(m, s) === 'setts' || !m) return P.ROUTE; // the Old Town keeps its setts clear
+  if (s < m.victoria + 26) return P.ROUTE | yellow | P.CENTRE;
+  if (s < m.ksr + 6) return P.ROUTE | yellow;
+  if (s < m.ksrtop + 8) return P.ROUTE | P.CENTRE | P.BAYS_L | P.YELLOW_R;
+  if (s < m.westend) return P.ROUTE | yellow | P.CENTRE | P.LANES;
+  if (s < m.eastend + 6) return P.ROUTE | yellow; // the trams have the middle of Princes Street
+  if (s < m.leithwalk) return P.ROUTE | yellow | P.CENTRE | P.LANES;
+  if (s < m.foot - 6) return P.ROUTE | P.YELLOW_R | P.CENTRE; // the cycle lane's on the left
+  if (s < m.starbank) return P.ROUTE | yellow | P.CENTRE;
+  return P.ROUTE | P.YELLOW_R | P.CENTRE;
+}
+/** Where there are lights to cross at. */
+export const crossingsOf = (m: M | null) => m ? [m.givb + 28, m.lothian + 14, m.westend + 8, m.princes + 60, m.princes + 134, m.princes + 206, m.princes + 262, m.eastend - 32, m.leithst + 34, m.londonrd + 76 - 13, m.leithwalk + 134, m.leithwalk + 238, m.junctionst + 12, m.ferryrd + 22, m.pierplace - 14] : [];
+
 /** What the carriageway is laid with along the route: setts in the Old Town, tarmac elsewhere. */
 export function surfaceAt(m: M | null, s: number): Surf {
   if (!m) return s > 587 ? 'asphalt' : 'setts'; // the palace forecourt

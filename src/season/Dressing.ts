@@ -4,7 +4,7 @@ import { FINE as _F } from '../art/Architecture';
 import { color, M } from '../art/Materials';
 import { Parts, V3 } from '../art/Model';
 import { rng } from '../art/Textures';
-import { edgeL, edgeR, theta, toWorld } from '../world/Road';
+import { edgeL, edgeR, inMouth, theta, toWorld } from '../world/Road';
 import { QUALITY } from '../core/Platform';
 import { staticBox } from '../level/Buildings';
 import { addStatic } from '../world/Batcher';
@@ -92,9 +92,11 @@ let motifN = 0;
 /** Strings of lights every so often down a stretch with buildings on both sides. */
 export function lightsAlong(from: number, to: number, step = 19, skip: [number, number][] = []) {
   for (let s = from; s < to; s += step) {
-    if (skip.some(([a, b]) => s > a && s < b)) continue;
+    // both ends need a wall to hang from, so not in the mouth of a side street
+    const at = [0, 3, -3, 6, -6].map((d) => s + d).find((x) => !inMouth(x, -1, 0.8) && !inMouth(x, 1, 0.8) && !skip.some(([a, b]) => x > a && x < b));
+    if (at === undefined) continue;
     const k = motifN++;
-    acrossStreet(s, k % 3 === 2 ? null : MOTIFS[Math.floor((k * 2) / 3 + 0.4) % MOTIFS.length], k % 2 ? WARM : FESTIVE);
+    acrossStreet(at, k % 3 === 2 ? null : MOTIFS[Math.floor((k * 2) / 3 + 0.4) % MOTIFS.length], k % 2 ? WARM : FESTIVE);
   }
 }
 

@@ -261,6 +261,7 @@ export function treeShape(kind: number, fine: number) {
 
 // ------------------------------------------------------------------ what they're made of
 let sheet: THREE.Texture | null = null;
+export const leafSheet = () => sheet;
 export async function loadLeaves() {
   const r = await fetch(`${import.meta.env.BASE_URL}tex/${PLATFORM.mobile ? 's/' : ''}leaves.webp`);
   if (!r.ok) throw new Error(`leaves: ${r.status}`);
