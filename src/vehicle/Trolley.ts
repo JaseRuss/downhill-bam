@@ -5,7 +5,7 @@ import * as Road from '../world/Road';
 import { theta, toWorld, toRoad, forward, right, edgeL, edgeR } from '../world/Road';
 import { buildSeatedRider, Ragdoll, Runner, SeatedRider, seatKilt } from './Rider';
 import { VEHICLES, VehicleId, VehicleParts, VehicleSpec } from './Vehicles';
-import { reach, Rig } from '../art/Humanoid';
+import { grasp, Rig } from '../art/Humanoid';
 import { LOOK } from '../game/Cosmetics';
 import { color } from '../art/Materials';
 import { bird } from '../props/Crowd';
@@ -733,12 +733,12 @@ export class Trolley implements Entity {
       el.rotation.set(0, 0, 0.32 + Math.sin(tt * (11 - i)) * 0.28 * flail);
       if (g < 0.01) continue;
       WAVE.copy(sh.quaternion);
-      const bend = el.rotation.z;
+      BEND.copy(el.quaternion);
       at.set(...this.spec.hold[i]).applyMatrix4(HOLD);
-      reach(rig, left, [at.x, at.y, at.z], [-0.5, -0.9, m * 0.55], 0.07);
+      grasp(rig, left, [at.x, at.y, at.z], [-0.5, -0.9, m * 0.55], -m * (this.spec.over ?? 0.25));
       const k = g * g * (3 - 2 * g);
       sh.quaternion.slerpQuaternions(WAVE, sh.quaternion.clone(), k);
-      el.rotation.z = bend + (el.rotation.z - bend) * k;
+      el.quaternion.slerpQuaternions(BEND, el.quaternion.clone(), k);
     }
   }
 
@@ -747,6 +747,6 @@ export class Trolley implements Entity {
   }
 }
 
-const HOLD = new THREE.Matrix4(), WAVE = new THREE.Quaternion(), at = new THREE.Vector3();
+const HOLD = new THREE.Matrix4(), WAVE = new THREE.Quaternion(), BEND = new THREE.Quaternion(), at = new THREE.Vector3();
 
 export { STEP };

@@ -160,9 +160,11 @@ export function waterMaterial() {
         vec4 a = texture2D(uChop, q / 19.0 + uTime * vec2(0.013, 0.046));
         vec4 b = texture2D(uChop, mat2(0.88, 0.47, -0.47, 0.88) * q / 7.3 + uTime * vec2(-0.031, 0.083));
         vec4 c = texture2D(uChop, mat2(0.6, -0.8, 0.8, 0.6) * q / 2.6 + uTime * vec2(0.11, 0.16));
+        // and the small stuff the wind puts on top, which is what you see looking down at it from the wall
+        vec2 e = (texture2D(uChop, mat2(0.31, 0.95, -0.95, 0.31) * q / 0.97 + uTime * vec2(-0.21, 0.17)).xy - 0.5) * (1.0 - smoothstep(3.0, 26.0, dist));
         // gusts: rougher and smoother patches
         float gust = 0.55 + 0.9 * texture2D(uNoise, q * 0.0052 + uTime * 0.004).r;
-        s += ((a.xy - 0.5) * 0.40 + (b.xy - 0.5) * 0.36 + (c.xy - 0.5) * 0.30 * (1.0 - smoothstep(8.0, 60.0, dist))) * gust * (1.0 - 0.45 * calm);
+        s += ((a.xy - 0.5) * 0.40 + (b.xy - 0.5) * 0.36 + (c.xy - 0.5) * 0.42 * (1.0 - smoothstep(12.0, 80.0, dist)) + e * 0.34) * gust * (1.0 - 0.45 * calm);
         // the far side of a wave is hidden behind it: ease off any slope that leans too far away to be seen
         float vh = length(V.xz), away = dot(s, V.xz) / max(vh, 1e-4), most = 0.72 * max(V.y, 0.02) / max(vh, 1e-4);
         if (away > 0.0) s += V.xz / max(vh, 1e-4) * (most * (1.0 - exp(-away / most)) - away);
@@ -202,7 +204,7 @@ export function waterMaterial() {
         float web = texture2D(uLace, q / 5.3 + s * 0.12 + uTime * vec2(0.006, 0.004)).r * 0.62 + texture2D(uLace, mat2(0.8, 0.6, -0.6, 0.8) * q / 2.1 + s * 0.2 - uTime * vec2(0.01, 0.0)).r * 0.38;
         float reach = 1.0 + 0.55 * sin(uTime * 0.7 + (q.x + q.y) * 0.21) + 0.35 * sin(uTime * 1.13 + (q.x - q.y) * 0.13);
         float drift = texture2D(uNoise, q * 0.021 + uTime * vec2(0.002, 0.0015)).g;
-        float froth = 1.05 * exp(-shore / max(0.35, reach)) + 0.5 * smoothstep(0.42, 0.75, drift) * exp(-shore * 0.13);
+        float froth = 0.86 * exp(-shore / max(0.3, reach * 0.8)) + 0.5 * smoothstep(0.42, 0.75, drift) * exp(-shore * 0.13);
         float horse = smoothstep(0.66, 0.80, a.b * 0.55 + b.b * 0.45 + h * 0.25) * smoothstep(0.50, 0.72, texture2D(uNoise, q * 0.011 - uTime * vec2(0.004, 0.009)).b);
         froth = max(froth, horse * 0.62 * (1.0 - smoothstep(90.0, 420.0, dist)));
         web = mix(web, 0.45, smoothstep(25.0, 120.0, dist)); // too fine to see from here

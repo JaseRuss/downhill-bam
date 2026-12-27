@@ -27,6 +27,7 @@ export function hamishRig(withHat = true): Rig {
   else if (hat === 'top') (o.hat = 'top'), (o.hatMat = M.black());
   else if (hat === 'bucket') (o.hat = 'bucket'), (o.hatMat = color(0xf4e3b2, 0.85));
   o.covered = hat === 'wizard' || hat === 'helmet';
+  o.grip = [2.1, 2.1]; // holding on
   const rig = buildHuman(o);
   if (hat === 'wizard') rig.hat = pointyHat(rig, false);
   else if (hat === 'helmet') rig.hat = crashHelmet(rig);

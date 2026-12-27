@@ -50,7 +50,7 @@ import * as F from '../art/Fixtures';
 import { gardens } from './Gardens';
 import { Parts as MParts } from '../art/Model';
 import { battlements, cast, planar, sbox, statue as figure } from '../art/Architecture';
-import { poseStand, reach } from '../art/Humanoid';
+import { poseStand, reach, Selfie } from '../art/Humanoid';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
 /**
@@ -261,13 +261,14 @@ function victoriaStreet(deck: number) {
     }
     return [sA + 10, 5.6];
   };
+  const SELF: Selfie[] = ['stick', 'arm', 'film', 'vee', 'scroll'];
   for (let i = 0; i < 10; i++) {
     const [s, u] = spot(i < 2);
     wizards.push(G.crowd.tourist(s, u, 'wizard', 0, 'Wizard Fan', 150));
   }
   for (let i = 0; i < 8; i++) {
     const [s, u] = spot(i < 3);
-    const t = G.crowd.tourist(s, u, 'influencer', 0, 'Influencer', 150);
+    const t = G.crowd.tourist(s, u, 'influencer', 0, 'Influencer', 150, SELF[i % 5]);
     // the ones in the road pose with their backs to the shops, phone towards the traffic
     if (Math.abs(u) < 4) {
       const f = forward(s).multiplyScalar(-1);
@@ -1119,24 +1120,35 @@ function shore() {
   }
   // the face of it, all in one: towards the road, and down into the sea
   for (const side of [-1, 1]) {
-    const pos: number[] = [], uv: number[] = [], ix: number[] = [];
-    let run = 0;
+    const pos: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
+    // on the sea's side: black with weed as far as the tide comes, green above that, then damp, then stone
+    const tide: [number, number, number, number][] = [[-0.1, 0.10, 0.12, 0.08], [0.32, 0.13, 0.16, 0.09], [0.5, 0.36, 0.40, 0.24], [0.95, 0.62, 0.62, 0.52], [1.5, 0.92, 0.92, 0.9]];
+    const rows = side > 0 ? tide.length + 2 : 2, cols = side > 0 ? 5 : 1;
+    let run = 0, n = 0;
     ribbon.forEach(([p, top], i) => {
-      const a = ribbon[Math.max(0, i - 1)][0], b = ribbon[Math.min(ribbon.length - 1, i + 1)][0], l = Math.hypot(b.x - a.x, b.z - a.z), nx = (-(b.z - a.z) / l) * 0.25 * side, nz = ((b.x - a.x) / l) * 0.25 * side;
-      if (i) run += Math.hypot(p.x - ribbon[i - 1][0].x, p.z - ribbon[i - 1][0].z);
-      const foot = side > 0 ? Road.SEA_Y - 3.5 : top - 1.2;
-      pos.push(p.x + nx, foot, p.z + nz, p.x + nx, top, p.z + nz);
-      uv.push(run / 3.2, foot / 3.2, run / 3.2, top / 3.2);
-      const k = i * 2;
-      if (i) ix.push(...(side > 0 ? [k - 2, k - 1, k, k, k - 1, k + 1] : [k - 2, k, k - 1, k, k + 1, k - 1]));
+      const at = (j: number) => ribbon[Math.max(0, Math.min(ribbon.length - 1, j))][0], a = at(i - 1), b = at(i + 1), l = Math.hypot(b.x - a.x, b.z - a.z), nx = (-(b.z - a.z) / l) * 0.25 * side, nz = ((b.x - a.x) / l) * 0.25 * side;
+      const last = i ? ribbon[i - 1] : null, from = run;
+      if (last) run += Math.hypot(p.x - last[0].x, p.z - last[0].z);
+      for (let c = last ? 1 : cols; c <= cols; c++) {
+        const t = c / cols, x = last ? last[0].x + (p.x - last[0].x) * t : p.x, z = last ? last[0].z + (p.z - last[0].z) * t : p.z, up = last ? last[1] + (top - last[1]) * t : top, r = from + (run - from) * t;
+        const ragged = 0.16 * Math.sin(r * 1.7) + 0.13 * Math.sin(r * 4.3 + 1) + 0.1 * Math.sin(r * 9.1 + 2);
+        const put = (y: number, k: number[]) => { pos.push(x + nx, y, z + nz); uv.push(r / 3.2, y / 3.2); col.push(...k); };
+        put(side > 0 ? Road.SEA_Y - 3.5 : up - 1.2, side > 0 ? tide[0].slice(1) : [1, 1, 1]);
+        if (side > 0) for (const [h, ...k] of tide) put(Road.SEA_Y + h + ragged * Math.min(1, h * 1.6), k);
+        put(up, [1, 1, 1]);
+        if (n++) for (let j = 0; j < rows - 1; j++) {
+          const q = (n - 1) * rows + j, o = q - rows;
+          ix.push(...(side > 0 ? [o, o + 1, q, q, o + 1, q + 1] : [o, q, o + 1, q, q + 1, o + 1]));
+        }
+      }
     });
-    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(ix);
     geo.computeVertexNormals();
     // whichever way round the road runs, out is out
     const nn = geo.getAttribute('normal'), r = right(sA);
     if ((nn.getX(0) * r.x + nn.getZ(0) * r.z) * side < 0) { geo.setIndex(ix.map((_, i) => ix[i - (i % 3) + [0, 2, 1][i % 3]])); geo.computeVertexNormals(); }
-    const m = new THREE.Mesh(geo, M.surface('ashlar'));
+    const m = new THREE.Mesh(geo, M.surface('ashlar', { vertexColors: true }));
     m.castShadow = m.receiveShadow = true;
     add(new THREE.Group().add(m));
   }
@@ -1148,14 +1160,20 @@ function shore() {
   const posers: { scored: boolean }[] = [];
   const pr = rng(1432);
   for (let i = 0, s = sA + 3; s < sB - 12; i++, s += 6.5 + pr() * 3) {
-    const inRoad = i % 3 === 2;
+    const inRoad = i % 5 === 3;
     const u = inRoad ? 0.6 + pr() * 2.6 : edgeR(s) - 1.1 - pr() * 0.5;
     if (!inRoad && posers.length && Math.abs(((s - sA - 12) % 26) - 0) < 1.6) continue; // not on a bench
-    const t = G.crowd.tourist(s, u, 'influencer', 0, 'Influencer', 150);
+    const how = (['stick', 'pose', 'arm', 'vee', 'scroll'] as const)[i % 5], t = G.crowd.tourist(s, u, 'influencer', 0, 'Influencer', 150, how);
     // backs to the sea, phones out towards the road (and whatever's coming down it)
-    const f = right(s).multiplyScalar(-1).addScaledVector(forward(s), (pr() - 0.5) * 0.8);
+    const f = right(s).multiplyScalar(how === 'scroll' ? 0.4 : -1).addScaledVector(forward(s), how === 'pose' ? 2.2 : (pr() - 0.5) * 0.8);
     t.faceYaw = Math.atan2(-f.z, f.x);
     posers.push(t);
+    if (how === 'pose') {
+      // and a friend to take the picture
+      const o = G.crowd.tourist(s + 2.4, u - 0.35, 'influencer', 0, 'Influencer', 150, 'film'), b = forward(s).multiplyScalar(-1).addScaledVector(right(s), 0.12);
+      o.faceYaw = Math.atan2(-b.z, b.x);
+      posers.push(o);
+    }
   }
   const sunset = once(() => {
     G.scoring.award('SUNSET FILTER!', 1200, G.trolley.position.add(new THREE.Vector3(0, 2.5, 0)), true, 'influencers');
@@ -1215,29 +1233,33 @@ function endOfRoad() {
 
   // boulders tipped against the foot of the wall and the corner of the bluff
   const rr = rng(1914), at: [number, number, number][] = [];
-  for (let k = Road.SEA_S0 + 22; k < MARKS.end; k += 0.62) at.push([k, edgeR(k) + 1.0 + rr() ** 1.6 * 2.6, 0.42 + rr() * 0.6]);
+  for (let k = Road.SEA_S0 + 22; k < MARKS.end; k += 0.55) at.push([k + rr() * 0.8, edgeR(k) + 0.8 + rr() ** 1.5 * 3.4, 0.3 + rr() ** 1.8 * 0.95]);
   for (let k = 0; k < 26; k++) at.push([MARKS.end + 1.4 + rr() * 5, -(l + 1.5 - rr() * 5.5), 0.45 + rr() * 0.75]);
-  const rock = M.surface('crag', { uv: 2.6, vertexColors: true }), shape = [0, 1, 2, 3].map((k) => {
-    const b = new THREE.IcosahedronGeometry(1, 3), v = b.getAttribute('position');
+  const rock = M.surface('dressed', { uv: 1.3, vertexColors: true }), shape = [0, 1, 2, 3, 4, 5].map((k) => {
+    const b = new THREE.IcosahedronGeometry(1, mq(5, 3)), v = b.getAttribute('position');
     for (let i = 0; i < v.count; i++) {
       // knock flats off a ball until it's a block
       let d = 1;
       for (let q = 0; q < 11; q++) {
-        const a = Math.sin(q * 12.9 + k * 7.7) * 3.1, e = Math.sin(q * 4.1 + k * 3.3), c = Math.sqrt(1 - e * e), t = v.getX(i) * Math.cos(a) * c + v.getY(i) * e + v.getZ(i) * Math.sin(a) * c, f = 0.66 + 0.2 * Math.abs(Math.sin(q * 8.3 + k));
+        const a = Math.sin(q * 12.9 + k * 7.7) * 3.1, e = Math.sin(q * 4.1 + k * 3.3), c = Math.sqrt(1 - e * e), t = v.getX(i) * Math.cos(a) * c + v.getY(i) * e + v.getZ(i) * Math.sin(a) * c, f = 0.5 + 0.3 * Math.abs(Math.sin(q * 8.3 + k));
         if (t * d > f) d = f / t;
       }
-      v.setXYZ(i, v.getX(i) * d * 1.25, v.getY(i) * d * 0.85, v.getZ(i) * d);
+      // pitted and chipped, and split along the bed here and there
+      const X = v.getX(i) * d, Y = v.getY(i) * d, Z = v.getZ(i) * d, w = (h: number) => Math.sin(X * h + 1.3 * Math.sin(Y * h * 0.8 + k)) * Math.sin(Y * h * 1.1 + 1.1 * Math.sin(Z * h * 0.9)) * Math.sin(Z * h + 1.2 * Math.sin(X * h * 0.7 + 2));
+      const bed = Math.abs(((Y * 1.9 + 0.12 * Math.sin(X * 3 + k) + k * 0.37) % 1 + 1) % 1 - 0.5), g = 1 + 0.075 * w(3.1) + 0.045 * w(7.3) + 0.02 * w(15) - 0.05 * Math.max(0, 1 - bed * 14);
+      v.setXYZ(i, X * g * 1.3, Y * g * 0.95, Z * g);
     }
-    return crease(b, 24);
+    return crease(b, 38);
   });
   for (let n = 0; n < at.length; n += 40) {
     const bits = at.slice(n, n + 40).map(([k, u, size]) => {
-      const a = rr() * 6.28, b = shape[Math.floor(rr() * 4)].clone(), w = toWorld(k, u, 0), tone = 2.5 + rr() * 1.3;
+      const a = rr() * 6.28, b = shape[Math.floor(rr() * 6)].clone(), w = toWorld(k, u, 0), tone = 0.3 + rr() * 0.34, warm = rr() * 0.12;
       b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(w.x, Road.SEA_Y - 0.25 + rr() * 0.55 - (u - edgeR(k) - 1) * 0.12, w.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr() - 0.5, a, rr() - 0.5)), new THREE.Vector3(size, size, size)));
       const v = b.getAttribute('position'), c = new Float32Array(v.count * 3);
       for (let i = 0; i < v.count; i++) {
-        const wet = Math.min(1, Math.max(0, (v.getY(i) - Road.SEA_Y - 0.05) / 0.35)), m = tone * (0.32 + 0.68 * wet);
-        c.set([m * (0.92 + 0.08 * wet), m, m * (0.72 + 0.28 * wet)], i * 3);
+        // dry on top, olive with weed below that, black at the water
+        const y = v.getY(i) - Road.SEA_Y + 0.08 * Math.sin(v.getX(i) * 5) * Math.sin(v.getZ(i) * 5.7), dry = Math.min(1, Math.max(0, (y - 0.42) / 0.22)), weed = Math.min(1, Math.max(0, (y - 0.08) / 0.2)), m = tone * (0.24 + 0.24 * weed + 0.52 * dry);
+        c.set([m * (0.78 + 0.22 * dry + warm * dry), m * (0.94 + 0.02 * dry), m * (0.5 + 0.38 * dry - warm * dry * 0.5)], i * 3);
       }
       b.setAttribute('color', new THREE.BufferAttribute(c, 3));
       return planar(b, 1);

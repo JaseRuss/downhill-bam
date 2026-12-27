@@ -26,6 +26,8 @@ export interface VehicleSpec {
   seatZ?: number;
   /** What there is to hold on to, left hand then right. */
   hold: [V3, V3];
+  /** How far the hands are turned palm down to do it. */
+  over?: number;
   wheels: [number, number][];
   wheelR: number;
   wheelY: number;
@@ -258,6 +260,7 @@ const trolley: VehicleSpec = {
   riderCol: [-0.06, 1.06],
   seat: [0, 0, 0.25],
   hold: [[0.0, 0.775, 0.29], [0.0, 0.775, -0.29]],
+  over: 1.5,
   wheels: TROLLEY_WHEELS,
   wheelR: 0.09,
   wheelY: 0.06,
@@ -345,6 +348,7 @@ const scooter: VehicleSpec = {
   riderCol: [-0.15, 1.0],
   seat: [-0.2, 0.32, 0.1],
   hold: [[0.4, 1.125, 0.25], [0.4, 1.125, -0.25]],
+  over: 1.4,
   wheels: SCOOTER_WHEELS,
   wheelR: 0.13,
   wheelY: 0.12,

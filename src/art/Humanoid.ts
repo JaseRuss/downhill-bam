@@ -45,6 +45,8 @@ export interface Outfit {
   tights?: THREE.Material;
   /** Something will go on this head later (a helmet, a wizard's hat), so keep the hair out of its way. */
   covered?: boolean;
+  /** How far the left and right hands are closed: 0.7 hangs easy, 1.1 round a phone, 2.4 a fist round a stick. */
+  grip?: [number, number];
   /** A particular face or haircut from the wardrobe. */
   face?: string;
   cut?: string;
@@ -443,6 +445,56 @@ function tuckedIn(top: Piece, low: Piece): Piece {
   return w;
 }
 
+/** Closes the hands: each finger rolls up towards the palm, and the thumb comes over to meet them. */
+function closed(t: Piece, grip: [number, number]): Piece {
+  const pos = t.pos.slice(), nor = t.nor.slice(), knuckle = WRIST_Y - 0.083;
+  for (const side of [1, -1]) {
+    const much = side > 0 ? grip[0] : grip[1], bone = side > 0 ? EL_L : EL_R, hand: number[] = [];
+    let low = 9, zk = 0, n = 0, zt = 0, m = 0;
+    for (let i = 0; i < t.n; i++) if (t.slot[i] === S.skin && t.bone[i * 2] === bone && pos[i * 3 + 1] < WRIST_Y + 0.01) hand.push(i), (low = Math.min(low, pos[i * 3 + 1]));
+    for (const i of hand) {
+      if (Math.abs(pos[i * 3 + 1] - knuckle) < 0.02 && pos[i * 3] < 0.036) (zk += pos[i * 3 + 2]), n++;
+      if (pos[i * 3 + 1] < low + 0.02) (zt += pos[i * 3 + 2]), m++;
+    }
+    if (!n || !m) continue;
+    zk /= n;
+    zt /= m;
+    // in the hand's own terms: u towards the palm, d down along the fingers
+    const long = knuckle - low, tilt = ((zt - zk) * side) / (long - 0.01), len = long * Math.hypot(1, tilt), bend = Math.max(0.05, much);
+    // the thumb is whatever hangs separately from the rest, out in front
+    const cut = knuckle - 0.016, tip = new Map<number, number>(), spot = new Map<string, number>(), find = (a: number): number => { while (tip.get(a) !== a) a = tip.get(a)!; return a; };
+    for (const i of hand) if (pos[i * 3 + 1] < cut) {
+      const k = `${pos[i * 3].toFixed(4)},${pos[i * 3 + 1].toFixed(4)},${pos[i * 3 + 2].toFixed(4)}`, was = spot.get(k);
+      tip.set(i, was ?? i);
+      if (was === undefined) spot.set(k, i);
+    }
+    for (let i = 0; i < t.index.length; i += 3) {
+      const v = [t.index[i], t.index[i + 1], t.index[i + 2]].filter((a) => tip.has(a));
+      for (let j = 1; j < v.length; j++) { const a = find(v[0]), b = find(v[j]); if (a !== b) tip.set(a, b); }
+    }
+    const mean = new Map<number, [number, number]>();
+    for (const i of tip.keys()) { const g = find(i), e = mean.get(g) ?? [0, 0]; mean.set(g, [e[0] + pos[i * 3], e[1] + 1]); }
+    const thumbs = new Set([...mean].filter(([, [sum, k]]) => sum / k > 0.038).map(([g]) => g));
+    for (const i of hand) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], d = knuckle - y;
+      if (tip.has(i) ? thumbs.has(find(i)) : x > 0.036) {
+        const k = (much / 2.4) * smooth(WRIST_Y - 0.03, knuckle - 0.03, y);
+        pos[i * 3] -= 0.016 * k;
+        pos[i * 3 + 2] -= side * 0.02 * k;
+        continue;
+      }
+      if (d <= 0) continue;
+      const u = -(pos[i * 3 + 2] - zk) * side + tilt * d, s = d * Math.hypot(1, tilt), a = bend * Math.min(1.05, s / len), R = len / bend, ca = Math.cos(a), sa = Math.sin(a);
+      pos[i * 3 + 1] = knuckle - (R * sa - u * sa);
+      pos[i * 3 + 2] = zk - side * (R * (1 - ca) + u * ca);
+      const f = a + Math.atan(tilt), nu = -nor[i * 3 + 2] * side, nd = -nor[i * 3 + 1], cf = Math.cos(f), sf = Math.sin(f);
+      nor[i * 3 + 2] = -side * (nu * cf + nd * sf);
+      nor[i * 3 + 1] = nu * sf - nd * cf;
+    }
+  }
+  return { ...t, pos, nor };
+}
+
 const wholes = new Map<string, Piece>();
 /** Everything somebody has on, as one piece. */
 function wearing(o: Outfit, lod: 0 | 1): Piece {
@@ -459,7 +511,8 @@ function wearing(o: Outfit, lod: 0 | 1): Piece {
   }
   names.push(`${smart ? 'brogue' : 'trainer'}_${sex}`);
   const key = [...names, face, cut, !!o.beard && (face === 'hamish' ? 'big' : 'full'), covered, lod, Math.round(heft * 4)].join('|');
-  let w = wholes.get(key);
+  const grip = o.grip ?? [0.7, 0.7], held = `${key}|${grip.map((g) => g.toFixed(1))}`;
+  let w = wholes.get(held);
   if (w) return w;
   const ps = names.map((n) => piece(n, lod, heft));
   if (o.legs !== 'robe') ps[1] = tuckedIn(ps[0], ps[1]);
@@ -470,9 +523,15 @@ function wearing(o: Outfit, lod: 0 | 1): Piece {
     ps.push(covered ? hatHair(h) : h);
   }
   if (o.beard) ps.push(piece(face === 'hamish' ? 'beard_big' : 'beard_full', lod, 0, face));
-  w = join(ps);
+  w = closed(join(ps), grip);
+  // the foot of the neck, drawn in so it can't come through a collar when somebody turns their head
+  if (top !== 'tee') for (let i = 0; i < w.n; i++) if (w.slot[i] === S.skin && (w.bone[i * 2] === CHEST || w.bone[i * 2] === HEAD)) {
+    const k = 1 - 0.12 * smooth(1.462, 1.43, w.pos[i * 3 + 1]);
+    w.pos[i * 3] *= k;
+    w.pos[i * 3 + 2] *= k;
+  }
   w.key = key;
-  wholes.set(key, w);
+  wholes.set(held, w);
   return w;
 }
 
@@ -810,8 +869,9 @@ const [ma, mb] = [new THREE.Matrix4(), new THREE.Matrix4()];
 /**
  * Puts a hand somewhere: `at` is in the chest's own space (metres for this person, from the bottom
  * of the ribs), `hint` the way the elbow goes. Works the shoulder and the elbow out from that.
+ * `twist` turns the forearm over, palm and all.
  */
-export function reach(r: Rig, left: boolean, at: V3, hint: V3 = [-0.3, -1, left ? 0.5 : -0.5], palm = 0.07) {
+export function reach(r: Rig, left: boolean, at: V3, hint: V3 = [-0.3, -1, left ? 0.5 : -0.5], palm = 0.07, twist = 0) {
   const s = r.height / 1.75, sh = left ? r.shoulderL : r.shoulderR, el = left ? r.elbowL : r.elbowR, a = D.upperArm * s, b = (D.forearm + palm) * s;
   jt.set(...at).sub(sh.position);
   const d = Math.max(Math.abs(a - b) + 0.01, Math.min(a + b - 0.004, jt.length()));
@@ -827,6 +887,71 @@ export function reach(r: Rig, left: boolean, at: V3, hint: V3 = [-0.3, -1, left 
   mb.makeBasis(iw, iu, iz).transpose();
   sh.quaternion.setFromRotationMatrix(ma.multiply(mb));
   el.rotation.set(0, 0, e);
+  if (twist) el.quaternion.multiply(tq.setFromAxisAngle(UPY, twist));
+}
+/** Closes a hand round something that passes through `at`: the inside of the fist goes there, wherever that puts the wrist. */
+export function grasp(r: Rig, left: boolean, at: V3, hint: V3, twist = 0) {
+  const s = r.height / 1.75, sh = left ? r.shoulderL : r.shoulderR, el = left ? r.elbowL : r.elbowR, to: V3 = [...at];
+  for (let k = 0; k < 3; k++) {
+    reach(r, left, to, hint, 0.09, twist);
+    if (k === 2) break;
+    gp.set(0.004, -0.35, left ? -0.027 : 0.027).multiplyScalar(s).applyQuaternion(el.quaternion);
+    gp.y -= D.upperArm * s;
+    gp.applyQuaternion(sh.quaternion).add(sh.position);
+    to[0] += at[0] - gp.x;
+    to[1] += at[1] - gp.y;
+    to[2] += at[2] - gp.z;
+  }
+}
+const gp = new THREE.Vector3();
+
+/** How far to turn the hand over to look at what's in it. */
+const PALM_UP = 1.15;
+const tq = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0);
+
+/** Ways of being seen on the internet: phone at arm's length, on a stick, scrolling, filming, or striking a pose for somebody else. */
+export const SELFIES = ['arm', 'stick', 'scroll', 'film', 'pose', 'vee'] as const;
+export type Selfie = (typeof SELFIES)[number];
+export const GRIP: Record<Selfie, [number, number]> = { arm: [1, 1.9], vee: [1.2, 1.9], stick: [1, 2.5], scroll: [0.7, 1.1], film: [1.5, 1.5], pose: [0.9, 0.9] };
+export function poseSelfie(r: Rig, kind: Selfie, t = 0) {
+  const k = r.height / 1.75, sway = Math.sin(t * 0.7) * 0.015, tilt = Math.sin(t * 0.5) * 0.06;
+  // weight on the back leg, hip out
+  r.pelvis.rotation.x = -0.06;
+  r.chest.rotation.set(0.08, 0, 0);
+  r.hipL.rotation.set(0.05, 0, 0.16);
+  r.kneeL.rotation.z = -0.28;
+  r.hipR.rotation.set(0.07, 0, 0);
+  switch (kind) {
+    case 'arm':
+    case 'vee':
+      reach(r, false, [0.52 * k, (0.47 + sway) * k, -0.2 * k], [0.1, -1, -0.5], 0.08);
+      if (kind === 'vee') reach(r, true, [0.17 * k, 0.4 * k, 0.15 * k], [0.1, -1, 0.6], 0.08, -1.3);
+      else reach(r, true, [0.1 * k, -0.14 * k, 0.16 * k], [-0.6, 0.1, 1], 0.05);
+      r.head.rotation.set(0.12 + tilt, 0.3, 0.04);
+      break;
+    case 'stick':
+      reach(r, false, [0.42 * k, (0.3 + sway) * k, -0.16 * k], [0, -1, -0.4], 0.08);
+      reach(r, true, [0.08 * k, -0.13 * k, 0.17 * k], [-0.6, 0.1, 1], 0.05);
+      r.head.rotation.set(0.1 + tilt, 0.22, 0.12);
+      break;
+    case 'scroll':
+      poseIdle(r, 'phone', t, false);
+      break;
+    case 'film':
+      reach(r, false, [0.38 * k, (0.44 + sway) * k, -0.06 * k], [0.1, -1, -0.45], 0.07);
+      reach(r, true, [0.37 * k, (0.42 + sway) * k, 0.05 * k], [0.1, -1, 0.45], 0.07);
+      r.head.rotation.set(0.02, 0, 0);
+      break;
+    case 'pose': {
+      // a hand behind the head, a hand on the hip, chin to the shoulder
+      const a = Math.floor(t * 0.4) % 2;
+      reach(r, false, a ? [-0.03 * k, 0.5 * k, -0.13 * k] : [0.06 * k, -0.13 * k, -0.17 * k], a ? [0.3, 0.6, -1] : [-0.6, 0.1, -1], 0.05);
+      reach(r, true, [0.06 * k, -0.13 * k, 0.17 * k], [-0.6, 0.1, 1], 0.05);
+      r.chest.rotation.set(0.1, 0.18, -0.02);
+      r.head.rotation.set(0.12 + tilt, -0.25, 0.1);
+      break;
+    }
+  }
 }
 
 /** What somebody who's just standing about does with themselves. */
@@ -857,7 +982,7 @@ export function poseIdle(r: Rig, kind: Idle, t = 0, left = false) {
       eb.rotation.set(0, 0, 1.52);
       break;
     case 'phone':
-      reach(r, left, [0.27, 0.14, m * 0.06], [-0.4, -1, m * 0.35]);
+      reach(r, left, [0.27, 0.14, m * 0.06], [-0.4, -1, m * 0.35], 0.07, m * PALM_UP);
       r.head.rotation.set(0, -m * 0.08, -0.42 + 0.03 * Math.sin(t * 0.5));
       break;
     case 'point': {

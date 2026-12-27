@@ -170,7 +170,7 @@ export function wand(r: Rig) {
     p.add(lathe([[0.0001, 0], [0.012, 0.004], [0.014, 0.05], [0.009, 0.1], [0.011, 0.11], [0.008, 0.12], [0.004, 0.37], [0.0001, 0.375]]), color(0x5a3a22, 0.6));
     return p.build();
   });
-  g.position.set(0.02, -0.31, 0);
+  g.position.set(-0.03, -0.35, 0.026);
   g.rotation.z = -1.3;
   return inHand(r, g);
 }
@@ -262,7 +262,7 @@ export function lantern(r: Rig) {
     p.add(torus(0.03, 0.005, 10, 4), iron, [0, 0.03, 0]);
     return p.build();
   });
-  g.position.y = -0.4;
+  g.position.set(0, -0.385, 0.026);
   return inHand(r, g);
 }
 
@@ -377,23 +377,39 @@ export function songbook(r: Rig) {
   return g;
 }
 
-export function phone(r: Rig, stick: boolean) {
+export function phone(r: Rig, stick: boolean, palm = false) {
+  if (palm) {
+    // lying in the hand, screen up, thumb over the edge of it
+    const g = model('phone|palm', () => {
+      const p = new Parts();
+      p.add(rbox(0.074, 0.152, 0.009, 0.004, 2), color(0x101012, 0.35), [0.012, -0.35, 0.034]);
+      return p.build();
+    });
+    const lit = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.14), new THREE.MeshBasicMaterial({ color: 0x8fa9c4 }));
+    lit.position.set(0.012, -0.35, 0.0392);
+    g.add(lit);
+    inHand(r, g);
+    return lit;
+  }
   const len = stick ? 0.75 : 0.02;
   const g = model(`phone|${stick}`, () => {
     const p = new Parts();
     const black = color(0x101012, 0.35);
     if (stick) {
-      p.add(cyl(0.013, 0.014, 0.12, 8), color(0x1a1a1a, 0.8), [0, -0.33, 0]);
-      p.add(cyl(0.007, 0.008, len, 6), M.steel(), [0, -0.33 - len / 2, 0]);
-      p.add(rbox(0.09, 0.02, 0.024, 0.006, 1), black, [0, -0.33 - len + 0.004, 0]);
+      p.add(cyl(0.013, 0.014, 0.13, 8), color(0x1a1a1a, 0.8));
+      p.add(cyl(0.007, 0.008, len, 6), M.steel(), [0, -len / 2, 0]);
+      p.add(rbox(0.09, 0.02, 0.024, 0.006, 1), black, [0, -len + 0.004, 0]);
     }
     // the phone lies across the end, screen back towards its owner
-    p.add(rbox(0.075, 0.012, 0.15, 0.005, 1), black, [0, -0.33 - len, 0]);
-    p.add(cyl(0.011, 0.011, 0.004, 8), color(0x30343a, 0.2, 0.6), [0.02, -0.338 - len, 0.05]);
+    p.add(rbox(0.075, 0.011, 0.152, 0.005, 1), black, [0, -len, 0]);
+    p.add(cyl(0.011, 0.011, 0.004, 8), color(0x30343a, 0.2, 0.6), [0.02, -0.008 - len, 0.05]);
     return p.build();
   });
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.136), new THREE.MeshBasicMaterial({ color: 0x223344 }));
-  flash.position.set(0, -0.33 - len + 0.0065, 0);
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.138), new THREE.MeshBasicMaterial({ color: 0x223344 }));
+  // a stick comes out past the thumb; a phone on its own stands up out of the fingers
+  g.position.set(stick ? 0.0 : 0.035, -0.35, 0.026);
+  if (stick) g.rotation.z = 0.75;
+  flash.position.set(0, -len + 0.006, 0);
   flash.rotation.x = -Math.PI / 2;
   g.add(flash);
   inHand(r, g);

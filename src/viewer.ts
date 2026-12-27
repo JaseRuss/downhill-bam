@@ -363,6 +363,14 @@ const MODELS: Record<string, () => void> = {
     const r = rng(5);
     H.IDLES.forEach((k, i) => person(H.touristOutfit(r), (i - 3.5) * 0.95, (rg) => H.poseIdle(rg, k, i * 1.7, i % 2 === 0)));
   },
+  selfies: () => {
+    const r = rng(5);
+    H.SELFIES.forEach((k, i) => { const p = person({ ...H.influencerOutfit(r), grip: H.GRIP[k] }, (i - 3) * 0.95, (rg) => H.poseSelfie(rg, k, 1)); A.shades(p); if (k !== 'pose') A.phone(p, k === 'stick', k === 'scroll'); });
+    const c = person({ ...H.touristOutfit(r), grip: [1.6, 1.9] }, 3 * 0.95), k = c.height / 1.75;
+    H.reach(c, false, [0.17 * k, 0.46 * k, -0.07 * k], [0.1, -1, -0.55], 0.08);
+    H.reach(c, true, [0.2 * k, 0.4 * k, 0.03 * k], [0.1, -1, 0.5], 0.08);
+    A.camera(c, true);
+  },
   hats: () => {
     const styles: H.HatStyle[] = ['tam', 'bucket', 'cap', 'feather', 'top', 'beret', 'santa', 'bobble'];
     styles.forEach((st, i) => {

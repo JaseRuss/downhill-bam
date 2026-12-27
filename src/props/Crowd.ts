@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { color } from '../art/Materials';
 import { ball, cyl, fullNormals, loft, model, Parts, q, rbox, slimNormals } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
-import { bakeFigure, buildHuman, emptyWardrobe, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
+import { bakeFigure, buildHuman, emptyWardrobe, GRIP, Idle, IDLES, poseIdle, poseSelfie, Selfie, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
 import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
 export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman' | 'vendor';
@@ -56,9 +56,12 @@ export class Tourist implements Entity {
   private lod: THREE.Group | null = null;
   private lodOff = false;
 
-  constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0) {
+  constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0, private selfie: Selfie = 'arm') {
     const fan = type === 'hearts' || type === 'hibs';
     const outfit = type === 'workie' ? workerOutfit(0xd6e420, Math.random) : type === 'warden' ? workerOutfit(0xd8e82a, Math.random) : type === 'doorman' ? doormanOutfit(Math.random) : type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
+    // what the hands are holding
+    outfit.grip = type === 'influencer' ? GRIP[selfie] : type === 'cyclist' ? [2.4, 2.4] : type === 'piper' ? [1.5, 1.5] : type === 'ghost' ? [0.8, 2.5] : type === 'wizard' ? [0.8, 2.4] : type === 'caroller' ? [1.3, 1.3]
+      : fan ? [2.7, 2.7] : type !== 'tourist' ? undefined : this.photographer ? [1.9, 1.6] : this.idle === 'phone' ? [0.7, 1.1] : undefined;
     this.rig = buildHuman(outfit);
     this.half = this.rig.height / 2;
     const p = toWorld(s, u, this.half + yOff + 0.03);
@@ -123,13 +126,12 @@ export class Tourist implements Entity {
       }
     } else if (this.type === 'influencer') {
       shades(r);
-      // a phone held out at arm's length, on a selfie stick half the time
-      this.flash = phone(r, Math.random() < 0.5);
+      if (this.selfie !== 'pose') this.flash = phone(r, this.selfie === 'stick', this.selfie === 'scroll');
     } else if (this.type === 'hearts' || this.type === 'hibs') {
       // a two-colour bar scarf round the neck
       scarf(r, this.type === 'hearts' ? '#7a1f3d' : '#0b6b3a', '#f2f2f2', 1);
     } else if (this.type === 'tourist') {
-      if (this.idle === 'phone' && !this.photographer) (this.lefty = false), phone(r, false);
+      if (this.idle === 'phone' && !this.photographer) (this.lefty = false), phone(r, false, true);
       else if (this.photographer || Math.random() < 0.3) camera(r, this.photographer);
       if (Math.random() < 0.12 && r.outfit.top !== 'coat') bumbag(r, [0x31508a, 0x1c1c20, 0x8a2f3a][Math.floor(Math.random() * 3)]);
       if (XMAS && (Math.random() < 0.5 || (r.outfit.top === 'coat' && r.outfit.sex === 'f'))) {
@@ -394,14 +396,9 @@ export class Tourist implements Entity {
       rig.elbowR.rotation.z = 0.5 + Math.max(0, Math.sin(ph * 2.3)) * 0.6;
       rig.head.rotation.z = 0.08;
     } else if (this.type === 'influencer') {
-      // arm out holding the phone up, peace sign, head tilted for the good side
-      rig.shoulderR.rotation.set(0.45, 0, 2.35 + Math.sin(this.bob * 0.7 + this.seed) * 0.08);
-      rig.elbowR.rotation.z = 0.12;
-      rig.shoulderL.rotation.set(-0.25, 0, 1.15);
-      rig.elbowL.rotation.z = 2.1;
-      rig.head.rotation.set(0.18 + Math.sin(this.bob * 0.5 + this.seed) * 0.08, 0, 0.12);
+      poseSelfie(rig, this.selfie, this.bob + this.seed);
       this.flashT -= dt;
-      if (this.flash) {
+      if (this.flash && this.selfie !== 'scroll') {
         const m = this.flash.material as THREE.MeshBasicMaterial;
         if (this.flashT < 0) {
           m.color.setHex(0xffffff);
@@ -706,10 +703,10 @@ export class Crowd {
   tourists: Tourist[] = [];
   flocks: Flock[] = [];
 
-  tourist(s: number, u: number, type: TouristKind = 'tourist', yOff = 0, labelIn?: string, ptsIn?: number) {
+  tourist(s: number, u: number, type: TouristKind = 'tourist', yOff = 0, labelIn?: string, ptsIn?: number, selfie?: Selfie) {
     const label = labelIn ?? (type === 'ghost' ? 'Ghost Tour Guide' : type === 'mime' ? 'Mime Bowled' : type === 'piper' ? 'Bagpiper Bowled' : 'Tourist Bowled');
     const pts = ptsIn ?? (type === 'piper' ? 900 : type === 'ghost' ? 300 : type === 'mime' ? 400 : 150);
-    const t = new Tourist(s, u, type, label, pts, yOff);
+    const t = new Tourist(s, u, type, label, pts, yOff, selfie);
     this.tourists.push(t);
     return t;
   }
