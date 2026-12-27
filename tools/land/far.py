@@ -21,6 +21,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import split
 from shapely.strtree import STRtree
 from scipy.ndimage import gaussian_filter, map_coordinates, median_filter
+from marks import MARKS
 from warp import Warp
 
 REF, ROUTE, OUT = sys.argv[1:4]
@@ -227,6 +228,10 @@ def main(course, scan, blds, tree, polys):
     rock = np.array([(e, n) for e, n in w.castle.FOOT]) + [324000, 672000]
     fort = Polygon(rock)
     idx = np.array([b for b in idx if not fort.contains(Point(*cen[b]))])
+    # so are the landmarks in src/art/Skyline.ts: keep their ground clear
+    for e, n, _, clear, where in MARKS.values():
+        if clear and where in ('both', course):
+            idx = idx[np.hypot(*(np.array([cen[b] for b in idx]) - (e + 324000, n + 672000)).T) > clear]
     # room to be kept: the street and the houses along it, side streets and theirs
     keep = [LineString(np.stack([c[:, 2], c[:, 1]], -1)).buffer(0.1)]
     taken, boxes, out, bid = [], [], [], 0

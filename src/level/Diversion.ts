@@ -21,6 +21,7 @@ import {
 } from '../world/Road';
 import type { Look } from '../world/StreetMap';
 import { buildTown, rails, Reserved } from '../city/Town';
+import { academy, gallery } from '../city/Monuments';
 import { staticBox } from './Buildings';
 import * as SP from './SetPieces';
 import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
@@ -594,7 +595,7 @@ function tram() {
 
 /** The Christmas market on the gardens pavement, and the big wheel that breaks loose. */
 function christmasMarket() {
-  const mA = MARKS.princes + 250; // on the garden pavement, just east of the Mound
+  const mA = MARKS.princes + 268; // on the garden pavement, just past the galleries
   if (!on(mA)) return;
   const kinds: ['fudge' | 'scarf' | 'haggis', string, [string, string]][] = [
     ['fudge', 'GLÜHWEIN', ['#8e1c1c', '#f4ecd8']],
@@ -1229,8 +1230,15 @@ export function buildDiversion(tier: number): Level {
     walls: [
       { side: 1, s0: m.westport + 5, s1: Math.min(sTo, m.lothianbend + 12), h: 1.5, drop: 1 }, // under the crags
       { side: 1, s0: m.lothianbend + 12, s1: Math.min(sTo, m.princes - 1), h: 0.75, rail: 1.15, drop: 1, piers: 11, stone: 'buff' }, // St Cuthbert's
-      { side: 1, s0: m.princes - 1, s1: Math.min(sTo, m.princes + 354), h: 0.32, rail: 1.15, drop: 2.4, stone: 'buff', mat: 'ashlar' }, // the gardens
+      { side: 1, s0: m.princes - 1, s1: Math.min(sTo, m.princes + 246), h: 0.32, rail: 1.15, drop: 2.4, stone: 'buff', mat: 'ashlar' }, // the gardens
+      { side: 1, s0: m.princes + 266, s1: Math.min(sTo, m.princes + 354), h: 0.32, rail: 1.15, drop: 4.5, stone: 'buff', mat: 'ashlar' }, // and the ones past the Mound
     ],
+    bare: ['THE MOUND', 'WAVERLEY BRIDGE'],
+    also: (city) => {
+      if (!on(m.princes + 240)) return;
+      academy(city, m.princes + 247, m.princes + 264.5, 15.4);
+      gallery(city, m.princes + 243, m.princes + 262, 50, 32.3);
+    },
   });
   rails(-4, Road.WALL_S1, [-1]);
   rails(-4, Math.min(Road.WALL_S1, Road.SEA_S0), [1]);
@@ -1304,7 +1312,7 @@ export function buildDiversion(tier: number): Level {
       [bA - 1, bB + 1],
       [m.grassmarket + 18, m.grassmarket + 50],
       [Road.ENGINE_S - 3, Road.ENGINE_S + 3],
-      [m.princes + 246, m.princes + 308],
+      [m.princes + 245, m.princes + 326],
       [m.leithwalk + 18, m.foot - 18],
       [m.foot, m.foot + 16],
       [m.end - 22, m.end + 10],

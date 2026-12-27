@@ -1,3 +1,4 @@
+import { land, landAt } from './world/Country';
 import * as THREE from 'three';
 import { G } from './ctx';
 import * as Road from './world/Road';
@@ -11,6 +12,8 @@ import { VEHICLE_ORDER } from './vehicle/Vehicles';
  */
 export function installDebug(game: any) {
   const w = window as any;
+  w.landAt = landAt;
+  w.landData = land;
   w.PLAN = PLAN;
   /** Step n frames by hand (pauses the live loop); only the last one is drawn. */
   const F = (n = 1) => {

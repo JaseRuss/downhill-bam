@@ -308,15 +308,17 @@ static void trace(V d, float jit, float *out) {
         jl = jl + .618034f - floorf(jl + .618034f);
         float h = clamp((sqrtf(p.x * p.x + (p.y + RE) * (p.y + RE) + p.z * p.z) - RE - C0) / (C1 - C0), 0, 1);
         float step = expf(-q * SIG * dt);
-        V L = add(mul(ambTop, .40f + .85f * h), mul(ambBot, (1 - h) * AMB));
-        L = mul(L, 1 / (4 * M_PI) * 4.2f * mixf(1.15f, .62f, q));
+        /* at dusk the sky is all the light there is: let the billows shade each other from it */
+        float sky = DUSKY ? .22f + 1.25f * expf(-shade(p, v(.25f, .96f, .1f), .55f, jl) * .11f) : 1;
+        V L = add(mul(ambTop, (.40f + .85f * h) * sky), mul(ambBot, (1 - h) * AMB));
+        L = mul(L, 1 / (4 * M_PI) * 4.2f * mixf(DUSKY ? .50f : 1.15f, DUSKY ? .56f : .62f, q));
         if (!DUSKY) L = add(L, mul(sunAt, lit(shade(p, SUN, 1.6f, jl), cs, q)));
         else {
-          L = add(L, mul(moonAt, lit(shade(p, MOON, 1.6f, jl), cm, q)));
+          L = add(L, mul(moonAt, mixf(.25f, 1.f, q) * lit(shade(p, MOON, 1.6f, jl), cm, q)));
           /* the last of the sun comes in almost level and catches the undersides in the west */
           V low = norm(v(SUN.x, -.05f, SUN.z));
           float far = sstep(-6, 34, p.x * low.x + p.z * low.z);
-          L = add(L, mul(sunAt, .6f * far * far * lit(shade(p, low, 2.5f, jl) * .6f, dot(d, low), q)));
+          L = add(L, mul(sunAt, 1.05f * far * mixf(.4f, 1.f, q) * lit(shade(p, low, 2.5f, jl) * .6f, dot(d, low), q)));
         }
         sum = add(sum, mul(L, Tr * (1 - step)));
         w += Tr * (1 - step);

@@ -346,8 +346,17 @@ export function farMaterial() {
             c = mix(vec3(0.085, 0.090, 0.098), vec3(0.125, 0.120, 0.115), tone) * mix(vec3(1.0), sl, 0.8) * (0.75 + 0.5 * big.b);
             c = mix(c, vec3(0.10, 0.105, 0.055), smoothstep(0.60, 0.80, big.a * 0.5 + big.g * 0.5) * 0.5);
             farRough = 0.62;
-          } else if (kind > 2.5 && kind < 3.5) c = trim * (0.72 + 0.4 * big.r);
-          else if (kind > 3.5 && kind < 4.5) { c = vec3(0.155, 0.160, 0.165) * (0.7 + 0.6 * big.r); farRough = 0.7; }
+            if (look > 2.5 && look < 3.5 && tone > 0.9) c = vec3(0.30, 0.112, 0.062) * mix(vec3(1.0), sl, 0.7) * (0.7 + 0.6 * big.b);
+            if (look > 6.5) {
+              // station glass: bars every metre and a bit, panes gone green
+              vec2 w = fwidth(vM) + 1e-4, q = abs(fract(vM / vec2(1.3, 2.6)) - 0.5) * vec2(1.3, 2.6);
+              float bar = clamp((0.09 - (0.65 - q.x)) / w.x + 0.5, 0.0, min(1.0, 0.18 / w.x));
+              c = mix(vec3(0.115, 0.135, 0.130) * (0.6 + 0.8 * big.r), vec3(0.30, 0.31, 0.30), bar * 0.8);
+              farRough = mix(0.22, 0.6, bar);
+              ${XMAS ? 'farGlow += vec3(1.0, 0.72, 0.42) * 0.16 * (1.0 - bar) * (0.5 + big.b);' : ''}
+            }
+          } else if (kind > 2.5 && kind < 3.5) c = (look > 2.5 && look < 3.5 && tone > 0.9 ? vec3(0.27, 0.060, 0.045) : trim) * (0.72 + 0.4 * big.r);
+          else if (kind > 3.5 && kind < 4.5) { c = (tone > 0.9 ? vec3(0.125, 0.205, 0.170) : vec3(0.155, 0.160, 0.165)) * (0.7 + 0.6 * big.r); farRough = 0.7; }
           else if (kind > 6.5) c = vec3(0.010, 0.009, 0.008);
           else if (kind > 5.5) {
             // a window put in by hand: vM from its middle; vBay is its width and height, and how many panes across and up

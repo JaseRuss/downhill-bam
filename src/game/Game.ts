@@ -1,5 +1,6 @@
 import { buildFar } from '../city/FarCity';
 import { buildCastle } from '../art/Castle';
+import { buildSkyline } from '../art/Skyline';
 import { breathe } from '../art/Trees';
 import { Forest, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
@@ -313,7 +314,7 @@ export class Game {
     const solid = (o: THREE.Mesh) => !(o.material as THREE.Material).transparent && !o.userData.near;
     const town = this.fogged.filter(solid);
     // the rest of the city, wherever there's nothing in the way, and then trees round all of it
-    const far = buildFar(this.scene, this.light.survey(this.scene, town, box), buildCastle)?.children ?? [];
+    const far = buildFar(this.scene, this.light.survey(this.scene, town, box), (M) => { buildCastle(M); buildSkyline(M); })?.children ?? [];
     this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, [...town, ...far], box)), ...planted]);
     const canopy = this.forest.canopy();
     this.scene.add(this.forest.group, canopy);

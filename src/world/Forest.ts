@@ -2,12 +2,23 @@ import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
 import { KINDS, farTreeMaterial, photographTrees, treeMaterial, treeShape, treeUniforms } from '../art/Trees';
 import { land, landAt } from './Country';
-import { edge, toRoad } from './Road';
+import { baseH, COURSE, edge, MARKS, toRoad } from './Road';
 
 export interface Tree { x: number; y: number; z: number; h: number; kind: number; yaw: number; warm: number; light: number }
 
 /** Trees somebody's put in on purpose, along the street. */
 export const planted: Tree[] = [];
+
+/**
+ * How high a tree may stand here before it spoils a view: along the gardens you look over the tops of
+ * them to the castle and the Old Town, but for the odd clump left to frame it.
+ */
+function clear(s: number, u: number) {
+  if (COURSE !== 'diversion' || !MARKS.princes || u < 0) return 99;
+  const d = s - MARKS.princes;
+  if (d < 14 || d > 246 || (d > 96 && d < 112) || (d > 178 && d < 190)) return 99;
+  return u < 95 ? baseH(s) + 1.7 + Math.max(0, u - 10) * 0.105 : 99;
+}
 
 /** The ones really growing there, less any that would come up through something. */
 export function realTrees(top: (x: number, z: number, wide?: number) => number): Tree[] {
@@ -19,7 +30,12 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
     const y = landAt(x, z), r = toRoad(x, z), d = Math.abs(r.u) - edge(r.s, r.u < 0 ? -1 : 1);
     if (y < L.sea + 1 || top(x, z, 1.8) > y + 0.6) continue;
     // everything off the street is drawn smaller, as if it were further away, which it ought to be
-    const h = tall * (0.45 + 0.42 * Math.exp(-Math.max(0, d - 4) / 22)) * (0.9 + 0.2 * rnd(i, 1));
+    let h = tall * (0.45 + 0.42 * Math.exp(-Math.max(0, d - 4) / 22)) * (0.9 + 0.2 * rnd(i, 1));
+    const top_ = clear(r.s, r.u) + rnd(i, 8) * 1.3 - 0.4 - y;
+    if (h > top_) {
+      if (top_ < 2.2 || (h > top_ * 1.7 && rnd(i, 9) < 0.45)) continue;
+      h = top_;
+    }
     // they grow in company
     const near = rnd(Math.floor(x / 23) * 57 + Math.floor(z / 23), 2), a = (near * 0.6 + rnd(i, 3) * 0.4) * 4;
     const kind = green ? (tall > 9 && rnd(i, 4) < 0.6 ? 5 : 4) : Math.min(3, Math.floor(a));

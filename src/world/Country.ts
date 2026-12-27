@@ -133,10 +133,10 @@ function triangles(L: Land) {
   return out;
 }
 
-const coverUniforms = { uCover: { value: null as THREE.Texture | null }, uCoverBox: { value: new THREE.Vector4() }, uTurf: { value: null as THREE.Texture | null }, uTurfN: { value: null as THREE.Texture | null }, uCrag: { value: null as THREE.Texture | null }, uCragN: { value: null as THREE.Texture | null }, uLandN: { value: null as THREE.Texture | null }, uLandBox: { value: new THREE.Vector4() } };
+const coverUniforms = { uCover: { value: null as THREE.Texture | null }, uCoverBox: { value: new THREE.Vector4() }, uTurf: { value: null as THREE.Texture | null }, uTurfN: { value: null as THREE.Texture | null }, uCrag: { value: null as THREE.Texture | null }, uCragN: { value: null as THREE.Texture | null }, uLandN: { value: null as THREE.Texture | null }, uPave: { value: null as THREE.Texture | null }, uLandBox: { value: new THREE.Vector4() } };
 
 const LAND_PARS = /* glsl */ `
-uniform sampler2D uCover, uTurf, uTurfN, uCrag, uCragN, uLandN;
+uniform sampler2D uCover, uTurf, uTurfN, uCrag, uCragN, uLandN, uPave;
 uniform vec4 uCoverBox, uLandBox;
 #ifdef CRAG
   varying float vNook;
@@ -153,9 +153,13 @@ const LAND = /* glsl */ `
   #ifdef HORIZON
     // fields, woods and heather, miles away
     vec4 f1 = texture2D(uNoise, lp * 0.0016), f2 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * lp * 0.0061);
-    vec3 far = mix(vec3(0.105, 0.125, 0.045), vec3(0.17, 0.155, 0.075), smoothstep(0.45, 0.6, f2.r));
-    far = mix(far, vec3(0.035, 0.055, 0.025), smoothstep(0.56, 0.64, f1.b * 0.5 + f2.g * 0.5));
-    far = mix(far, vec3(0.115, 0.085, 0.055), smoothstep(60.0, 130.0, vWinP.y + f2.r * 40.0));
+    vec3 far = mix(vec3(0.085, 0.108, 0.038), vec3(0.150, 0.142, 0.068), smoothstep(0.45, 0.6, f2.r));
+    far = mix(far, vec3(0.026, 0.044, 0.020), smoothstep(0.55, 0.62, f1.b * 0.5 + f2.g * 0.5));
+    // rough grazing and heather higher up, scree and crag where it's steep, and the odd cloud's shadow over all of it
+    vec3 moor = mix(vec3(0.072, 0.080, 0.036), vec3(0.070, 0.050, 0.042), smoothstep(0.44, 0.6, f2.b * 0.6 + f1.g * 0.4));
+    far = mix(far, moor, smoothstep(45.0, 105.0, vWinP.y + f2.r * 40.0));
+    far = mix(far, vec3(0.062, 0.058, 0.052) * (0.7 + 0.7 * f2.a), smoothstep(0.80, 0.64, gn.y + (f2.g - 0.5) * 0.14));
+    far *= 0.62 + 0.62 * smoothstep(0.36, 0.56, f1.r);
     diffuseColor.rgb = far;
     landN = gn;
     landR = 0.95;
@@ -176,11 +180,15 @@ const LAND = /* glsl */ `
   // under the trees and bushes: leaf mould, ivy, bare earth
   vec3 floorC = mix(vec3(0.050, 0.044, 0.026), vec3(0.036, 0.058, 0.020), smoothstep(0.42, 0.62, n2.g)) * (0.6 + 0.9 * n3.r);
   grass = mix(grass, floorC, cov.g * 0.85);
-  vec3 town = vec3(0.135, 0.128, 0.118) * (0.75 + 0.5 * n2.r) * (0.85 + 0.3 * n3.r);
-  float green = smoothstep(0.35, 0.65, cov.r + (n3.b - 0.5) * 0.22);
+  // tarmac, swept and unswept
+  vec3 tar = (texture2D(uPave, lp / 2.56).rgb * 0.55 + texture2D(uPave, mat2(0.8, 0.6, -0.6, 0.8) * lp / 7.3).rgb * 0.45) / 0.104;
+  vec3 town = vec3(0.112, 0.108, 0.101) * tar * (0.70 + 0.6 * n2.r);
+  float soft = 0.045 + 0.0009 * dist, green = smoothstep(0.5 - soft, 0.5 + soft, cov.r + (n3.b - 0.5) * 0.13);
+  float path = smoothstep(0.5 - soft, 0.5 + soft, cov.b + (n3.r - 0.5) * 0.05);
+  // the turf's worn, and the soil shows, where the two meet
+  grass = mix(grass, vec3(0.088, 0.070, 0.044) * (0.6 + 0.8 * n3.r), 0.75 * smoothstep(0.16, 0.0, abs(cov.b - 0.40 + (n3.g - 0.5) * 0.16)) + 0.5 * smoothstep(0.20, 0.0, cov.r - 0.52 + (n3.g - 0.5) * 0.2));
   diffuseColor.rgb = mix(town, grass, green);
-  float path = smoothstep(0.38, 0.62, cov.b + (n3.r - 0.5) * 0.1);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.215, 0.200, 0.180) * (0.86 + 0.28 * n3.r) * (0.9 + 0.2 * n2.g), path * 0.92);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.150, 0.142, 0.130) * tar * (0.86 + 0.28 * n2.g), path);
   green *= 1.0 - path;
   vec3 t2 = vec3(tn.xy * 2.0 - 1.0, 0.0);
   float fine = 1.0 - smoothstep(12.0, 60.0, dist);
@@ -288,6 +296,7 @@ export function buildCountry(scene: THREE.Scene) {
   const wide = 1024 * 1.5;
   coverUniforms.uCoverBox.value.set(L.x0, L.z0, 1 / wide, 1 / wide);
   const T = surf('turf'), C = surf('crag');
+  coverUniforms.uPave.value = surf('asphalt')?.map ?? null;
   if (T && C) {
     coverUniforms.uTurf.value = T.map;
     coverUniforms.uTurfN.value = T.nr;

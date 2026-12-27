@@ -47,6 +47,10 @@ export interface TownOpts {
   terraces?: (Reserved & { depth: number; look: Look; names?: readonly string[] })[];
   /** Walls and railings where nothing's built. */
   walls?: WallSpec[];
+  /** Side streets with nothing up them on one side or both: open ground. */
+  bare?: readonly string[];
+  /** Anything else to be built of the same stuff. */
+  also?: (city: City) => void;
 }
 export interface Special {
   name?: string;
@@ -396,7 +400,7 @@ export function buildTown(o: TownOpts) {
 
   // ---------------------------------------------------------------- up the side streets
   for (const st of STREETS) {
-    if (st.mA > o.to) continue;
+    if (st.mA > o.to || o.bare?.includes(st.name)) continue;
     const look = st.look ?? 'oldtown', sty = STYLES[look], g = streetGnd(st);
     for (const vs of [-1, 1] as const) {
       const r = rng(Math.round(st.s * 11) + vs * 5 + 77);
@@ -456,6 +460,7 @@ export function buildTown(o: TownOpts) {
   }
   closeStreets(city, o.from, o.to);
   for (const w of o.walls ?? []) boundary(city, w);
+  o.also?.(city);
   const { meshes, tris } = city.build(cityMaterial);
   addBaked(meshes);
   return { lands: infos.length, tris, meshes: meshes.length, decks };

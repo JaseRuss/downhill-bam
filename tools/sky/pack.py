@@ -57,11 +57,50 @@ def light(c, name):
             "glow": [round(float(v), 4) for v in np.maximum(r[0] + r[1], .01)], "power": p, "up": [round(float(v), 4) for v in irr]}
 
 
+def tidy(a):
+    """Rub out the odd stray puff: a small round cloud on its own in the blue looks like a mistake."""
+    from scipy import ndimage as ndi
+    q = 4
+    c = a[::q, ::q]
+    m = c[..., 0] / np.maximum(c[..., 2], 1e-6) > .62
+    lab, n = ndi.label(m)
+    size = ndi.sum(m, lab, range(1, n + 1))
+    big = np.isin(lab, np.nonzero(size > 420)[0] + 1)
+    away = ndi.distance_transform_edt(~big)
+    out = np.zeros_like(m)
+    for i, (ys, xs) in enumerate(ndi.find_objects(lab)):
+        if size[i] > 420 or size[i] < 12 or ys.start < 40:
+            continue
+        e = (1 - (ys.start + ys.stop) / 2 / m.shape[0]) * 90
+        fill = size[i] / ((ys.stop - ys.start) * (xs.stop - xs.start))
+        if e > 9 and fill > .5 and away[ys, xs][lab[ys, xs] == i + 1].min() > 9:
+            out |= lab == i + 1
+    print("stray puffs rubbed out:", ndi.label(out)[1])
+    hole = ndi.binary_dilation(out, iterations=5)
+    k = np.kron(hole, np.ones((q, q), bool))
+    w = (~k).astype(np.float32)
+    s = 26
+    ys, xs = np.nonzero(k)
+    for lo, hi in [(sl[0], sl[1]) for sl in ndi.find_objects(ndi.label(k)[0])]:
+        y0, y1, x0, x1 = max(0, lo.start - 90), min(a.shape[0], lo.stop + 90), max(0, hi.start - 90), min(a.shape[1], hi.stop + 90)
+        ww = w[y0:y1, x0:x1]
+        d = ndi.gaussian_filter(ww, s) + 1e-6
+        soft = ndi.gaussian_filter(1 - ww, 7)
+        for ch in range(3):
+            v = a[y0:y1, x0:x1, ch]
+            f = ndi.gaussian_filter(v * ww, s) / d
+            t = np.clip(soft * 2.2, 0, 1)
+            a[y0:y1, x0:x1, ch] = v * (1 - t) + f * t
+    return a
+
+
 def main():
     day, dusk, w, out, ts = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5]
     data = {}
     for name, f in (("day", day), ("dusk", dusk)):
         a = load(f, w)
+        if name == "day":
+            a = tidy(a.copy())
         c = np.maximum(a[..., :3], 0) * GAIN[name]
         data[name] = light(c, name)
         e = c / (1 + c.max(-1, keepdims=True))
