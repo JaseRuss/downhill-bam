@@ -14,6 +14,8 @@ import type { Part } from '../destruction/Destruction';
 import { buildHuman, poseStand, reach } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
 import { cast, sbox } from '../art/Architecture';
+import { City } from '../city/Mesher';
+import { stGiles as stGilesKirk, tolbooth as tolboothHouse, tron } from '../city/Kirks';
 import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
@@ -287,30 +289,28 @@ export function piperAndTartan(s: number) {
 // =====================================================================
 // 3. St Giles' Cathedral and its crown spire
 // =====================================================================
+const ST_GILES = { s: 170, u: 15.4 };
+export const TOLBOOTH = [489, 512] as const;
+/** The big old buildings, drawn with the rest of the town. */
+export function kirks(city: City) {
+  const dials: { pos: THREE.Vector3; dir: THREE.Vector3; r: number }[] = [];
+  city.floodlit(0xffb469, 1.6, 13, baseH(170), () => stGilesKirk(city, 142, 198, ST_GILES.s, ST_GILES.u, baseH(ST_GILES.s) + 24));
+  city.floodlit(0xffb06a, 1.6, 14, baseH(352), () => dials.push(...tron(city, 340, 364, edgeR(352))));
+  city.floodlit(0xffb874, 1.4, 9, baseH(500), () => tolboothHouse(city, TOLBOOTH[0], TOLBOOTH[1], edgeL(492)));
+  for (const d of dials) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
+    c.position.copy(d.pos);
+    c.lookAt(d.pos.clone().add(d.dir));
+    addStatic(c);
+  }
+}
 export function stGiles() {
   const sA = 142, sB = 198;
-  const stone = M.stone(28, 40, 21, 6, 2);
-  const stoneHi = M.stone(30, 48, 22, 1, 1);
-  const towerS = 170, towerU = 15.4, towerH = 24;
+  const towerS = ST_GILES.s, towerU = ST_GILES.u, towerH = 24;
   const ground = baseH(sB) - 0.5;
-  // nave (one long block, set back behind Parliament Square)
-  const ng = roadGroup((sA + sB) / 2, 18.2, 0);
-  ng.position.y = ground;
-  const len = sB - sA;
-  const top = baseH(sA) - ground + 16;
-  ng.add(LM.stGilesNaveModel(len, top, towerS - (sA + sB) / 2, -len / 2 + 4, baseH(sA + 4) - ground));
-  add(ng);
-  floodlight(ng, 0xffb469, 1.5, 11);
-  staticBox((sA + sB) / 2, 18.2, ground + 10, 6, 10, len / 2);
-
-  // tower
-  const tg = roadGroup(towerS, towerU, 0);
-  tg.position.y = ground;
-  const tH = baseH(towerS) - ground + towerH;
-  tg.add(LM.stGilesTowerModel(tH));
-  floodlight(tg, 0xffb469, 1.7, 15);
-  add(tg);
-  staticBox(towerS, towerU, ground + tH / 2, 3.2, tH / 2, 3.2);
+  // what it's made of is in city/Kirks.ts; this is what you hit
+  staticBox((sA + sB) / 2, 18.2, ground + 10, 6, 10, (sB - sA) / 2);
+  staticBox(towerS, towerU, ground + 14, 3.2, 14, 3.2);
 
   // ---- the crown spire (fixed until the scaffolding goes) ----
   const crownBase = baseH(towerS) + towerH;
@@ -683,15 +683,7 @@ function phoneBox(s: number, u: number) {
 
 export function tronKirk() {
   const sA = 340, sB = 364, front = edgeR((sA + sB) / 2);
-  const g = roadGroup((sA + sB) / 2, front + 6, 0);
-  const ground = baseH(sB) - 0.5;
-  g.position.y = ground;
-  g.rotation.y += Math.PI; // the model has the street on its -x side
-  const top = baseH(sA) - ground + 14;
-  const len = sB - sA;
-  g.add(LM2.tronKirkModel(len, top));
-  floodlight(g, 0xffb06a, 1.5, 13);
-  add(g);
+  const ground = baseH(sB) - 0.5, top = baseH(sA) - ground + 14, len = sB - sA;
   staticBox((sA + sB) / 2, front + 6, ground + top / 2, 6, top / 2, len / 2);
 
   const haggisStall = stall(342, 8.4, 'haggis', 'HAGGIS TO GO · £9', ['#c4161c', '#f4ecd8']);
@@ -764,19 +756,11 @@ export function worldsEnd(s: number) {
 // 9. Canongate Tolbooth clock
 // =====================================================================
 export function tolbooth(s: number) {
-  const stone = M.stone(32, 42, 71, 3, 2);
   const front = edgeL(s); // on the left, as it really is
-  const g = roadGroup(s, -(front + 5), 0);
-  const ground = baseH(s + 10) - 0.5;
-  g.position.y = ground;
-  g.rotation.y += Math.PI;
-  const top = baseH(s - 10) - ground + 12;
-  g.add(LM2.tolboothModel(top));
-  floodlight(g, 0xffb874, 1.4, 9);
-  add(g);
-  staticBox(s, -(front + 5), ground + top / 2, 5, top / 2, 10);
+  const [s0, s1] = TOLBOOTH, ground = baseH(s1) - 0.5;
+  staticBox((s0 + s1) / 2, -(front + 5), ground + 7, 5, 7, (s1 - s0) / 2);
   // the overhanging clock
-  const cs = s + 4, cu = -8.0;
+  const cs = s, cu = -8.0;
   kicker(cs - 2.9, cu, 2.8, 0.95, ['RAMP ↑', 'CLOCK', 'THE CLOCK']);
   const yC = H(cs, cu) + 3.2;
   const bracket = G.destruction.add(toWorldAbs(cs, (cu - front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front + cu) / 2, 0.06, 0.06], {

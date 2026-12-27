@@ -5,6 +5,7 @@ import { windowMaterial } from '../art/Interiors';
 import { envReady } from '../art/Materials';
 import { XMAS } from '../season/Season';
 import type { Mat } from './Mesher';
+import { leadedTex } from '../art/Leaded';
 import { SIGN_INKS, signSheet } from './Signs';
 
 /** The materials the town is drawn in: one for each kind of surface, tinted corner by corner. */
@@ -187,11 +188,35 @@ function signs() {
   });
 }
 
+// ------------------------------------------------------------------ church glass
+/** Nearly black by day, every piece catching the sky at its own angle; at night the lights are on inside. */
+function leaded() {
+  const m = new THREE.MeshStandardMaterial({ map: leadedTex(), vertexColors: true, roughness: 0.2, metalness: 0 });
+  m.userData.tinted = true;
+  m.userData.win = 'dry';
+  envReady(m, 1);
+  return own(m, 'leaded', (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', /* glsl */ `
+        vec4 lt = texture2D(map, vMapUv);
+        float leadK = 1.0 - smoothstep(0.02, 0.14, lt.a), pane = fract(lt.a * 53.0);
+        diffuseColor.rgb = mix(lt.rgb * ${XMAS ? '0.05' : '0.085'}, vec3(0.045), leadK);`)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.09 + 0.12 * pane, 0.62, leadK);')
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        vec3 gt = normalize(cross(vec3(0.0, 1.0, 0.0), inverseTransformDirection(nonPerturbedNormal, viewMatrix)));
+        normal = normalize(normal + (viewMatrix * vec4(gt * (pane - 0.5) * 0.16 + vec3(0.0, (fract(pane * 7.3) - 0.5) * 0.12, 0.0), 0.0)).xyz * (1.0 - leadK));
+        totalEmissiveRadiance += lt.rgb * (0.35 + lt.rgb) * (1.0 - leadK) * vColor.r * ${XMAS ? '1.5' : '0.0'};
+        #include <lights_physical_fragment>`);
+  });
+}
+
 export function cityMaterial(m: Mat): THREE.Material {
   let x = mats.get(m);
   if (x) return x;
   if (m === 'window') x = windows();
   else if (m === 'sign') x = signs();
+  else if (m === 'leaded') x = leaded();
   else if (m === 'shop') x = windowMaterial();
   else if (m === 'paint') {
     const p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0 });

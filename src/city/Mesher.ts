@@ -13,6 +13,7 @@ export type Mat =
   | 'paint' // joinery, ironwork, lead, clay
   | 'window' // sashes, drawn in the shader
   | 'sign'
+  | 'leaded' // church glass
   | 'shop'; // a room behind glass
 export type Tint = readonly [number, number, number];
 export interface Stuff {
@@ -119,7 +120,7 @@ export class City {
       for (const [k, b] of c) {
         if (!b.ni) continue;
         const fine = k.endsWith('*'), fl = k.slice(b.mat.length + 1, fine ? -1 : undefined).split(',').map(Number), mat = material(b.mat);
-        const m = new THREE.Mesh(b.geometry(), fl.length > 3 && b.mat !== 'window' ? flooded(mat, fl[0], fl[1], fl[2], fl[3]) : mat);
+        const m = new THREE.Mesh(b.geometry(), fl.length > 3 && b.mat !== 'window' && b.mat !== 'leaded' ? flooded(mat, fl[0], fl[1], fl[2], fl[3]) : mat);
         m.castShadow = b.mat !== 'sign' && !fine;
         m.receiveShadow = b.mat !== 'shop';
         m.matrixAutoUpdate = false;

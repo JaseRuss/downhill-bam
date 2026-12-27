@@ -52,7 +52,7 @@ export function buildRoyalMile(): Level {
   const reserved: Reserved[] = [
     { side: 1, s0: 142, s1: 198 }, // St Giles'
     { side: 1, s0: 340, s1: 364 }, // the Tron Kirk
-    { side: -1, s0: 478, s1: 498 }, // the Canongate Tolbooth
+    { side: -1, s0: SP.TOLBOOTH[0], s1: SP.TOLBOOTH[1] }, // the Canongate Tolbooth
   ];
   buildTown({
     from: -4, to: 570, reserved, look: () => 'oldtown', close: closeAt,
@@ -65,6 +65,7 @@ export function buildRoyalMile(): Level {
     walls: [...ESPLANADE, ...FORECOURT],
     also: (city) => {
       city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      SP.kirks(city);
       city.floodlit(0xffc080, 1.9, 10, baseH(SP.PALACE_S), () => void palace(city, SP.PALACE_S));
     },
   });
@@ -81,7 +82,7 @@ export function buildRoyalMile(): Level {
   SP.fringeStage();
   SP.tronKirk();
   SP.worldsEnd(425);
-  SP.tolbooth(488);
+  SP.tolbooth(492);
   SP.holyrood();
   // a can of SKOOSH for the long run down from the Tron to the World's End
   skooshCan(318, 0);

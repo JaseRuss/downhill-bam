@@ -94,7 +94,7 @@ export interface Bay {
 export const RM_BAYS: Bay[] = [
   { side: 1, s0: 134, s1: 222, w: 12.2, name: 'Parliament Square' },
   { side: 1, s0: 332, s1: 372, w: 11.0, name: 'Hunter Square' },
-  { side: -1, s0: 466, s1: 506, w: 10.8, name: 'Canongate' },
+  { side: -1, s0: 466, s1: 512, w: 10.8, name: 'Canongate' },
   { side: 1, s0: 585.5, s1: 680, w: 22, name: 'Palace Forecourt' },
   { side: -1, s0: 585.5, s1: 680, w: 15.4, name: 'Palace Forecourt' },
 ];
