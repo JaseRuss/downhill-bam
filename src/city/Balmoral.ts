@@ -102,8 +102,12 @@ function side(p: Pen, L: number, g: number, bits: readonly Bit[], seed: number) 
     } else {
       // a bow: five sides, standing out from the wall, two storeys of it
       const R = b.w * 0.33, out = 1.05, V: [number, number][] = [[xc - R, z], [xc - R * 0.62, z + out], [xc + R * 0.62, z + out], [xc + R, z]];
-      p.front(WALL, a, xc - R, g - 0.2, y(2), z, 0.95);
-      p.front(WALL, xc + R, e, g - 0.2, y(2), z, 0.95);
+      // the wall either side of it, with a narrow window on each floor
+      for (const o of [-1, 1]) {
+        const c = xc + o * (R + (b.w / 2 - R) / 2), so = b.w > 7 ? [0, 1].map((f): Opening => ({ glow: glow(sd + f + o * 3), x0: c - 0.3, x1: c + 0.3, y0: y(f) + 1.2, y1: y(f) + 3.0, code: sash(1, 2, 0), seed: sd + f, deep: 0.24 })) : [];
+        wall(p, WALL, o < 0 ? a : xc + R, o < 0 ? xc - R : e, g - 0.2, y(2), so.map(hole), sh, z);
+        for (const w of so) dress(p, K, w, z);
+      }
       for (let q = 0; q < 3; q++) {
         const [x0, z0] = V[q], [x1, z1] = V[q + 1], l = Math.hypot(x1 - x0, z1 - z0), f = p.turned(x0, z0, -Math.atan2(z1 - z0, x1 - x0));
         const os = [0, 1].map((k) => lights(f, l / 2, y(k) + 1.05, l * (q === 1 ? 0.76 : 0.62), k ? 2.3 : 2.75, q === 1 ? 3 : 1, sd + q * 9 + k * 50, 0));
@@ -113,10 +117,6 @@ function side(p: Pen, L: number, g: number, bits: readonly Bit[], seed: number) 
         if (q === 1 || HI) balusters(f, 0.05, l - 0.05, y(2), 0.06);
       }
       p.poly(LEADS, V.map(([vx, vz]): P3 => [vx, y(2) + 0.02, vz]), 0.8);
-      // slits on either side of it
-      const so: Opening[] = [];
-      for (const o of [-1, 1]) for (const f of [0, 1]) { const c = xc + o * (R + (b.w / 2 - R) / 2); void f; so.push({ glow: glow(sd + f + o * 3), x0: c - 0.3, x1: c + 0.3, y0: y(f) + 1.2, y1: y(f) + 3.0, code: sash(1, 2, 0), seed: sd + f, deep: 0.2 }); }
-      if (b.w > 7) for (const o of so) { p.box(CUT, o.x0 - 0.12, o.x1 + 0.12, o.y0 - 0.12, o.y1 + 0.12, z, z + 0.04, F | LF | RT | TP, 1); p.sash(o.x0, o.x1, o.y0, o.y1, z + 0.045, FRAME, o.code, o.seed, o.glow!); }
     }
     // ---- the two storeys under the cornice, and the one over it
     const os: Opening[] = [];
