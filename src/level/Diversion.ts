@@ -227,7 +227,7 @@ function diversionJunction() {
 // =====================================================================
 // 2. Victoria Street: painted shopfronts, Victoria Terrace and the broom shop
 // =====================================================================
-const VIC_NAMES = ['BIBLIOMANIA BOOKS', 'THE CHEESE CAVE', 'MOODY MAGIC CO.', 'OINK HOG ROAST', 'THE BAGPIPE LOFT', 'TARTAN TOFFEE', 'CURIOUS OWL GIFTS', 'THE HAT SHOP', 'QUILLS & QUIBBLES', 'WAND ON THE RUN', 'BUTTER, BEER & CO', 'THE RED DOOR (BLUE)'];
+const VIC_NAMES = ['BIBLIOMANIA BOOKS', 'THE CHEESE CAVE', 'MOODY MAGIC CO.', 'OINK HOG ROAST', 'THE BAGPIPE LOFT', 'TARTAN TOFFEE', 'CURIOUS OWL GIFTS', 'THE HAT SHOP', 'QUILLS & QUIBBLES', 'WAND ON THE RUN', 'BUTTER, BEER & CO', 'THE RED DOOR (BLUE)', "THE UPSIDE DOON BAR", "BROOMS & GROOMS", "THE PAINTED STAIR", "MADAME TWEED"];
 /** Victoria Terrace, on the outside of the bend, and the broom shop across from it. */
 const TERRACE = () => [MARKS.vicmid - 1, MARKS.bow + 20] as const;
 const BROOMS = () => [MARKS.vicmid + 14, MARKS.vicmid + 25] as const;
@@ -425,7 +425,7 @@ function grassmarketSquare() {
   stall(g0 + 38, 10.6, 'fudge', 'GRASSMARKET FUDGE', ['#8e2c48', '#f4ecd8']);
   stall(g0 + 45, 10.6, 'haggis', 'HAGGIS TO TAKE AWAY', ['#1d5c3a', '#f4ecd8']);
   stall(g0 + 52, 10.6, 'scarf', 'CASHMERE (ISH)', ['#1b4f9c', '#f4ecd8']);
-  stall(g0 + 58.5, 10.6, 'fudge', 'TABLET & TOFFEE', ['#c46a1a', '#f4ecd8']);
+  stall(g0 + 58.5, 10.6, 'fudge', 'MACAROON BARS', ['#c46a1a', '#f4ecd8']);
   for (const [s, u] of [[41.5, 9.1], [48.6, 12.4], [55.2, 9.0]]) G.crowd.tourist(g0 + s, u);
 
   // café terraces out front of the pubs on the north side: bench tables, parasols and diners
@@ -606,13 +606,6 @@ function tram() {
   vis.traverse((o: any) => o.isMesh && (o.castShadow = true));
   vis.visible = false;
   G.scene.add(vis);
-  // tracks (both lanes)
-  const rail = XMAS ? dryOf(new THREE.MeshStandardMaterial({ color: 0x7d8694, roughness: 0.32, metalness: 0.35 })) : color(0x6b6b6b, 0.3, 0.8);
-  for (let s = MARKS.princes + 2; s < Math.min(MARKS.eastend, LIMIT); s += 6) {
-    const g = roadGroup(s + 3, 0, 0);
-    for (const uu of [-u, u]) for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -(uu + d), 0.0, 0));
-    add(g);
-  }
   let s = sStart;
   let moving = false;
   G.updaters.push((dt) => {
@@ -871,54 +864,9 @@ function football(s: number, u: number, big = false) {
   });
 }
 
-/** A green cycle lane down the left of Leith Walk, bike symbols painted on, cyclists in it. */
+/** Cyclists in the green lane down the left of Leith Walk (which is painted on with the rest of the road's lines: see Shade.ts). */
 function cycleLane(sA: number, sB: number, crowdAt: number) {
   const hw = halfRoad(sA + 40), uIn = -(hw - 1.75), uOut = -hw;
-  const green = new THREE.MeshStandardMaterial({ color: 0x2f8a4a, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const paint = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  // the lane: a strip that follows the road surface, in 6 m lengths
-  for (let s = sA; s < sB && on(s); s += 6) {
-    const len = Math.min(6, sB - s);
-    const quad = (u0: number, u1: number, y = 0.012) => {
-      const pts: number[] = [];
-      const ref = toWorld(s, 0, 0);
-      for (const [ss, uu] of [[s, u0], [s, u1], [s + len, u0], [s + len, u1]]) {
-        const w = toWorld(ss, uu, y);
-        pts.push(w.x - ref.x, w.y - ref.y, w.z - ref.z);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      g.setIndex([0, 2, 1, 1, 2, 3]);
-      g.computeVertexNormals();
-      if (g.getAttribute('normal').getY(0) < 0) g.setIndex([0, 1, 2, 1, 3, 2]);
-      g.computeVertexNormals();
-      return g;
-    };
-    // plain meshes, not merged into vertex colour: they need their polygon offset to sit on the road
-    const g = new THREE.Group();
-    g.position.copy(toWorld(s, 0, 0));
-    g.add(new THREE.Mesh(quad(uOut, uIn), green), new THREE.Mesh(quad(uIn, uIn + 0.12, 0.014), paint));
-    g.children.forEach((m) => (m.receiveShadow = true));
-    add(g);
-  }
-  // a bike painted every 20 m
-  for (let s = sA + 8; s < sB - 2 && on(s); s += 20) {
-    const g = roadGroup(s, (uIn + uOut) / 2, 0);
-    g.position.y = H(s, (uIn + uOut) / 2) + 0.016;
-    for (const z of [-0.35, 0.35]) {
-      const w = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.24, 16), paint);
-      w.rotation.x = -Math.PI / 2;
-      w.position.z = z;
-      g.add(w);
-    }
-    for (const [len, z, yaw] of [[0.6, 0, 0], [0.42, 0.1, 0.9]] as const) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), paint);
-      bar.rotation.set(-Math.PI / 2, 0, yaw);
-      bar.position.z = z;
-      g.add(bar);
-    }
-    add(g);
-  }
   // commuters: they set off when they see the trolley coming, and keep going
   const r = rng(1902);
   for (let s = sA + 6; s < sB - 30 && on(s); s += 22 + r() * 14) {
@@ -1007,14 +955,6 @@ function matchDay() {
   for (let k = 0; k < 6; k++) football(sD + 90 + r() * 10, (r() - 0.5) * 8);
   // and one for the highlights reel, just before the statue
   kicker(sEnd - 14, 3.2, 3.2, 0.7, ['HIGHLIGHTS', 'REEL'], 0.95);
-
-  // the new tram line down the middle, nearly finished (honest)
-  const rail = color(0x6b6b6b, 0.3, 0.8);
-  for (let s = MARKS.leithwalk + 4; s < Math.min(MARKS.foot - 4, LIMIT); s += 6) {
-    const g = roadGroup(s + 3, 0, 0);
-    for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -d, 0.0, 0));
-    add(g);
-  }
 }
 
 // =====================================================================
@@ -1208,7 +1148,7 @@ function shore() {
   // a harbour wall on the left of the slipway
   for (let s = Road.WALL_S1 - 1; s < MARKS.end + 6; s += 4) {
     const g = roadGroup(s + 2, -(edgeL(s) + 0.6), 0);
-    const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.stone(30, 44, 94));
+    const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.surface('ashlar', { uv: 3.2 }));
     hw.position.y = 0.75;
     const cope = F.copingModel(4.1, 1.36, 0.2, 0x9a9184, 3);
     cope.position.y = 2.3;

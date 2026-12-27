@@ -198,7 +198,7 @@ export const longStreets = (m: M, J: number): SideStreet[] => [
 ];
 
 /** What's painted on the road, added together. */
-export const PAINT = { CENTRE: 1, LANES: 2, YELLOW_L: 4, YELLOW_R: 8, BAYS_L: 16, ROUTE: 32 } as const;
+export const PAINT = { CENTRE: 1, LANES: 2, YELLOW_L: 4, YELLOW_R: 8, BAYS_L: 16, ROUTE: 32, CYCLE_L: 64, TRAM: 128 } as const;
 export function paintAt(m: M | null, s: number): number {
   const P = PAINT, yellow = P.YELLOW_L | P.YELLOW_R;
   if (surfaceAt(m, s) === 'setts' || !m) return P.ROUTE; // the Old Town keeps its setts clear
@@ -206,9 +206,9 @@ export function paintAt(m: M | null, s: number): number {
   if (s < m.ksr + 6) return P.ROUTE | yellow;
   if (s < m.ksrtop + 8) return P.ROUTE | P.CENTRE | P.BAYS_L | P.YELLOW_R;
   if (s < m.westend) return P.ROUTE | yellow | P.CENTRE | P.LANES;
-  if (s < m.eastend + 6) return P.ROUTE | yellow; // the trams have the middle of Princes Street
+  if (s < m.eastend + 6) return P.ROUTE | yellow | (s > m.princes && s < m.eastend - 4 ? P.TRAM : 0); // the trams have the middle of Princes Street
   if (s < m.leithwalk) return P.ROUTE | yellow | P.CENTRE | P.LANES;
-  if (s < m.foot - 6) return P.ROUTE | P.YELLOW_R | P.CENTRE; // the cycle lane's on the left
+  if (s < m.foot - 6) return P.ROUTE | P.YELLOW_R | P.CENTRE | (s > m.leithwalk + 4 && s < m.foot - 10 ? P.CYCLE_L | P.TRAM : 0);
   if (s < m.starbank) return P.ROUTE | yellow | P.CENTRE;
   return P.ROUTE | P.YELLOW_R | P.CENTRE;
 }

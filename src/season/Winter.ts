@@ -155,6 +155,9 @@ float winSnow = 0.0;
     #endif
     // craters are dug through it
     cover *= smoothstep(0.42, 0.62, vColor.r);
+    #ifdef WIN_ROAD
+      cover *= 1.0 - min(1.0, gBare);
+    #endif
     winSnow = smoothstep(0.40, 0.82, cover);
     // what isn't snow is wet: darker, and shiny enough to catch the lamps
     float wet = 1.0 - winSnow;

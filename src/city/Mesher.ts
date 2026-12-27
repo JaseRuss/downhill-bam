@@ -350,6 +350,18 @@ export class Pen {
     g.idx[g.ni++] = i; g.idx[g.ni++] = i + 1; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i + 3;
   }
 
+  /** Lettering that reads from the bottom up, for banners. */
+  lettersUp(x0: number, x1: number, y0: number, y1: number, z: number, ground: Tint, ink: number, uv: readonly [number, number, number, number]) {
+    const g = this.city.bag('sign');
+    g.need(4, 6);
+    const a = (ink + 0.5) / 16;
+    const i = this.vert(g, x0, y0, z, 0, 0, 1, uv[0], uv[3], ground, 1, a);
+    this.vert(g, x1, y0, z, 0, 0, 1, uv[0], uv[1], ground, 1, a);
+    this.vert(g, x1, y1, z, 0, 0, 1, uv[2], uv[1], ground, 1, a);
+    this.vert(g, x0, y1, z, 0, 0, 1, uv[2], uv[3], ground, 1, a);
+    g.idx[g.ni++] = i; g.idx[g.ni++] = i + 1; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i + 3;
+  }
+
   /** Lettering: a rectangle of the sign atlas over a painted ground, in one of the shader's inks. */
   letters(x0: number, x1: number, y0: number, y1: number, z: number, ground: Tint, ink: number, uv: readonly [number, number, number, number], yaw?: Pen) {
     const g = this.city.bag('sign'), pen = yaw ?? this;

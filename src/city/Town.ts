@@ -68,7 +68,7 @@ export interface Special {
 }
 
 /** Every footprint built, for checking (see debug.ts). */
-export const PLAN: { poly: P2[]; look: string; kind: string }[] = [];
+export const PLAN: { poly: P2[]; look: string; kind: string; names?: readonly string[] }[] = [];
 
 const _v = new THREE.Vector3();
 const pt = (s: number, u: number): P2 => {
@@ -154,21 +154,25 @@ export function buildTown(o: TownOpts) {
     const l = dist(a, b) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
     return { a, b, side, ground: (x) => g(a[0] + dx * x, a[1] + dz * x) };
   };
-  // the names over the shops: whichever's been longest away from this bit of the street
-  const used = new Map<string, number[]>();
-  for (const q of o.named ?? []) if (q.name) used.set(q.name, [(q.s0 + q.s1) / 2]);
-  const namesFor = (look: Look, n: number, s: number) => {
-    const list = o.names?.[look] ?? STYLES[look].names;
-    const gap = (q: string) => Math.min(999, ...(used.get(q) ?? []).map((v) => Math.abs(v - s)));
-    const out = list.map((q, i) => ({ q, d: gap(q), i })).sort((a, b) => b.d - a.d || a.i - b.i).slice(0, n).map((v) => v.q);
-    for (const q of out) used.set(q, [...(used.get(q) ?? []), s]);
+  // the names over the shops: whichever's furthest away from this door, though one that's out of sight
+  // will do again before a new one's lettered
+  const used = new Map<string, P2[]>();
+  for (const q of o.named ?? []) if (q.name) { const v = flat((q.s0 + q.s1) / 2, 0); used.set(q.name, [[v.x, v.z]]); }
+  const namesFor = (look: Look, n: number, edges: Edge[], far?: boolean) => {
+    const list = o.names?.[look] ?? STYLES[look].names, [a, b] = [edges[0].a, edges[0].b], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+    const gap = (q: string) => Math.min(999, ...(used.get(q) ?? []).map((v) => Math.hypot(v[0] - x, v[1] - z)));
+    const out = list.map((q, i) => ({ q, d: gap(q), i })).sort((a, b) => Math.min(b.d, 58) - Math.min(a.d, 58) || a.d - b.d || a.i - b.i).slice(0, n).map((v) => v.q);
+    if (!far) for (const q of out) used.set(q, [...(used.get(q) ?? []), [x, z]]);
     return out;
   };
+  // no more names than there's room for over the shops, or they come round again too soon
+  const room = (edges: Edge[]) => Math.min(5, Math.ceil(edges.filter((e) => e.side === 'front').reduce((n, e) => n + Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) / 4.4, 0)) || 1);
   const put = (edges: Edge[], look: Look, s: number, more: Partial<LandSpec> = {}) => {
     const poly = edges.map((e) => e.a);
     plan.take(poly);
-    PLAN.push({ poly, look, kind: more.turret ? 'turret' : more.far ? 'far' : 'land' });
-    jobs.push({ spec: { edges, style: STYLES[look], seed: seed++, names: more.names ?? namesFor(look, 4, s), ...more }, look, s });
+    const names = more.names ?? namesFor(look, room(edges), edges, more.far);
+    PLAN.push({ poly, look, kind: more.turret ? 'turret' : more.far ? 'far' : 'land', names });
+    jobs.push({ spec: { edges, style: STYLES[look], seed: seed++, names, ...more }, look, s });
   };
 
   // ---------------------------------------------------------------- corners

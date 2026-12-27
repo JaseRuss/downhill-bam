@@ -12,6 +12,7 @@ import { Arch, bar, buttress, crown, gothic, louvred, moulded, openwork, outline
  * Gillespie Graham and Pugin's, 1845, and at 74 metres the tallest thing in the Old Town.
  */
 const SOOT: Stuff = { m: 'ashlar', t: tint('ashlar', '#5d5344') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#64594a') }, BLACK: Stuff = { m: 'dressed', t: tint('dressed', '#464038') };
+import { BLANK, INK, letter } from './Signs';
 const SLATE: Stuff = { m: 'slate', t: tint('slate', '#4f5055') }, FLAG: Stuff = { m: 'dressed', t: tint('dressed', '#8b8577') };
 const DARK = P('#0b0a09'), GILT = P('#d2a23f'), IRON = P('#17191b'), RUST = P('#c2521f');
 const string = (p: Pen, x0: number, x1: number, y: number, z = 0, d = 0.16, ends = LF | RT) => p.run(CUT, [[z, y - 0.16], [z + d, y - 0.05], [z + d, y + 0.06], [z, y + 0.2]], x0, x1, ends, [0.55, 0.95, 1.08, 1.04]);
@@ -286,12 +287,20 @@ function cafe(city: City, g: number) {
     }
   });
   // banners on poles, one a colour
-  const poles: [number, number, string][] = [[69.6, 8.1, '#4a2d73'], [72.6, 8.1, '#a8231c'], [75.4, 8.1, '#d7a51e']];
-  for (const [s, u, hex] of poles) {
-    const v = flat(s, u), y = baseH(s) + KERB, w = flat(s + 1, u), l = Math.hypot(w.x - v.x, w.z - v.z), q = new Pen(city).face(v.x, v.z, (v.x - w.x) / l, (v.z - w.z) / l), c = P(hex);
+  const poles: [number, number, string, string, number][] = [[69.6, 8.1, '#4a2d73', 'THE HUB', INK.cream], [72.6, 8.1, '#a8231c', 'FESTIVAL', INK.cream], [75.4, 8.1, '#c99318', 'CAFÉ OPEN', INK.black]];
+  for (const [s, u, hex, text, ink] of poles) {
+    const v = flat(s, u), y = baseH(s) + KERB, w = flat(s + 1, u), l = Math.hypot(w.x - v.x, w.z - v.z), q = new Pen(city).face(v.x, v.z, (v.x - w.x) / l, (v.z - w.z) / l), c = P(hex).t;
     q.turn(steel, 0, 0, [[0.09, y], [0.09, y + 0.3], [0.045, y + 0.36], [0.035, y + 6.2], [0.06, y + 6.24], [0.001, y + 6.36]], 8);
-    for (const d of [-0.006, 0.006]) q.poly(c, d > 0 ? [[0.06, y + 3.0, d], [0.72, y + 3.06, d], [0.72, y + 6.0, d], [0.06, y + 6.0, d]] : [[0.72, y + 3.06, d], [0.06, y + 3.0, d], [0.06, y + 6.0, d], [0.72, y + 6.0, d]], [0.9, 0.95, 1.05, 1]);
-    for (const h of [3.0, 6.0]) q.box(steel, 0, 0.76, y + h, y + h + 0.025, -0.012, 0.012, F | BK | TP | UN | RT);
+    const L = letter(text, 'deco'), W = 0.66, H = 2.94, h = Math.min(2.5, 0.42 * L.aspect), t = h / L.aspect, y0 = y + 3.03;
+    for (const f of [q.turned(0.06, 0.006, 0), q.turned(0.72, -0.006, Math.PI)]) {
+      const a = (W - t) / 2, b = (H - h) / 2;
+      f.lettersUp(a, W - a, y0 + b, y0 + H - b, 0, c, ink, L.uv);
+      f.letters(0, a, y0, y0 + H, 0, c, ink, BLANK);
+      f.letters(W - a, W, y0, y0 + H, 0, c, ink, BLANK);
+      f.letters(a, W - a, y0, y0 + b, 0, c, ink, BLANK);
+      f.letters(a, W - a, y0 + H - b, y0 + H, 0, c, ink, BLANK);
+    }
+    for (const e of [3.0, 5.98]) q.box(steel, 0, 0.76, y + e, y + e + 0.025, -0.012, 0.012, F | BK | TP | UN | RT);
   }
   void mul; void g;
 }

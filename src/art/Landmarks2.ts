@@ -549,9 +549,31 @@ export function bigWheelModel(R: number) {
 export function lighthouseModel() {
   return model('lighthouse', () => {
     const p = new Parts();
-    const stone = M.stone(30, 44, 91), white = M.white(), red = color(0xc4161c, 0.5), iron = M.black();
+    const stone = M.surface('ashlar', { uv: 3.2 }), white = M.white(), red = color(0xc4161c, 0.5), iron = M.black();
     p.add(sbox(18, 6, 5), stone, [5, 2, 0]);
-    p.add(UNIT, dressed(30, 54), [5, 5.08, 0], null, [18.3, 0.16, 5.3]);
+    // flags on top inside a run of big coping stones, and the furniture of a working harbour
+    p.add(sbox(17.4, 0.16, 4.3, 1), M.surface('paving'), [5, 5.08, 0]);
+    for (const z of [-2.4, 2.4]) for (let x = -4.15, i = 0; x < 14.1; i++) {
+      const l = 1.2 + 0.5 * Math.abs(Math.sin(i * 2.3 + z));
+      p.add(sbox(Math.min(l, 14.15 - x) - 0.02, 0.3, 0.56, 1), M.surface('dressed', { uv: 1.6 }), [x + Math.min(l, 14.15 - x) / 2, 5.05, z]);
+      x += l;
+    }
+    for (const x of [-3.9, 13.9]) p.add(sbox(0.56, 0.3, 4.3, 1), M.surface('dressed', { uv: 1.6 }), [x, 5.05, 0]);
+    const wood = M.surface('timber', { uv: 1.2 }), rust = color(0x5a3a2a, 0.8, 0.3), net = color(0x2f5a4a, 0.9), rope = color(0xb9a67c, 0.95);
+    for (const z of [-2.62, 2.62]) for (let x = -3; x <= 13.2; x += 2.7) p.add(sbox(0.26, 4.6, 0.24, 1), wood, [x, 2.6, z]);
+    for (const x of [6.3, 6.75]) p.add(cyl(0.025, 0.025, 5.6, 6), rust, [x, 3, -2.68]);
+    for (let y = 0.6; y < 5.8; y += 0.32) p.add(cyl(0.018, 0.018, 0.45, 5), rust, [6.52, y, -2.68], [0, 0, HALF]);
+    // creels in a stack: a slatted base, three hoops and the netting over them
+    const creel = (x: number, y: number, z: number, a: number) => {
+      const c = new Parts();
+      for (const k of [-0.2, -0.07, 0.07, 0.2]) c.add(UNIT, wood, [0, 0.015, k], null, [0.72, 0.03, 0.06]);
+      c.add(new THREE.CylinderGeometry(0.215, 0.215, 0.69, q(10, 6), 1, false, 0, Math.PI).rotateZ(HALF), net, [0, 0.03, 0]);
+      for (const k of [-0.34, 0, 0.34]) c.add(torus(0.225, 0.014, q(12, 7), 4, Math.PI), rope, [k, 0.03, 0], [0, HALF, 0]);
+      p.sub(c, [x, y, z], [0, a, 0]);
+    };
+    for (let i = 0; i < 9; i++) creel(8.2 + (i % 3) * 0.78 + (i > 5 ? 0.3 : 0), 5.16 + Math.floor(i / 3) * 0.265, 1.35 - 0.06 * Math.floor(i / 3), 0.05 * Math.sin(i * 4.1));
+    for (let i = 0; i < 5; i++) creel(8.5 + i * 0.82, 5.16, 0.72, 0.12 * Math.sin(i * 2.7));
+    for (const [x, z, k] of [[3.4, -1.3, 1], [11.6, -1.2, 0.8]]) for (let i = 0; i < 4; i++) p.add(torus(0.3 * k - i * 0.02, 0.035, q(18, 9), 5), rope, [x, 5.2 + i * 0.06, z], [HALF, 0, 0]);
     for (let x = -2; x <= 13; x += 3) for (const z of [-2.2, 2.2]) p.add(lathe([[0.16, 5.16], [0.13, 5.5], [0.2, 5.56], [0.2, 5.7], [0.0001, 5.74]], 8, { cap: 'none' }), iron, [x + 1.5, 0, z]);
     const t = new Parts();
     t.add(lathe([[1.95, 5], [1.95, 5.5], [1.62, 5.9], [1.3, 13.9]], q(20, 10), { cap: 'none' }), white);

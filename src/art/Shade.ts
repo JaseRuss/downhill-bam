@@ -243,6 +243,7 @@ varying vec3 vWinP;
   #ifdef GROUND_ROAD
     varying vec3 vMark;
     /** A line this far from its middle, w wide either way, as much of the pixel as it covers. */
+    float gBare = 0.0; // how far something keeps the snow off
     float ln(float d, float w) { float f = fwidth(d) + 1e-4; return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / f); }
     float ln2(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / f); }
   #endif
@@ -350,6 +351,23 @@ const MAPS = /* glsl */ `
     int kind = int(vMark.x + 0.5);
     if (kind > 0) {
       float yel = 0.0, whi = 0.0, cd = vMark.y, along = fwidth(gy) + 1e-4;
+      if ((kind & 128) != 0) {
+        // tram lines: a grooved rail either side, sealed into a slab of concrete a shade off the tarmac
+        float tc = abs(abs(gx) - 2.4), tq = tc - 0.72, tf = fwidth(gx) + 1e-4;
+        float slab = clamp(0.5 + (1.12 - tc) / tf, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.118, 0.113, 0.104) * (0.72 + 0.35 * g2.r + 0.25 * g1.g) + diffuseColor.rgb * 0.18, slab * 0.8);
+        diffuseColor.rgb *= 1.0 - 0.4 * slab * ln2(mod(gy + 3.0, 6.0) - 3.0, 0.012, along) - 0.35 * ln2(tc - 1.12, 0.014, tf);
+        diffuseColor.rgb *= 1.0 - 0.72 * ln2(tq, 0.075, tf);
+        float head = ln2(tq - 0.014, 0.034, tf), slot = ln2(tq + 0.034, 0.014, tf);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.32, 0.31), head);
+        diffuseColor.rgb *= 1.0 - 0.9 * slot;
+        roughnessFactor = mix(roughnessFactor, 0.3, head);
+        gBare = max(head, slot) + 0.75 * ln2(tq, 0.1, tf);
+        metalnessFactor = mix(metalnessFactor, 0.8, head);
+        #ifdef USE_NORMALMAP
+          normal = normalize(mix(normal, nonPerturbedNormal, head));
+        #endif
+      }
       bool route = (kind & 32) != 0, left = gx < 0.0;
       float zig = route && cd < 26.0 ? 1.0 : 0.0;
       if (((kind & 4) != 0 && left) || ((kind & 8) != 0 && !left)) yel = (ln(gd + 0.30, 0.03) + ln(gd + 0.42, 0.03)) * (1.0 - zig);
@@ -361,10 +379,29 @@ const MAPS = /* glsl */ `
         float len = mod(gy, 6.0);
         whi = max(whi, ln(gd + 2.05, 0.04) * step(0.35, fract(gy * 1.0)) * 0.9);
       }
+      if ((kind & 64) != 0 && left && gd < -0.02) {
+        // a cycle lane: green chippings, gone thin where buses pull across it, with bikes stencilled on
+        float in0 = hw - 1.75 + gx, grn = clamp(0.5 - in0 / (fwidth(gx) + 1e-4), 0.0, 1.0) * step(-hw, gx);
+        float thin = smoothstep(0.2, 0.75, g1.r * 0.6 + g2.g * 0.5), grit = 0.75 + 0.5 * dot(diffuseColor.rgb, vec3(3.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.036, 0.135, 0.062) * grit, grn * (0.5 + 0.42 * thin));
+        whi = max(whi, ln(in0, 0.05));
+        vec2 b = vec2(gx + hw - 0.875, mod(gy, 20.0) - 10.0);
+        if (abs(b.y) < 1.4 && abs(b.x) < 0.7) {
+          // stretched along the road, so it looks right from the saddle
+          vec2 e = vec2(b.y / 1.7, -b.x), f = fwidth(e) + 1e-4;
+          float af = max(f.x, f.y), w = 0.036;
+          #define SEG(A, B) (length(e - (A) - ((B) - (A)) * clamp(dot(e - (A), (B) - (A)) / dot((B) - (A), (B) - (A)), 0.0, 1.0)))
+          float bd = min(abs(length(e - vec2(-0.36, -0.2)) - 0.235), abs(length(e - vec2(0.36, -0.2)) - 0.235));
+          vec2 hub = vec2(-0.02, -0.2), seat = vec2(-0.13, 0.2), head = vec2(0.25, 0.2);
+          bd = min(bd, min(SEG(vec2(-0.36, -0.2), hub), min(SEG(hub, seat), min(SEG(hub, head), SEG(vec2(-0.1, 0.13), head)))));
+          bd = min(bd, min(SEG(vec2(0.36, -0.2), vec2(0.22, 0.32)), min(SEG(vec2(0.22, 0.32), vec2(0.34, 0.34)), min(SEG(vec2(-0.22, 0.22), vec2(-0.05, 0.22)), SEG(vec2(-0.36, -0.2), vec2(-0.11, 0.1))))));
+          whi = max(whi, clamp(0.5 + (w - bd) / af, 0.0, 1.0));
+        }
+      }
       if (zig > 0.0) {
         // up to the crossing: zigzags, a line to stop at, and two rows of studs
         float w = abs(mod(gy, 4.0) - 2.0) - 1.0, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
-        whi = max(whi, ln2(gd + 0.48 + w * 0.19, 0.055, fwidth(gd) + 0.19 * along) * run);
+        whi = max(whi, ln2(gd + ((kind & 64) != 0 && left ? 2.2 : 0.48) + w * 0.19, 0.055, fwidth(gd) + 0.19 * along) * run);
         if (vMark.z > 0.5 ? left : !left) whi = max(whi, ln2(cd - 3.6, 0.11, along) * step(gd, -0.12));
         whi = max(whi, ln2(cd - 1.5, 0.05, along) * smoothstep(0.0, 0.1, 0.2 - abs(fract(gx * 2.0) - 0.5)) * step(gd, -0.1));
       }
