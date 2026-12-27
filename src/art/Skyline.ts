@@ -119,13 +119,6 @@ function rotunda(M: FarMesh, T: Tools, R: number, base: number, H: number, n: nu
 const RED = 0.95; // tone that turns harl's roofs to red tile and its trimmings to red paint, and lead to old copper
 
 const MAKE: Record<string, (M: FarMesh) => void> = {
-  /** The Tolbooth Kirk, now the Hub: the tallest thing in the Old Town. */
-  hub(M) {
-    const T = start(M, Look.Church, 0.1);
-    nave(M, T, -26, 14, 15, 14, 23, 5.2, 8.5, 7);
-    steeple(M, T, 20, 0, 10.5, 41, { spire: 73, pin: 12, belfry: 11, clock: 27 });
-    for (const s of [-1, 1]) { M.box(Kind.Plain, 17.5, s * 8.4, -5, 15, 1, 0, 4.4, 4.4, 1); T.pinnacle(17.5, s * 8.4, 15, 2.2, 9); }
-  },
   /** New College: the pair of towers over its gate, square on to the Mound. */
   newCollege(M) {
     const T = start(M, Look.Rubble, 0.8);
@@ -148,11 +141,6 @@ const MAKE: Record<string, (M: FarMesh) => void> = {
       M.box(Kind.Plain, s * 34, 30, -9, 19, 1, 0, 5.4, 5.4, 1);
       for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) T.pinnacle(s * 34 + i * 2.5, 30 + j * 2.5, 18.8, 1.1, 5.4);
     }
-  },
-  assembly(M) {
-    const T = start(M, Look.Church, 0.5);
-    T.house([[-20, -12], [18, -12], [18, 12], [-20, 12]], [0, 1, 0, 1], -7, 14, 23, 0.78, { y: 0, stacks: false, pots: false });
-    for (const s of [-1, 1]) { T.facets(Kind.Plain, 19, s * 11, [[2, -7], [2, 22]], 8); T.facets(Kind.Trim, 19, s * 11, [[2.2, 22], [2.2, 22.6], [0.02, 30]], 8); }
   },
   /** The Bank of Scotland's head office, on top of its own cliff of a wall. */
   bank(M) {

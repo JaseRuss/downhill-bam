@@ -153,11 +153,11 @@ export function gothic(p: Pen, cut: Stuff, z: number, w: WindowSpec) {
 }
 
 /** Boards sloping across an opening to let the bells out. */
-export function louvred(p: Pen, cut: Stuff, z: number, a: Arch, sill: number, off = 0.22, deep = 0.45) {
+export function louvred(p: Pen, cut: Stuff, z: number, a: Arch, sill: number, off = 0.22, deep = 0.45, boards = P('#5b5a55')) {
   moulded(p, cut, a, sill, [[off, z], [off * 0.8, z - 0.1], [off * 0.45, z - 0.14], [0, z - deep * 0.6], [0, z - deep]], [1, 0.85, 1, 0.7, 0.5]);
   p.poly(P('#0c0c0d'), [...outline(a, sill, 0.02)].reverse().map(([x, y]) => [x, y, z - deep] as P3), 1);
   p.box(cut, a.x - a.w / 2 - off, a.x + a.w / 2 + off, sill - 0.12, sill, z - 0.1, z + 0.07, F | LF | RT | TP | UN, 1);
-  const top = crown(a), grey = P('#5b5a55');
+  const top = crown(a), grey = boards;
   for (let y = sill + 0.1; y < top - 0.35; y += 0.42) {
     // narrower as the arch closes in
     const R = a.w * a.k, c = R - a.w / 2, d = Math.max(0, y + 0.2 - a.ys), h = d > 0 ? Math.sqrt(Math.max(0, R * R - d * d)) - c : a.w / 2;

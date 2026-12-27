@@ -16,6 +16,7 @@ import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Mo
 import { cast, sbox } from '../art/Architecture';
 import { DRUM_H, mercatCapital, mercatDrum, mercatShaft } from '../art/Mercat';
 import { City } from '../city/Mesher';
+import { hub, HUB } from '../city/Hub';
 import { stGiles as stGilesKirk, tolbooth as tolboothHouse, tron } from '../city/Kirks';
 import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
@@ -304,6 +305,11 @@ export function kirks(city: City) {
     c.lookAt(d.pos.clone().add(d.dir));
     addStatic(c);
   }
+}
+/** The Hub, at the top of the Lawnmarket. */
+export function theHub(city: City) {
+  city.floodlit(0xffb478, 1.5, 13, baseH(HUB.s1), () => hub(city));
+  staticBox((HUB.s0 + HUB.s1) / 2, HUB.u + HUB.D / 2, baseH(HUB.s1) + 8, HUB.D / 2 + 0.6, 12, (HUB.s1 - HUB.s0) / 2 + 0.8);
 }
 export function stGiles() {
   const sA = 142, sB = 198;

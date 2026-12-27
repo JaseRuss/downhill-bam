@@ -1,3 +1,4 @@
+import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { dry, dryOf } from '../season/Winter';
@@ -1218,6 +1219,7 @@ export function buildDiversion(tier: number): Level {
   const R = (side: 1 | -1, s0: number, s1: number): Reserved => ({ side, s0, s1 });
   const seaFrom = Road.SEA_S0 - 1;
   const reserved: Reserved[] = [
+    R(1, HUB.s0, HUB.tip), // the Hub, and the fork in the road
     R(1, m.westport + 5, m.princes - 1), // the castle rock, then the two kirkyards at the West End
     R(1, m.princes - 1, m.princes + 410), // the gardens, the Mound, Waverley and the Balmoral
     R(1, seaFrom, m.end + 20), // the sea
@@ -1226,9 +1228,9 @@ export function buildDiversion(tier: number): Level {
   const [tA, tB] = TERRACE(), [bA, bB] = BROOMS();
   const town = buildTown({
     from: -4, to: Math.min(sTo, Road.WALL_S1), reserved, look: lookAt, names: { victoria: VIC_NAMES },
-    plots: [{ side: 1, s0: m.princes + 365, s1: m.princes + 407.5, u0: 12, u1: 47 }, { side: -1, s0: m.leithst + 23, s1: m.leithst + 45, u0: edgeL(m.leithst + 34) + 10, u1: edgeL(m.leithst + 34) + 33 }], // the Balmoral, and the hotel everybody calls something else
+    plots: [HUB_PLOT, { side: 1, s0: m.princes + 365, s1: m.princes + 407.5, u0: 12, u1: 47 }, { side: -1, s0: m.leithst + 23, s1: m.leithst + 45, u0: edgeL(m.leithst + 34) + 10, u1: edgeL(m.leithst + 34) + 33 }], // the Balmoral, and the hotel everybody calls something else
     named: [
-      { side: 1, s0: 36, s1: 56, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
+      { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
       { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
       { side: -1, s0: bA, s1: bB, name: 'BROOMS & BESOMS · EST. 1692', kind: 'shops', single: true, floors: 3, noAwning: true },
     ],
@@ -1238,6 +1240,7 @@ export function buildDiversion(tier: number): Level {
     terraces: [{ side: 1, s0: tA, s1: tB, depth: 3.6, look: 'victoria', names: VIC_NAMES }],
     walls: [
       ...ESPLANADE,
+      HUB_WALL,
       { side: 1, s0: m.westport + 5, s1: Math.min(sTo, m.lothianbend + 12), h: 1.5, drop: 1 }, // under the crags
       { side: 1, s0: m.lothianbend + 12, s1: Math.min(sTo, m.princes - 1), h: 0.75, rail: 1.15, drop: 1, piers: 11, stone: 'buff' }, // St Cuthbert's
       { side: 1, s0: m.princes - 1, s1: Math.min(sTo, m.princes + 246), h: 0.32, rail: 1.15, drop: 2.4, stone: 'buff', mat: 'ashlar' }, // the gardens
@@ -1246,6 +1249,7 @@ export function buildDiversion(tier: number): Level {
     bare: ['THE MOUND', 'WAVERLEY BRIDGE'],
     also: (city) => {
       city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      SP.theHub(city);
       if (!on(m.princes + 240)) return;
       city.floodlit(0xffcf9a, 1.8, 9, baseH(m.princes + 256), () => academy(city, m.princes + 247, m.princes + 264.5, 15.4));
       city.floodlit(0xffd6a6, 1.6, 8, 32.3, () => gallery(city, m.princes + 243, m.princes + 262, 50, 32.3));

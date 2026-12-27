@@ -1,3 +1,4 @@
+import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { buildTown, rails, Reserved } from '../city/Town';
@@ -50,6 +51,7 @@ export function tourStops(tour: TourInfo[]) {
 
 export function buildRoyalMile(): Level {
   const reserved: Reserved[] = [
+    { side: 1, s0: HUB.s0, s1: HUB.tip }, // the Hub, and the fork in the road
     { side: 1, s0: 142, s1: 198 }, // St Giles'
     { side: 1, s0: 340, s1: 364 }, // the Tron Kirk
     { side: -1, s0: SP.TOLBOOTH[0], s1: SP.TOLBOOTH[1] }, // the Canongate Tolbooth
@@ -57,14 +59,16 @@ export function buildRoyalMile(): Level {
   buildTown({
     from: -4, to: 570, reserved, look: () => 'oldtown', close: closeAt,
     named: [
-      { side: 1, s0: 36, s1: 56, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
+      { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
       { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
     ],
     corners: { "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
     plain: [{ side: -1, s0: 286, s1: 303 }],
-    walls: [...ESPLANADE, ...FORECOURT],
+    plots: [HUB_PLOT],
+    walls: [...ESPLANADE, ...FORECOURT, HUB_WALL],
     also: (city) => {
       city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      SP.theHub(city);
       SP.kirks(city);
       city.floodlit(0xffc080, 1.9, 10, baseH(SP.PALACE_S), () => void palace(city, SP.PALACE_S));
     },

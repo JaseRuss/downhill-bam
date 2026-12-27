@@ -15,8 +15,8 @@ from warp import Warp
 #        east  north  angle clear courses
 MARKS = {
     'hub': (1462, 1508, 20, 30, 'both'),
-    'newCollege': (1461, 1590, 18, 40, 'both'),
     'assembly': (1477, 1552, 21, 22, 'both'),
+    'newCollege': (1461, 1590, 18, 40, 'both'),
     'bank': (1598, 1666, 9, 30, 'both'),
     'ramsay': (1383, 1558, 12, 34, 'both'),
     'stGiles': (1730, 1579, 7, 36, 'diversion'),
@@ -39,6 +39,9 @@ MARKS = {
     'academy': (1395, 1830, 105, 36, 'royalmile'),
     'gallery': (1436, 1740, 105, 34, 'royalmile'),
 }
+
+# built with the street (src/city/Hub.ts), or hidden by it: the ground's kept clear and that's all
+BUILT = {'hub', 'assembly'}
 
 # where the squeezed-up map would put one inside a street, stand it at the end instead
 # (Waverley goes back a bit from the Balmoral, which is drawn bigger than the map there is)
@@ -64,7 +67,7 @@ def main(route, out):
         along, across = np.hypot(*(q - p).T) / 30, np.hypot(*(q2 - p2).T) / 30
         turn = np.arctan2(*(q - p).T[::-1])
         res[course] = {n: [round(float(v), 3) for v in (g[i, 0], g[i, 1], turn[i], np.clip(np.sqrt(along[i] * across[i]), .42, .56))]
-                       for i, (n, m) in enumerate(MARKS.items()) if m[4] in ('both', course)}
+                       for i, (n, m) in enumerate(MARKS.items()) if m[4] in ('both', course) and n not in BUILT}
         for n, v in res[course].items():
             v[:2] = MOVE.get((course, n), v[:2])
             print(course, n, v)
