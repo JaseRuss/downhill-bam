@@ -9,6 +9,8 @@ export interface Tree { x: number; y: number; z: number; h: number; kind: number
 
 /** Trees somebody's put in on purpose, along the street. */
 export const planted: Tree[] = [];
+/** Clearings: nothing grows here. */
+export const glades: { x: number; z: number; r: number }[] = [];
 
 /**
  * How high a tree may stand here before it spoils a view: along the gardens you look over the tops of
@@ -30,6 +32,7 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
     const z = L.trees[i * 2], x = L.trees[i * 2 + 1], tall = (L.tall[i] & 254) / 8, green = L.tall[i] & 1;
     const y = landAt(x, z), r = toRoad(x, z), d = Math.abs(r.u) - edge(r.s, r.u < 0 ? -1 : 1);
     if (y < L.sea + 1 || top(x, z, 1.8) > y + 0.6) continue;
+    if (glades.some((g) => (g.x - x) ** 2 + (g.z - z) ** 2 < g.r * g.r)) continue;
     if (COURSE === 'royalmile' && r.s > 566 && r.s < 690 && Math.abs(r.u) < 34) continue; // nothing in front of the palace
     // everything off the street is drawn smaller, as if it were further away, which it ought to be
     let h = tall * (0.45 + 0.42 * Math.exp(-Math.max(0, d - 4) / 22)) * (0.9 + 0.2 * rnd(i, 1));

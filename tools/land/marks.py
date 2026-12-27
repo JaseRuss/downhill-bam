@@ -45,7 +45,7 @@ MARKS = {
 MOVE = {('diversion', 'bank'): (121, 63), ('royalmile', 'bank'): (128, 70), ('diversion', 'waverley'): (214, 74)}
 
 # ground built on by the street itself (src/city): z and x, from and to, in the game
-PLOTS = {'diversion': [(150, 203, 96, 140)], 'royalmile': []}
+PLOTS = {'diversion': [(150, 203, 96, 140), (-190, -168, 104, 122)], 'royalmile': []}
 
 
 def main(route, out):

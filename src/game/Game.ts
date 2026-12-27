@@ -2,7 +2,7 @@ import { buildFar } from '../city/FarCity';
 import { buildCastle } from '../art/Castle';
 import { buildSkyline } from '../art/Skyline';
 import { breathe } from '../art/Trees';
-import { Forest, planted, realTrees } from '../world/Forest';
+import { Forest, glades, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { Physics, STEP } from '../core/Physics';
@@ -255,7 +255,7 @@ export class Game {
     G.scoring = new Scoring(this.hud);
     G.crowd = new Crowd();
     resetWanted();
-    planted.length = 0;
+    planted.length = glades.length = 0;
     G.terrain = new Terrain(scene, G.physics);
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();

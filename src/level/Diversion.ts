@@ -36,6 +36,7 @@ import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages'
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
 import * as F from '../art/Fixtures';
+import { gardens } from './Gardens';
 import { Parts as MParts } from '../art/Model';
 import { battlements, sbox } from '../art/Architecture';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -519,6 +520,11 @@ function scottMonument(s: number, u: number) {
   const g = roadGroup(s, u, 0);
   g.position.y = baseH(s) - 0.4;
   g.add(LM.scottMonumentModel());
+  // it stands on a terrace built out over the valley
+  const t = new MParts();
+  t.add(sbox(18.4, 10, 18.4), M.surface('ashlar', { uv: 8 }), [0, -4.85, 0]);
+  t.add(sbox(18.9, 0.3, 18.9), M.stone(34, 44), [0, 0.02, 0]);
+  t.build(g);
   floodlight(g, 0x9db4ff, 2.0, 30);
   add(g);
   trigger(s - 30, () => G.commentary.say('scott'));
@@ -1282,6 +1288,7 @@ export function buildDiversion(tier: number): Level {
     marchers(m.princes + 196, 8);
     caledonian();
     scottMonument(m.princes + 318, 25);
+    gardens();
     christmasMarket();
     tram();
     balmoralTrigger();

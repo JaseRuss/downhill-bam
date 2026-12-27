@@ -350,11 +350,14 @@ export function treeMaterial(kind: number, fine: boolean) {
         float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
         vec3 normal = treeN * mix(faceDirection, 1.0, vFol.w);
         vec3 nonPerturbedNormal = normal;`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${matt('vFol.w')}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${bare ? '' : THROUGH('vFol.w')}`);
   };
   m.customProgramCacheKey = () => `${shadeKey(m)}|tree${kind}${fine}`;
   return m;
 }
+/** Leaves are lit as part of a round crown, so plenty face away from you: no sheen for those, or they go chalky. */
+const matt = (leaf: string) => `material.specularF90 = mix(material.specularF90, 0.06, ${leaf});`;
 /** Sun shining through the leaves from behind. */
 const THROUGH = (leaf: string, self = false) => /* glsl */ `
   #if NUM_DIR_LIGHTS > 0
@@ -517,6 +520,7 @@ export function farTreeMaterial() {
         float faceDirection = 1.0;
         vec3 normal = normalize((viewMatrix * vec4(tn, 0.0)).xyz);
         vec3 nonPerturbedNormal = normal;`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${matt('1.0')}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${XMAS ? '' : THROUGH('0.55', true)}`);
   };
   m.customProgramCacheKey = () => `${shadeKey(m)}|fartree`;
