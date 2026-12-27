@@ -23,7 +23,7 @@ const ROOM_H = 3.0;
 const ROOM_D = 3.5;
 /** The window's bottom edge sits this far above the room's floor. */
 const SILL = 0.5;
-const KINDS = 4;
+export const KINDS = 4;
 
 let cubes: THREE.Texture[] = [];
 let material: THREE.ShaderMaterial | null = null;
@@ -665,7 +665,7 @@ const frag = /* glsl */ `
     c = mix(c, uGlass, 0.1 + fr * 0.55);
     // glazing bars between the rooms and a transom across the top
     float lx = abs(vUv.x - tile * W - W * 0.5);
-    if (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03) c = vec3(0.04);
+    if (mod(tile, 8.0) < 3.5 && (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03)) c = vec3(0.04);
     ${XMAS ? `// frost creeping in from the corners of each pane, and the snow it stands on
     vec2 q = vec2(W * 0.5 - lx, min(vUv.y, vUv.y > 1.45 ? 9.0 : 1.45 - vUv.y + 0.25));
     float fern = 0.5 + 0.5 * sin(vUv.x * 31.0 + sin(vUv.y * 23.0) * 2.0) * sin(vUv.y * 37.0 + sin(vUv.x * 19.0) * 2.5);

@@ -12,6 +12,10 @@ export function addStatic<T extends THREE.Object3D>(o: T): T {
   return o;
 }
 
+/** Meshes that come merged already, chunk by chunk (the town's buildings). */
+const ready: THREE.Mesh[] = [];
+export const addBaked = (m: THREE.Mesh[]) => ready.push(...m);
+
 const canon = new Map<string, THREE.Material>();
 
 function repeatOf(m: any): THREE.Texture | null {
@@ -120,5 +124,8 @@ export function bake(scene: THREE.Scene, chunk = 90) {
     out.push(m);
   }
   statics.length = 0;
+  for (const m of ready) scene.add(m);
+  out.push(...ready);
+  ready.length = 0;
   return out;
 }

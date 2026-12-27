@@ -166,6 +166,10 @@ const VERT = /* glsl */ `
   #ifdef GROUND
     vRoad = aRoad;
   #endif
+  #ifdef TINTED
+    // tints are kept as square roots, over twice their range
+    vColor.rgb *= vColor.rgb * 2.0;
+  #endif
 }
 #include <fog_vertex>
 `;
@@ -323,7 +327,7 @@ const ground = (m: any) => m.userData.ground as 'setts' | 'tar' | 'pave' | undef
 const weathered = (m: any): number => m.userData.weather ?? (m.userData.surface ? 0.42 : 0);
 
 /** What makes one shader different from another. */
-export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
+export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
 
 /** Extend a shader that's about to be compiled for `m`. */
 export function shade(m: THREE.Material, sh: Shader) {
@@ -333,6 +337,7 @@ export function shade(m: THREE.Material, sh: Shader) {
   const defs = ['SHADE'];
   if (m.userData.nr && (m as THREE.MeshStandardMaterial).normalMap) defs.push('PACKED_NR');
   const g = ground(m), w = weathered(m);
+  if (m.userData.tinted) defs.push('TINTED');
   if (g) defs.push('GROUND');
   if (g === 'setts' || g === 'tar') defs.push('GROUND_ROAD');
   if (g === 'tar') defs.push('GROUND_TAR');

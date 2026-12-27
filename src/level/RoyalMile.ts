@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../ctx';
-import { buildStreet, plainFronts, bayFacades, guideWalls, Reserved } from './Buildings';
+import { buildTown, rails, Reserved } from '../city/Town';
+import { closeAt } from '../city/Closes';
 import * as SP from './SetPieces';
 import { scaffold } from '../props/Props';
 import { toWorld } from '../world/Road';
@@ -27,7 +28,7 @@ export const TOUR: TourInfo[] = [
   { name: 'Fringe Festival Stage', pts: '1,500 FRINGE BENEFIT', blurb: 'Hit the ramp, fly off the stage, land in the front row. Five stars.', s: 293, cam: [277, 1, 3.5], look: [294, -4.5, 1.6] },
   { name: 'Tron Kirk Market', pts: 'HAGGIS HAT-TRICK 1,200 · PHONE BOX', blurb: 'Swing right into Hunter Square: haggis stall, red phone box, fudge. Three haggis is a hat-trick.', s: 350, cam: [328, 1, 4.5], look: [350, 5.5, 1.4] },
   { name: "The World's End", pts: '1,200 THROUGH THE WALL', blurb: 'The old Flodden Wall. In 1513 it was the edge of the world. Now it is in your way.', s: 425, cam: [412, 0.5, 2.6], look: [425, 0, 0.8] },
-  { name: 'Canongate Tolbooth Clock', pts: '2,000 CLOCK', blurb: 'Branch right, hit the ramp (hop for extra height) and clock the clock.', s: 484, cam: [470, 2.5, 3], look: [484, 8, 3] },
+  { name: 'Canongate Tolbooth Clock', pts: '2,000 CLOCK', blurb: 'Branch left, hit the ramp (hop for extra height) and clock the clock.', s: 492, cam: [476, -2.5, 3], look: [492, -8, 3] },
   { name: 'Palace of Holyroodhouse', pts: '1,500 per GATE · FINISH', blurb: 'Burst through the royal gates to finish. The King is not in. Probably.', s: 585, cam: [566, 0, 4], look: [590, 0, 2] },
 ];
 
@@ -46,20 +47,20 @@ export function tourStops(tour: TourInfo[]) {
 
 export function buildRoyalMile(): Level {
   const reserved: Reserved[] = [
-    { side: 1, s0: 36, s1: 56 },
-    { side: -1, s0: 88, s1: 106 },
-    // side bays on the right (built by bayFacades)
-    { side: 1, s0: 134, s1: 222 },
-    { side: -1, s0: 336, s1: 368 },
-    { side: -1, s0: 415, s1: 433 },
-    { side: 1, s0: 332, s1: 372 },
-    { side: 1, s0: 466, s1: 506 },
+    { side: 1, s0: 142, s1: 198 }, // St Giles'
+    { side: 1, s0: 340, s1: 364 }, // the Tron Kirk
+    { side: -1, s0: 478, s1: 498 }, // the Canongate Tolbooth
   ];
-  plainFronts.length = 0;
-  plainFronts.push({ side: -1, s0: 286, s1: 303 }); // the Fringe stage
-  buildStreet(reserved, -4, 570);
-  bayFacades([[142, 198], [478, 498]]);
-  guideWalls(-4, 570);
+  buildTown({
+    from: -4, to: 570, reserved, look: () => 'oldtown', close: closeAt,
+    named: [
+      { side: 1, s0: 36, s1: 56, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
+      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
+    ],
+    corners: { "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
+    plain: [{ side: -1, s0: 286, s1: 303 }],
+  });
+  rails(-4, 570);
 
   SP.castleEsplanade();
   SP.whiskyPyramid(47, 1.0);
@@ -77,14 +78,14 @@ export function buildRoyalMile(): Level {
   skooshCan(318, 0);
   // nods to the local games industry: wee marchers, the polis, an arcade cabinet
   marchers(252, 8);
-  marchers(445, 7);
+  marchers(456, 7);
   policeCar(120, -4.2);
   policeBox(172, -6.6);
-  policeBox(395, 6.5);
+  policeBox(398, 6.5);
   policeCar(540, 4.2);
   policeCar(574, -4.4, 0.4);
   arcadeCabinet(266, -6.7);
-  arcadeCabinet(452, 6.6);
+  arcadeCabinet(468, 6.6);
 
   // more buskers working the Mile: mimes and pipers out by the kerb
   G.crowd.tourist(150, 5.2, 'mime');
@@ -93,9 +94,9 @@ export function buildRoyalMile(): Level {
   G.crowd.tourist(520, 5.0, 'piper');
 
   // extra scaffolding on a couple of ordinary lands
-  scaffold(116, 124, -6.7, 6);
+  scaffold(232, 240, -6.7, 6);
   scaffold(256, 262, 6.7, 6);
-  scaffold(462, 470, -6.7, 6);
+  scaffold(510, 514, 6.7, 6);
 
   SP.scatter([
     [-60, 6], [38, 56], [88, 106], [140, 200], [203, 214], [224, 232], [280, 310], [334, 368], [418, 434], [484, 506], [565, 700],

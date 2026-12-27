@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import { PLATFORM } from '../core/Platform';
+import { canvas } from '../art/Textures';
+
+/**
+ * Sign-writing. Every fascia, plaque and hanging board in town is lettered on one big sheet: red
+ * where there's ink, green for the drop shadow behind it, blue for a gilded edge. The board's own
+ * colour and the ink come with each sign (see SIGN_INKS), so one sheet does for all of them.
+ */
+const FACES = {
+  roman: 'Cinzel', serif: 'Playfair Display', condensed: 'Oswald', fat: 'Abril Fatface', script: 'Lobster', deco: 'Josefin Sans', western: 'Rye', poster: 'Bebas Neue',
+} as const;
+export type Face = keyof typeof FACES;
+const FILES: Record<Face, string> = {
+  roman: 'cinzel', serif: 'playfair-display', condensed: 'oswald', fat: 'abril-fatface', script: 'lobster', deco: 'josefin-sans', western: 'rye', poster: 'bebas-neue',
+};
+
+/** Linear light. */
+export const SIGN_INKS: [number, number, number][] = [
+  [0.72, 0.47, 0.12], // 0 gold leaf
+  [0.88, 0.8, 0.6], // 1 cream
+  [0.9, 0.9, 0.88], // 2 white
+  [0.012, 0.012, 0.014], // 3 black
+  [0.42, 0.012, 0.018], // 4 red
+  [0.015, 0.05, 0.16], // 5 navy
+  [0.012, 0.09, 0.05], // 6 green
+  [0.45, 0.46, 0.48], // 7 steel
+];
+export const INK = { gold: 0, cream: 1, white: 2, black: 3, red: 4, navy: 5, green: 6, steel: 7 } as const;
+
+/** Fetch the lettering styles (each falls back to a system face if it won't come). */
+export async function loadSignFonts() {
+  await Promise.all((Object.keys(FACES) as Face[]).map(async (k) => {
+    try {
+      const f = new FontFace(FACES[k], `url(${import.meta.env.BASE_URL}fonts/${FILES[k]}.woff2)`);
+      document.fonts.add(await f.load());
+    } catch (e) {
+      console.warn('font', k, e);
+    }
+  }));
+}
+
+const K = PLATFORM.mobile ? 0.5 : 1;
+const W = 2048, H = 4096, ROW = 84, PAD = 14;
+let cv: HTMLCanvasElement | null = null, g: CanvasRenderingContext2D;
+let x = PAD, y = 0;
+const done = new Map<string, Lettering>();
+let tex: THREE.CanvasTexture | null = null;
+
+export interface Lettering {
+  uv: [number, number, number, number];
+  /** Width over height of the patch of the sheet it fills. */
+  aspect: number;
+}
+
+function sheet() {
+  if (cv) return;
+  cv = canvas(W * K, H * K);
+  g = cv.getContext('2d')!;
+  g.scale(K, K);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  x = PAD;
+  y = 0;
+}
+
+/** Letter some words, and say where on the sheet they are. */
+export function letter(text: string, face: Face = 'roman', plate = false): Lettering {
+  const key = `${face}|${plate}|${text}`;
+  const had = done.get(key);
+  if (had) return had;
+  sheet();
+  const size = face === 'condensed' || face === 'poster' ? 66 : face === 'script' ? 60 : 56;
+  g.font = `${face === 'condensed' || face === 'deco' ? 600 : 700} ${size}px "${FACES[face]}", Georgia, serif`;
+  const track = face === 'roman' ? 3 : face === 'deco' || face === 'poster' ? 4 : 0;
+  try {
+    (g as any).letterSpacing = `${track}px`;
+  } catch {}
+  let w = Math.ceil(g.measureText(text).width) + 30, sq = 1;
+  if (w > W - PAD * 2) {
+    sq = (W - PAD * 2) / w;
+    w = W - PAD * 2;
+  }
+  if (x + w > W - PAD) {
+    x = PAD;
+    y += ROW;
+  }
+  if (y + ROW > H) {
+    // the sheet's full: go back over it rather than leave a sign blank
+    console.warn('sign sheet full', text);
+    y = 0;
+  }
+  const cx = x + w / 2, cy = y + ROW / 2 + 3;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, ROW);
+  g.clip();
+  g.globalCompositeOperation = 'lighter';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.translate(cx, cy);
+  g.scale(sq, 1);
+  g.fillStyle = '#0f0';
+  g.fillText(text, 3.2, 3.6);
+  g.fillStyle = '#f00';
+  g.fillText(text, 0, 0);
+  g.strokeStyle = '#00f';
+  g.lineWidth = 2.4;
+  g.strokeText(text, 0, 0);
+  if (plate) {
+    g.strokeStyle = '#f00';
+    g.lineWidth = 3;
+    g.strokeRect(-w / 2 / sq + 5, -ROW / 2 + 3, w / sq - 10, ROW - 12);
+  }
+  g.restore();
+  const l: Lettering = { uv: [x / W, 1 - (y + ROW - 2) / H, (x + w) / W, 1 - (y + 2) / H], aspect: w / (ROW - 4) };
+  x += w + PAD;
+  done.set(key, l);
+  if (tex) tex.needsUpdate = true;
+  return l;
+}
+
+export function signSheet() {
+  sheet();
+  if (!tex) {
+    tex = new THREE.CanvasTexture(cv!);
+    tex.anisotropy = 8;
+    tex.colorSpace = THREE.NoColorSpace;
+  }
+  return tex;
+}
+/** Something on the sheet that's nothing but ink-free board. */
+export const BLANK: Lettering['uv'] = [0, 0, 0.0005, 0.0005];

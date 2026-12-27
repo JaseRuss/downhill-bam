@@ -7,8 +7,8 @@ import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { caskHeadTex, heartTex, saltireTex, signTex, checkerTex } from '../art/Textures';
-import { H, HALF_STREET, START_S, FINISH_S, baseH, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
-import { staticBox, tenement } from './Buildings';
+import { H, HALF_STREET, START_S, FINISH_S, baseH, edge, edgeL, edgeR, halfRoad, inMouth, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
+import { staticBox } from './Buildings';
 import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { buildHuman } from '../art/Humanoid';
@@ -191,7 +191,6 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
 // 1. Whisky barrel pyramid
 // =====================================================================
 export function whiskyPyramid(s: number, u: number) {
-  tenement(36, 20, 1, 18, 4242, 'THE AULD SCUNNER WHISKY EXPERIENCE');
   // giant barrel sign over the door
   const sg = roadGroup(46, HALF_STREET - 1.2, 4.5);
   sg.add(F.caskSignModel(barrelModel(), -1.2, caskHeadTex()));
@@ -255,8 +254,6 @@ function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dre
 }
 
 export function piperAndTartan(s: number) {
-  // the shop itself
-  tenement(s - 8, 18, -1, 16, 777, 'TARTAN TAT EMPORIUM · EVERY CLAN* (*SOME)');
   const panes: Part[] = [];
   for (let i = 0; i < 7; i++) {
     const ss = s - 7 + i * 2;
@@ -701,18 +698,17 @@ function phoneBox(s: number, u: number) {
 }
 
 export function tronKirk() {
-  const sA = 336, sB = 368;
-  const stone = M.stone(25, 36, 41, 4, 2);
-  const g = roadGroup((sA + sB) / 2, -(HALF_STREET + 6), 0);
+  const sA = 340, sB = 364, front = edgeR((sA + sB) / 2);
+  const g = roadGroup((sA + sB) / 2, front + 6, 0);
   const ground = baseH(sB) - 0.5;
   g.position.y = ground;
+  g.rotation.y += Math.PI; // the model has the street on its -x side
   const top = baseH(sA) - ground + 14;
   const len = sB - sA;
   g.add(LM2.tronKirkModel(len, top));
   floodlight(g, 0xffb06a, 1.5, 13);
   add(g);
-  staticBox((sA + sB) / 2, -(HALF_STREET + 6), ground + top / 2, 6, top / 2, len / 2);
-  staticBox((sA + sB) / 2, -10.35, ground + 13, 2.75, 13, 2.75);
+  staticBox((sA + sB) / 2, front + 6, ground + top / 2, 6, top / 2, len / 2);
 
   const haggisStall = stall(342, 8.4, 'haggis', 'HAGGIS TO GO · £9', ['#c4161c', '#f4ecd8']);
   stall(350, -5.4, 'scarf', 'CASHMERE (ISH)', ['#1b4f9c', '#f4ecd8']);
@@ -739,9 +735,9 @@ export function tronKirk() {
 // 8. The World's End: an old city wall across the street
 // =====================================================================
 export function worldsEnd(s: number) {
-  tenement(s - 10, 18, -1, 15, 1513, "THE WORLD'S END · PUB · EST. 1513");
   // pub sign
-  const ps = roadGroup(s - 3, -HALF_STREET, 4.3);
+  const ps = roadGroup(s + 3, HALF_STREET, 4.3);
+  ps.rotation.y += Math.PI;
   ps.add(F.hangingSign(signTex(['THE', "WORLD'S", 'END'], '#1e1e1e', '#e8c45a', 128, 160, 'Georgia')));
   add(ps);
   const bw = 0.6, bh = 0.3, rows = 6;
@@ -785,21 +781,22 @@ export function worldsEnd(s: number) {
 // =====================================================================
 export function tolbooth(s: number) {
   const stone = M.stone(32, 42, 71, 3, 2);
-  const front = 10.8;
-  const g = roadGroup(s, front + 5, 0);
+  const front = edgeL(s); // on the left, as it really is
+  const g = roadGroup(s, -(front + 5), 0);
   const ground = baseH(s + 10) - 0.5;
   g.position.y = ground;
+  g.rotation.y += Math.PI;
   const top = baseH(s - 10) - ground + 12;
   g.add(LM2.tolboothModel(top));
   floodlight(g, 0xffb874, 1.4, 9);
   add(g);
-  staticBox(s, front + 5, ground + top / 2, 5, top / 2, 10);
+  staticBox(s, -(front + 5), ground + top / 2, 5, top / 2, 10);
   // the overhanging clock
-  const cs = s - 4, cu = 8.0;
+  const cs = s + 4, cu = -8.0;
   kicker(cs - 2.9, cu, 2.8, 0.95, ['RAMP ↑', 'CLOCK', 'THE CLOCK']);
   const yC = H(cs, cu) + 3.2;
-  const bracket = G.destruction.add(toWorldAbs(cs, (cu + front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front - cu) / 2, 0.06, 0.06], {
-    visual: F.clockBracketModel(front - cu), density: 3000, release: 25, sound: 'metal',
+  const bracket = G.destruction.add(toWorldAbs(cs, (cu - front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front + cu) / 2, 0.06, 0.06], {
+    visual: F.clockBracketModel(front + cu), density: 3000, release: 25, sound: 'metal',
   });
   const cv = LM2.tolboothClockModel();
   G.destruction.add(toWorldAbs(cs, cu, yC, new THREE.Vector3()), theta(cs), [0.65, 0.65, 0.18], {
@@ -899,25 +896,32 @@ export function holyrood() {
 // generic scatter of bins, posts, signs etc. along the street
 // =====================================================================
 export function scatter(exclude: [number, number][]) {
-  const free = (s: number) => !exclude.some(([a, b]) => s > a && s < b);
+  const shut = (s: number) => exclude.some(([a, b]) => s > a && s < b);
+  const free = (s: number, side = 0, pad = 1.5) => !shut(s) && (!side || !inMouth(s, side, pad));
+  /** Against the wall, or just in from the kerb. */
+  const back = (s: number, side: number, d: number) => side * Math.min(edge(s, side) - d, halfRoad(s) + 3), kerb = (s: number, side: number, d = 0.35) => side * (halfRoad(s) + d);
   let k = 0;
   for (let s = 10; s < 570; s += 23) {
-    for (const side of [-1, 1]) if (free(s + side * 3)) lampPost(s + side * 3, side * 6.9);
+    for (const side of [-1, 1]) {
+      // the nearest spot that isn't in the mouth of a street
+      const at = [0, 2, -2, 4, -4, 6, -6].map((d) => s + side * 3 + d).find((q) => free(q, side, 1.2));
+      if (at !== undefined) lampPost(at, back(at, side, 0.7));
+    }
   }
   for (let s = 12; s < 570; s += 7 + Math.random() * 6) {
-    if (!free(s)) continue;
     const side = Math.random() < 0.5 ? -1 : 1;
     const r = Math.random();
+    if (!free(s, side)) continue;
     k++;
     if (r < 0.22) {
       // a pair of bollards at the kerb
-      bollard(s, side * 4.95);
-      bollard(s + 1.4, side * 4.95);
-    } else if (r < 0.36) communalBin(s, side * 6.6);
-    else if (r < 0.55) aBoard(s, side * 6.3, k);
-    else if (r < 0.65) bench(s, side * 6.8);
+      bollard(s, kerb(s, side));
+      if (free(s + 1.4, side)) bollard(s + 1.4, kerb(s + 1.4, side));
+    } else if (r < 0.36) communalBin(s, back(s, side, 1));
+    else if (r < 0.55) aBoard(s, back(s, side, 1.3), k);
+    else if (r < 0.65) bench(s, back(s, side, 0.8));
     else if (r < 0.75) coneProp(s, (Math.random() - 0.5) * 6);
-    else if (r < 0.92) G.crowd.group(s, side * (5.4 + Math.random() * 1.4), 1 + Math.floor(Math.random() * 3), 1.2);
+    else if (r < 0.92) G.crowd.group(s, side * (halfRoad(s) + 0.8 + Math.random() * 1.4), 1 + Math.floor(Math.random() * 3), 1.2);
     else G.crowd.tourist(s, (Math.random() - 0.5) * 6);
   }
   for (let s = 20; s < 570; s += 34 + Math.random() * 20) if (free(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5));
