@@ -299,6 +299,10 @@ export function kirks(city: City) {
   city.floodlit(0xffc48c, 1.35, 12, baseH(170), () => stGilesKirk(city, 142, 198, ST_GILES.s, ST_GILES.u, baseH(ST_GILES.s) + 24));
   city.floodlit(0xffc084, 1.35, 13, baseH(352), () => dials.push(...tron(city, 340, 364, edgeR(352))));
   city.floodlit(0xffc88e, 1.25, 8, baseH(500), () => tolboothHouse(city, TOLBOOTH[0], TOLBOOTH[1], edgeL(492)));
+  clocks(dials);
+}
+/** Real clock faces, for the clocks on the kirks. */
+export function clocks(dials: { pos: THREE.Vector3; dir: THREE.Vector3; r: number }[]) {
   for (const d of dials) {
     const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
     c.position.copy(d.pos);

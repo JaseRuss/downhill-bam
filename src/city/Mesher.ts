@@ -141,6 +141,8 @@ const enc = (x: number) => Math.min(255, Math.round(Math.sqrt(Math.max(0, x) * 0
 
 export class Pen {
   ox = 0; oz = 0;
+  /** Lifts everything drawn by this much. */
+  oy = 0;
   ax = 1; az = 0;
   nx = 0; nz = 1;
   /** Shifts the texture, so next door isn't laid stone for stone the same. */
@@ -162,12 +164,13 @@ export class Pen {
     const p = new Pen(this.city), c = Math.cos(a), s = Math.sin(a);
     p.du = this.du + x;
     p.dv = this.dv;
+    p.oy = this.oy;
     // turning clockwise seen from above takes +x towards -z
     return p.face(this.wx(x, z), this.wz(x, z), this.ax * c - this.nx * s, this.az * c - this.nz * s);
   }
   wx(x: number, z: number) { return this.ox + x * this.ax + z * this.nx; }
   wz(x: number, z: number) { return this.oz + x * this.az + z * this.nz; }
-  world(x: number, y: number, z: number, out = new THREE.Vector3()) { return out.set(this.wx(x, z), y, this.wz(x, z)); }
+  world(x: number, y: number, z: number, out = new THREE.Vector3()) { return out.set(this.wx(x, z), y + this.oy, this.wz(x, z)); }
   /** World to this wall's own coordinates. */
   local(wx: number, wz: number): P2 {
     const dx = wx - this.ox, dz = wz - this.oz;
@@ -177,7 +180,7 @@ export class Pen {
   vert(b: Bag, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, t: Tint, k: number, a = 1) {
     const i = b.n++;
     b.pos[i * 3] = this.ox + x * this.ax + z * this.nx;
-    b.pos[i * 3 + 1] = y;
+    b.pos[i * 3 + 1] = y + this.oy;
     b.pos[i * 3 + 2] = this.oz + x * this.az + z * this.nz;
     b.nor[i * 4] = Math.round((nx * this.ax + nz * this.nx) * 127);
     b.nor[i * 4 + 1] = Math.round(ny * 127);

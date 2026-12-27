@@ -970,7 +970,7 @@ export function touristOutfit(r: Rnd): Outfit {
   const o: Outfit = {
     sex: f ? 'f' : 'm', skin: color(pick(SKINS), 0.7), top, longSleeves: top !== 'tee',
     shirt: color(pick(top === 'jacket' ? PUFFERS : SHIRTS), 0.88), inner: color(pick(SHIRTS), 0.88),
-    legs, legMat: color(legs === 'trousers' ? pick(PANTS) : pick([0x3f5f86, 0x8a7f64, 0x2a3040, 0x55603a]), 0.85), shoes: color(pick([0xe8e8e6, 0x2a2a2c, 0x9aa0a6, 0x31508a, 0x4a3020]), 0.6), smart: r() < 0.25,
+    legs, legMat: color(legs === 'trousers' ? pick(PANTS) : pick([0x3f5f86, 0x8a7f64, 0x2a3040, 0x55603a]), 0.85), shoes: color(pick([0xe8e8e6, 0x2a2a2c, 0x9aa0a6, 0x2f3b52, 0x4a3020]), 0.6), smart: r() < 0.25,
     hair: color(pick(HAIR), 0.9), hairStyle: pick((f ? ['long', 'long', 'bun', 'short', 'long'] : ['short', 'short', 'short', 'wild', 'bald']) as HairStyle[]),
     beard: !f && r() < 0.25 ? color(pick(HAIR), 0.9) : undefined,
     hat, hatMat: hat === 'tam' ? M.tartan('red') : color(pick([0xd8cba0, 0x23406e, 0x8a2028, 0x26282c]), 0.85),

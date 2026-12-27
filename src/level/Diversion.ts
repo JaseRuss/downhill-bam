@@ -1,3 +1,6 @@
+import * as WE from '../city/WestEnd';
+import { landAt } from '../world/Country';
+import { glades } from '../world/Forest';
 import { openwork } from '../art/Sight';
 import { OBSCURA } from '../city/Obscura';
 import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
@@ -511,6 +514,32 @@ function caledonian() {
   if (!on(s)) return;
   G.crowd.tourist(s, -(edgeL(s) - 1.4), 'doorman', 0, 'Hotel Doorman', 500);
   trigger(MARKS.lothian + 26, () => G.commentary.say('caley', true));
+}
+
+// =====================================================================
+// The West End: two kirks and a kirkyard
+// =====================================================================
+function westEnd(city: City) {
+  const J = WE.ST_JOHN, C = WE.ST_CUTHBERT, m = Road.MARKS;
+  city.floodlit(0xffd09a, 1.5, 11, J.y, () => WE.stJohns(city));
+  city.floodlit(0xffbf82, 1.5, 11, C.y, () => SP.clocks(WE.stCuthberts(city)));
+  const s = m.lothianbend - 6, at = toWorld(s, edgeR(s) + 3.4, 0), g = Math.max(landAt(at.x, at.z), baseH(s) - 0.5);
+  city.floodlit(0xffd9a8, 0.95, 5, g, () => WE.watchTower(city, at.x, at.z, g, Road.theta(s)));
+  const off = (x: number, z: number, b: { x: number; z: number; W: number; D: number }, e: number) => Math.abs(x - b.x) > b.D / 2 + e || Math.abs(z - b.z) > b.W / 2 + e + 3;
+  WE.kirkyard(city, [60, -224], [106, -186], (x, z) => off(x, z, J, 4.4) && off(x, z, C, 2.6) && Math.hypot(x - at.x, z - at.z) > 4);
+  for (const [b, h] of [[J, 12], [C, 12]] as const) {
+    solid(b.x, b.y + h / 2, b.z, b.D / 2 + 0.4, h / 2, b.W / 2 + 0.6);
+    // keep the trees off them, and out of the way of the view from the road
+    for (let z = -b.W / 2 - 5; z <= b.W / 2 + 4; z += 6) glades.push({ x: b.x, z: b.z + z, r: b.D / 2 + 4 });
+  }
+  solid(J.x, J.y + 11, J.z - J.W / 2 - 1.5, 3.3, 11, 3.3);
+  solid(at.x, g + 4, at.z, 2.5, 4, 2.5);
+  glades.push({ x: at.x, z: at.z, r: 7 }, { x: 80, z: -224, r: 9 }, { x: 68, z: -226, r: 8 }, { x: 96, z: -222, r: 8 }, { x: 62, z: -222, r: 6 });
+}
+/** Something square with the map that you'd bounce off. */
+function solid(x: number, y: number, z: number, hx: number, hy: number, hz: number) {
+  const b = G.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  G.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.05).setRestitution(0.25), b);
 }
 
 // =====================================================================
@@ -1254,6 +1283,7 @@ export function buildDiversion(tier: number): Level {
     also: (city) => {
       city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
       SP.theHub(city);
+      if (on(m.lothianbend)) westEnd(city);
       if (!on(m.princes + 240)) return;
       city.floodlit(0xffcf9a, 1.8, 9, baseH(m.princes + 256), () => academy(city, m.princes + 247, m.princes + 264.5, 15.4));
       city.floodlit(0xffd6a6, 1.6, 8, 32.3, () => gallery(city, m.princes + 243, m.princes + 262, 50, 32.3));

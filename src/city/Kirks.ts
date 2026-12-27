@@ -18,8 +18,8 @@ const PIPE = P('#24282b');
 const ASH: Stuff = { m: 'ashlar', t: tint('ashlar', '#8b8374') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#968d7c') };
 const OLD: Stuff = { m: 'ashlar', t: tint('ashlar', '#82786a') }, OLDCUT: Stuff = { m: 'dressed', t: tint('dressed', '#8b8070') };
 /** Darkness inside, so no daylight shows at a joint in the stonework. */
-const inside = (p: Pen, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => p.box(DARK, x0, x1, y0, y1, z0, z1, F | LF | RT | BK | TP, 1);
-const string = (p: Pen, s: Stuff, x0: number, x1: number, y: number, z = 0, d = 0.16, ends = LF | RT) => p.run(s, [[z, y - 0.16], [z + d, y - 0.05], [z + d, y + 0.06], [z, y + 0.2]], x0, x1, ends, [0.55, 0.95, 1.08, 1.04]);
+export const inside = (p: Pen, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => p.box(DARK, x0, x1, y0, y1, z0, z1, F | LF | RT | BK | TP, 1);
+export const string = (p: Pen, s: Stuff, x0: number, x1: number, y: number, z = 0, d = 0.16, ends = LF | RT) => p.run(s, [[z, y - 0.16], [z + d, y - 0.05], [z + d, y + 0.06], [z, y + 0.2]], x0, x1, ends, [0.55, 0.95, 1.08, 1.04]);
 
 /**
  * Smooth grey ashlar, as Burn left it in 1833, round a tower three hundred and fifty years older.
@@ -181,7 +181,7 @@ export function stGiles(city: City, s0: number, s1: number, sT: number, uT: numb
 const TR: Stuff = { m: 'ashlar', t: tint('ashlar', '#8f8069') }, TC: Stuff = { m: 'dressed', t: tint('dressed', '#9a8a71') }, TD: Stuff = { m: 'dressed', t: mul(tint('dressed', '#9a8a71'), 0.5) };
 
 /** A round-headed window of two lights, its middle bar forking at the top. */
-function forked(p: Pen, wall: Stuff, cut: Stuff, x0: number, x1: number, y0: number, y1: number, a: Arch, sill: number, z: number, seed: number) {
+export function forked(p: Pen, wall: Stuff, cut: Stuff, x0: number, x1: number, y0: number, y1: number, a: Arch, sill: number, z: number, seed: number) {
   const o = 0.34, zb = z - 0.36, zf = zb + 0.18;
   pierced(p, wall, x0, x1, y0, y1, a, sill, o, z, [0.76, 0.98]);
   moulded(p, cut, a, sill, [[o, z], [o, z + 0.09], [0.2, z + 0.09], [0.18, z + 0.04], [0, z + 0.04], [0, zb]], [0.9, 1.04, 1, 0.8, 0.98, 0.6]);
@@ -198,7 +198,7 @@ function forked(p: Pen, wall: Stuff, cut: Stuff, x0: number, x1: number, y0: num
   p.poly(cut, [[a.x + 0.17, crown(a) - 0.02, z], [a.x + 0.27, crown(a) + 0.62, z], [a.x + 0.27, crown(a) + 0.62, z + 0.2], [a.x + 0.17, crown(a) - 0.02, z + 0.17]], 0.9);
 }
 /** A flat pilaster with a scrolled capital. */
-function pilaster(p: Pen, s: Stuff, x: number, w: number, y0: number, y1: number, z: number, d = 0.16) {
+export function pilaster(p: Pen, s: Stuff, x: number, w: number, y0: number, y1: number, z: number, d = 0.16) {
   const h = w / 2;
   p.box(s, x - h, x + h, y0 + 0.3, y1 - 0.42, z, z + d, F | LF | RT, 1);
   p.box(s, x - h - 0.07, x + h + 0.07, y0, y0 + 0.3, z, z + d + 0.07, F | LF | RT | TP, 0.95);
@@ -206,7 +206,7 @@ function pilaster(p: Pen, s: Stuff, x: number, w: number, y0: number, y1: number
   p.box(s, x - h - 0.02, x + h + 0.02, y1 - 0.42, y1 - 0.12, z, z + d + 0.05, F | LF | RT, 0.9);
   if (HI) p.city.small(() => { for (const o of [-1, 1]) blob(p, s, x + o * h * 0.86, y1 - 0.27, z + d + 0.05, 0.15, 0.15, 0.06, 8, 5); });
 }
-const entab = (p: Pen, s: Stuff, x0: number, x1: number, y: number, z: number, ends = LF | RT) => {
+export const entab = (p: Pen, s: Stuff, x0: number, x1: number, y: number, z: number, ends = LF | RT) => {
   p.run(s, [[z + 0.04, y], [z + 0.08, y + 0.26], [z + 0.12, y + 0.28], [z + 0.04, y + 0.34], [z + 0.04, y + 0.74], [z + 0.12, y + 0.8], [z + 0.34, y + 0.9], [z + 0.44, y + 0.96], [z + 0.44, y + 1.08], [z + 0.5, y + 1.2], [z, y + 1.28]], x0, x1, ends, [0.85, 0.95, 1, 0.8, 0.85, 0.7, 0.72, 0.95, 1, 1.08, 1.05]);
 };
 const obelisk = (p: Pen, s: Stuff, x: number, z: number, y: number, w: number, h: number) => {
@@ -367,7 +367,7 @@ export function tron(city: City, s0: number, s1: number, u: number): Dial[] {
   return dials;
 }
 /** A gilt ball, a rod and a cockerel. */
-function vane(p: Pen, x: number, z: number, y: number, k = 1) {
+export function vane(p: Pen, x: number, z: number, y: number, k = 1) {
   blob(p, GILT, x, y + 0.24 * k, z, 0.22 * k, 0.22 * k, 0.22 * k, 10, 7);
   p.turn(GILT, x, z, [[0.03 * k, y + 0.4 * k], [0.022 * k, y + 1.6 * k]], 5);
   for (const [c, s] of [[1, 0], [0, 1]]) p.box(GILT, x - 0.34 * k * c - 0.012, x + 0.34 * k * c + 0.012, y + 0.86 * k, y + 0.9 * k, z - 0.34 * k * s - 0.012, z + 0.34 * k * s + 0.012, F | LF | RT | BK | TP | UN);

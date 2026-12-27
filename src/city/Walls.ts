@@ -63,9 +63,11 @@ export function boundary(city: City, w: WallSpec) {
       p.quad(body, [l, lo - d, -T], [0, lo - d, -T], [0, yp + h, -T], [l, yq + h, -T], [0, 0, -1], [[-l, lo - d], [0, lo - d], [0, yp + h], [-l, yq + h]], [0.8, 0.8, 1, 1]);
       // a coping with a weathered top
       const prof: P2[] = [[-0.0, -0.02], [0.06, 0.0], [0.06, 0.1], [-T * 0.35, 0.17], [-T * 0.65, 0.17], [-T - 0.06, 0.1], [-T - 0.06, 0.0], [-T, -0.02]], sh = [0.6, 0.9, 1, 1.08, 1.08, 1, 0.9, 0.6];
+      let v0 = 0;
       for (let i = 0; i < prof.length - 1; i++) {
         const [z0, y0] = prof[i], [z1, y1] = prof[i + 1], dz = z1 - z0, dy = y1 - y0, n = Math.hypot(dz, dy) || 1;
-        p.quad(cope, [0, yp + h + y0, z0], [l, yq + h + y0, z0], [l, yq + h + y1, z1], [0, yp + h + y1, z1], [0, -dz / n, dy / n], [[0, y0], [l, y0], [l, y1], [0, y1]], [sh[i], sh[i], sh[i + 1], sh[i + 1]]);
+        p.quad(cope, [0, yp + h + y0, z0], [l, yq + h + y0, z0], [l, yq + h + y1, z1], [0, yp + h + y1, z1], [0, -dz / n, dy / n], [[0, v0], [l, v0], [l, v0 + n], [0, v0 + n]], [sh[i], sh[i], sh[i + 1], sh[i + 1]]);
+        v0 += n;
       }
       const end = (x: number, y: number, right: boolean) => {
         const q: P3[] = [[x, y - 0.35, 0], [x, y - 0.35, -T], [x, y + h + 0.1, -T], [x, y + h + 0.1, 0]];
@@ -75,9 +77,9 @@ export function boundary(city: City, w: WallSpec) {
       if (s2 >= r1 - 0.01) end(side > 0 ? 0 : l, side > 0 ? yp : yq, side < 0);
       if (w.rail) railings(p, 0, l, yp + h + 0.16, yq + h + 0.16, -T / 2, w.rail);
       if (w.piers) {
-        const n = Math.max(1, Math.round(l / w.piers));
-        for (let i = 0; i < n; i++) {
-          const x = (l * i) / n, y = yp + ((yq - yp) * i) / n;
+        // spaced along the whole wall, however it's been cut up to follow the kerb
+        for (let c = Math.ceil((du - 0.001) / w.piers) * w.piers; c < du + l - 0.001; c += w.piers) {
+          const x = side > 0 ? l - (c - du) : c - du, y = yp + ((yq - yp) * x) / l;
           p.box(body, x - 0.32, x + 0.32, y - 0.35, y + h + 0.42, -T - 0.12, 0.12, F | LF | RT | BK, 1);
           p.run(cope, [[0.12, y + h + 0.42], [0.2, y + h + 0.46], [0.2, y + h + 0.58], [-T / 2, y + h + 0.78]], x - 0.4, x + 0.4, LF | RT, [0.7, 0.95, 1, 1.08]);
           p.poly(cope, [[x + 0.4, y + h + 0.58, -T - 0.2], [x - 0.4, y + h + 0.58, -T - 0.2], [x - 0.4, y + h + 0.78, -T / 2], [x + 0.4, y + h + 0.78, -T / 2]]);

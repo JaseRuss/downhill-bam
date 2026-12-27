@@ -12,11 +12,14 @@ import spots from './skyline.json';
 type Spot = [z: number, x: number, turn: number, k: number];
 type Tools = ReturnType<typeof mason>;
 
+/** On the long course these are done properly, close up (city/WestEnd.ts). */
+const KIRKS = new Set(['stJohn', 'stCuthbert']);
+
 export function buildSkyline(M: FarMesh) {
   const all = (spots as unknown as Record<string, Record<string, Spot>>)[COURSE] ?? {};
   for (const [name, make] of Object.entries(MAKE)) {
     const s = all[name];
-    if (!s) continue;
+    if (!s || (COURSE === 'diversion' && KIRKS.has(name))) continue;
     M.place({ e: 0, n: 0, h: 0, z: s[0], x: s[1], y: landAt(s[1], s[0]), turn: s[2], kh: s[3], kv: s[3] * 1.12 });
     M.at(0, 0);
     make(M);
