@@ -231,6 +231,15 @@ def course(name, real, cov, trees):
     band = np.clip(gaussian_filter(jump, 3.5) * 9, 0, 1) * smooth(2, 9, D2)
     free = (D2 > 1.5).astype(float)
     H = H * (1 - band) + band * gaussian_filter(H * free, 3) / np.maximum(gaussian_filter(free, 3), 0.05)
+    # whatever that did, the ground stays under the streets and the fronts of the houses along them, or it comes up through the paving
+    H = H.ravel()
+    H = np.where(~opened & (d < 7), np.minimum(H, base - 1.3), H)
+    for st in w.streets:
+        dz, dx = v[:, 0] - st['oz'], v[:, 1] - st['ox']
+        along = dz * st['dz'] + dx * st['dx']
+        under = (np.abs(dz * st['dx'] - dx * st['dz']) < st['w'] + 5) & (along > -4) & (along < st['len'] - 2) & (d > 0)
+        H = np.where(under, np.minimum(H, st['h0'] - st['grade'] * np.clip(along, 0, None) - 1.3), H)
+    H = H.reshape(N, N)
 
     # ---- what grows on it
     mv = np.stack(np.meshgrid(z0 + (np.arange(MASK) + 0.5) * MSTEP, x0 + (np.arange(MASK) + 0.5) * MSTEP, indexing='ij'), -1).reshape(-1, 2)
