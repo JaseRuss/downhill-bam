@@ -123,6 +123,8 @@ export class City {
         const fine = k.endsWith('*'), fl = k.slice(b.mat.length + 1, fine ? -1 : undefined).split(',').map(Number), mat = material(b.mat);
         const m = new THREE.Mesh(b.geometry(), fl.length > 3 && b.mat !== 'window' && b.mat !== 'leaded' ? flooded(mat, fl[0], fl[1], fl[2], fl[3]) : mat);
         m.castShadow = b.mat !== 'sign' && !fine;
+        // walls cast from both faces: with only the shaded one casting, the sun crept in along every inside corner
+        if (m.castShadow) (m.material as THREE.Material).shadowSide = THREE.DoubleSide;
         m.receiveShadow = b.mat !== 'shop';
         m.matrixAutoUpdate = false;
         m.userData.batch = true;
