@@ -6,6 +6,7 @@ import { addLamp } from '../season/Lamps';
 import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
+import { buildSea } from '../art/Water';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
@@ -192,59 +193,6 @@ function directionSigns(): [number, number][] {
 // =====================================================================
 // the castle (it can't sit where the Royal Mile's rock does: King's Stables Road runs under it)
 // =====================================================================
-function castleHill() {
-  const stone = M.stone(34, 46, 11);
-  const g = roadGroup(-50, 0, 0);
-  g.position.y = baseH(-50) - 0.5;
-  const rock = LM.cragModel(0, 29, 23, 22);
-  rock.position.set(12, -6, -22);
-  g.add(rock);
-  const keep = LM.castleKeepModel(0.62);
-  keep.position.x = 10;
-  g.add(keep);
-  floodlight(g, 0xffa860, 1.6, 14);
-  add(g);
-
-  // the cliff along King's Stables Road: crags rising from the pavement to the castle walls
-  const s0 = MARKS.westport + 4, s1 = MARKS.lothian - 2;
-  const r = rng(77);
-  let ci = 0;
-  for (let s = s0; s < s1 && on(s - 10); s += 7, ci++) {
-    const e = edgeR(s);
-    const k = Math.sin(((s - s0) / (s1 - s0)) * Math.PI);
-    const R = 7 + r() * 4;
-    // crags stretched upwards only, and kept slim enough that their ledges never reach the street
-    const m = LM.cragModel(ci, R * 0.8, R * (1.3 + k * 1.6), R * 0.8, r() * 3);
-    const p = toWorld(s, e + R * 1.05, 0);
-    m.position.set(p.x, baseH(s) - 2 + R * (0.3 + k * 0.9), p.z);
-    add(m);
-    // a higher tier of rock behind
-    const m2 = LM.cragModel(ci + 1, R * 1.3, R * 1.3 * 1.4, R * 1.3, r() * 3);
-    const p2 = toWorld(s, e + R * 2.2, 0);
-    m2.position.set(p2.x, baseH(s) + 6 + k * 16, p2.z);
-    add(m2);
-  }
-  // castle curtain wall along the top of the crags
-  for (let s = s0 + 20; s < s1 - 10 && on(s - 10); s += 10) {
-    const k = Math.sin(((s - s0) / (s1 - s0)) * Math.PI);
-    const wg = roadGroup(s, edgeR(s) + 17, 0);
-    wg.position.y = baseH(s) + 18 + k * 18;
-    const wp = new MParts();
-    wp.add(sbox(3, 7, 10.4), stone, [0, 3.5, 0]);
-    battlements(wp, stone, [1.2, 7, -5.2], [1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
-    battlements(wp, stone, [-1.2, 7, -5.2], [-1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
-    wp.build(wg);
-    floodlight(wg, 0xffb060, 2.0, 9);
-    add(wg);
-  }
-  // low stone wall at the foot of the cliff
-  for (let s = s0; s < s1 && on(s); s += 6) {
-    const wg = roadGroup(s + 3, edgeR(s + 3) + 0.3, 0);
-    wg.add(bx(0.6, 1.2, 6.1, M.stone(30, 40, 4), 0, 0.5, 0));
-    add(wg);
-  }
-}
-
 // =====================================================================
 // 1. The diversion at the George IV Bridge junction
 // =====================================================================
@@ -1184,92 +1132,10 @@ function shore() {
 }
 
 /** A chop on the Forth: a tiling normal map, from a dozen waves going different ways. */
-function seaTex() {
-  const N = 256, r = rng(1859), px = new Uint8Array(N * N * 4), T = Math.PI * 2;
-  const waves = Array.from({ length: 16 }, (_, i) => {
-    const k = 2 + Math.floor(i * 1.3), a = (r() - 0.5) * 1.7 + 1.57;
-    return { x: Math.round(Math.cos(a) * k), y: Math.round(Math.sin(a) * k), p: r() * T, h: 1 / (1.5 + i * 0.55) };
-  });
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      let dx = 0, dy = 0;
-      for (const w of waves) {
-        const c = Math.cos(((x * w.x + y * w.y) / N) * T + w.p) * w.h;
-        dx += c * w.x * 0.12;
-        dy += c * w.y * 0.12;
-      }
-      const l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
-      px[i] = (-dx / l) * 127.5 + 127.5;
-      px[i + 1] = (-dy / l) * 127.5 + 127.5;
-      px[i + 2] = (1 / l) * 127.5 + 127.5;
-      px[i + 3] = 255;
-    }
-  }
-  const t = new THREE.DataTexture(px, N, N);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 8;
-  t.repeat.set(4000 / 14, 4000 / 14);
-  t.needsUpdate = true;
-  return t;
-}
-
-/** The Firth of Forth: a sea plane beyond the Starbank sea wall and past the end of the road. */
+/** The Firth of Forth, beyond the Starbank sea wall and past the end of the road. */
 function sea(scene: THREE.Scene) {
-  const mat = new THREE.MeshStandardMaterial({ color: XMAS ? 0x24364c : 0x5f7f8f, roughness: XMAS ? 0.3 : 0.25, metalness: 0.2 });
-  mat.userData.win = 'sea';
-  mat.normalMap = seaTex();
-  mat.normalScale.set(0.55, 0.55);
-  const s0 = Road.SEA_S0;
-  const n = right(s0 + 30);
-  const along = forward(s0 + 30);
-  const P = toWorld(s0 + 30, edgeR(s0 + 30) + 0.45, 0);
-  const W = 4000;
-  // half-plane to the right of Starbank Road
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(W, W), mat);
-  a.rotation.x = -Math.PI / 2;
-  a.position.copy(P).addScaledVector(n, W / 2);
-  a.position.y = Road.SEA_Y;
-  a.rotation.z = Math.atan2(along.x, along.z);
-  a.receiveShadow = true;
-  scene.add(a);
-  // and everything past the end of the slipway
-  const e = MARKS.end;
-  const fe = forward(e);
-  const E = toWorld(e - 1, 0, 0);
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(W, W), mat);
-  b.rotation.x = -Math.PI / 2;
-  b.position.copy(E).addScaledVector(fe, W / 2);
-  b.position.y = Road.SEA_Y - 0.01;
-  b.rotation.z = Math.atan2(fe.x, fe.z);
-  scene.add(b);
-  // a few wave crests that bob
-  const crest = dry(() => color(0xe8f0f2, 0.6));
-  const waves: THREE.Mesh[] = [], crestShape = F.crestGeo();
-  for (let i = 0; i < 40; i++) {
-    const m = new THREE.Mesh(crestShape, crest);
-    m.scale.set(1.6 + Math.random() * 2.6, 1, 0.5 + Math.random() * 0.5);
-    m.position.copy(P).addScaledVector(n, 6 + Math.random() * 120).addScaledVector(along, (Math.random() - 0.3) * 160);
-    m.position.y = Road.SEA_Y + 0.05;
-    m.rotation.y = Math.atan2(along.x, along.z) + Math.PI / 2;
-    scene.add(m);
-    waves.push(m);
-  }
-  let t = 0;
-  G.updaters.push((dt) => {
-    t += dt;
-    mat.normalMap!.offset.set(t * 0.012, t * 0.03);
-    waves.forEach((w, i) => (w.position.y = Road.SEA_Y + 0.05 + Math.sin(t * 1.3 + i) * 0.08));
-  });
-  // is a world point out in the water?
-  return (x: number, z: number) => {
-    const p = new THREE.Vector3(x, 0, z);
-    const d1 = p.clone().sub(P).dot(n);
-    const d2 = p.clone().sub(E).dot(fe);
-    return d1 > -2 || d2 > -2;
-  };
+  const s0 = Road.SEA_S0 + 30;
+  buildSea(scene, Road.SEA_Y, new THREE.Vector3(), { at: toWorld(s0, edgeR(s0) + 0.45, 0), out: right(s0), r: 260 });
 }
 
 // =====================================================================
@@ -1372,7 +1238,6 @@ export function buildDiversion(tier: number): Level {
 
   // the Royal Mile end
   SP.castleEsplanade({ castle: false });
-  castleHill();
   SP.whiskyPyramid(47, 1.0);
   SP.piperAndTartan(96);
   scaffold(66, 74, -6.7, 6);
@@ -1400,13 +1265,11 @@ export function buildDiversion(tier: number): Level {
     policeBox(m.princes + 72, -(edgeL(m.princes + 72) - 1.2));
     marchers(m.princes + 196, 8);
     caledonian();
-    princesGardens(LIMIT);
     scottMonument(m.princes + 318, 25);
     christmasMarket();
     tram();
     balmoral();
   }
-  let isSea = (_x: number, _z: number) => false;
   if (tier >= 4) {
     busker(m.leithwalk + 250, 1, 'piper');
     busker(m.junctionst + 10, 1, 'mime');
@@ -1421,7 +1284,7 @@ export function buildDiversion(tier: number): Level {
     skooshCan(m.leithwalk + 6, 0);
     queenVictoria(m.foot + 8, 6.3);
     shore();
-    isSea = sea(G.scene);
+    sea(G.scene);
   }
 
   // the finish of this stage
@@ -1453,16 +1316,8 @@ export function buildDiversion(tier: number): Level {
   });
 
   const tour = longTour();
-  const keepOut = (x: number, z: number) => {
-    if (isSea(x, z)) return true;
-    const r = toRoad(x, z);
-    // Princes Street Gardens and the castle crags stay green/rocky
-    if (tier >= 3 && inGardens(x, z)) return true;
-    if (r.s > m.westport && r.s < m.lothian && r.u > 0 && r.u < 40) return true;
-    return false;
-  };
   const name = ['The Royal Mile', 'The Grassmarket Diversion', 'Up to Princes Street', 'Leith Walk & the Shore'][tier - 1];
-  return { name, tour, stops: tourStops(tour), keepOut };
+  return { name, tour, stops: tourStops(tour), sea: tier >= 4 };
 }
 
 export { H, HALF_STREET, toWorldAbs };

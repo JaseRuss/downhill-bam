@@ -41,7 +41,7 @@ export async function loadSignFonts() {
 }
 
 const K = PLATFORM.mobile ? 0.5 : 1;
-const W = 2048, H = 4096, ROW = 84, PAD = 14;
+const W = 2048, H = 4096, ROW = 64, PAD = 10;
 let cv: HTMLCanvasElement | null = null, g: CanvasRenderingContext2D;
 /** How far along each row of the sheet has been filled. */
 const rows = new Float32Array(Math.floor(H / ROW)).fill(PAD);
@@ -63,19 +63,29 @@ function sheet() {
   g.fillRect(0, 0, W, H);
 }
 
+/** Wipe the sheet, ready for another course's names. */
+export function clearSigns() {
+  if (!cv) return;
+  rows.fill(PAD);
+  done.clear();
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  if (tex) tex.needsUpdate = true;
+}
+
 /** Letter some words, and say where on the sheet they are. */
 export function letter(text: string, face: Face = 'roman', plate = false): Lettering {
   const key = `${face}|${plate}|${text}`;
   const had = done.get(key);
   if (had) return had;
   sheet();
-  const size = face === 'condensed' || face === 'poster' ? 66 : face === 'script' ? 60 : 56;
+  const size = face === 'condensed' || face === 'poster' ? 50 : face === 'script' ? 46 : 43;
   g.font = `${face === 'condensed' || face === 'deco' ? 600 : 700} ${size}px "${FACES[face]}", Georgia, serif`;
-  const track = face === 'roman' ? 3 : face === 'deco' || face === 'poster' ? 4 : 0;
+  const track = face === 'roman' ? 2.3 : face === 'deco' || face === 'poster' ? 3 : 0;
   try {
     (g as any).letterSpacing = `${track}px`;
   } catch {}
-  let w = Math.ceil(g.measureText(text).width) + 30, sq = 1;
+  let w = Math.ceil(g.measureText(text).width) + 23, sq = 1;
   if (w > W - PAD * 2) {
     sq = (W - PAD * 2) / w;
     w = W - PAD * 2;
@@ -91,7 +101,7 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
     row = 0;
   }
   const x = rows[row], y = row * ROW;
-  const cx = x + w / 2, cy = y + ROW / 2 + 3;
+  const cx = x + w / 2, cy = y + ROW / 2 + 2;
   g.save();
   g.beginPath();
   g.rect(x, y, w, ROW);
@@ -102,16 +112,16 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
   g.translate(cx, cy);
   g.scale(sq, 1);
   g.fillStyle = '#0f0';
-  g.fillText(text, 3.2, 3.6);
+  g.fillText(text, 2.4, 2.7);
   g.fillStyle = '#f00';
   g.fillText(text, 0, 0);
   g.strokeStyle = '#00f';
-  g.lineWidth = 2.4;
+  g.lineWidth = 1.9;
   g.strokeText(text, 0, 0);
   if (plate) {
     g.strokeStyle = '#f00';
-    g.lineWidth = 3;
-    g.strokeRect(-w / 2 / sq + 5, -ROW / 2 + 3, w / sq - 10, ROW - 12);
+    g.lineWidth = 2.3;
+    g.strokeRect(-w / 2 / sq + 4, -ROW / 2 + 2, w / sq - 8, ROW - 9);
   }
   g.restore();
   const l: Lettering = { uv: [x / W, 1 - (y + ROW - 2) / H, (x + w) / W, 1 - (y + 2) / H], aspect: w / (ROW - 4) };

@@ -1,3 +1,4 @@
+import { clearSigns } from './Signs';
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { RAPIER } from '../core/Physics';
@@ -124,6 +125,7 @@ class Planner {
 export function buildTown(o: TownOpts) {
   const city = new City(), plan = new Planner(), jobs: { spec: LandSpec; look: Look; s: number }[] = [];
   PLAN.length = 0;
+  clearSigns();
   let seed = Math.round(Math.abs(o.from)) * 3 + 1;
 
   /** Height of the pavement at a spot on the route's side, or up a side street. */

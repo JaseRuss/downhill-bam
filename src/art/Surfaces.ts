@@ -7,14 +7,14 @@ import { PLATFORM } from '../core/Platform';
  * built. Texture coordinates are in metres everywhere, so a stone is the same size on every wall.
  */
 export const SIZE = {
-  ashlar: 4.8, rubble: 4.8, harl: 4, dressed: 1.6, setts: 2.4, asphalt: 2.56, paving: 3.6, kerb: 3.6, slate: 3.2, pantile: 2.4, crag: 7,
+  ashlar: 4.8, rubble: 4.8, harl: 4, dressed: 1.6, setts: 2.4, asphalt: 2.56, paving: 3.6, kerb: 3.6, slate: 3.2, pantile: 2.4, crag: 7, turf: 2.4, bark: 1.2,
 } as const;
 export type SurfaceName = keyof typeof SIZE;
 
 /** Mean colour of each, in linear light, so a tint can be worked out from the colour wanted. */
 export const MEAN: Record<SurfaceName, [number, number, number]> = {
   ashlar: [0.368, 0.326, 0.256], rubble: [0.281, 0.247, 0.197], harl: [0.569, 0.557, 0.543], dressed: [0.4, 0.36, 0.292], setts: [0.147, 0.146, 0.143], asphalt: [0.104, 0.104, 0.104],
-  paving: [0.249, 0.234, 0.205], kerb: [0.263, 0.264, 0.253], slate: [0.107, 0.113, 0.119], pantile: [0.263, 0.095, 0.048], crag: [0.122, 0.115, 0.087],
+  paving: [0.249, 0.234, 0.205], kerb: [0.263, 0.264, 0.253], slate: [0.107, 0.113, 0.119], pantile: [0.263, 0.095, 0.048], crag: [0.122, 0.115, 0.087], turf: [0.095, 0.129, 0.038], bark: [0.108, 0.096, 0.069],
 };
 
 export interface Surface {

@@ -19,7 +19,8 @@ import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
 import { Boot, ARC_R } from '../level/Boot';
 import { bake } from '../world/Batcher';
-import { Backdrop, HAAR } from '../world/Backdrop';
+import { buildCountry, land } from '../world/Country';
+import { buildSea } from '../art/Water';
 import { initInteriors } from '../art/Interiors';
 import { makeEnv } from '../art/Materials';
 import { AIR, EXPOSURE, SUN_DIR, SUN_LIGHT, clearLight } from '../art/Shade';
@@ -73,6 +74,7 @@ export class Game {
   festive: Festive | null = null;
   boot!: Boot;
   sky!: Sky;
+  private country: THREE.Group | null = null;
   /** The finishing passes, on machines that can take them. */
   post: Post | null = null;
   private light: TownLight;
@@ -251,7 +253,8 @@ export class Game {
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
     this.festive?.dress(this.tier);
-    new Backdrop(scene, this.level.keepOut);
+    this.country = buildCountry(scene);
+    if (!this.level.sea) buildSea(scene, land()?.sea ?? -20, Road.flat((Road.S_MIN + Road.S_MAX) / 2, 0));
     // baked scenery chunks that fade into the haar (the far silhouettes ignore fog and stay)
     this.fogged = bake(scene).filter((m) => (m.material as THREE.Material & { fog?: boolean }).fog !== false);
     this.festive?.finish();

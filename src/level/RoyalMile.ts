@@ -37,8 +37,8 @@ export interface Level {
   name: string;
   tour: TourInfo[];
   stops: { cam: THREE.Vector3; look: THREE.Vector3 }[];
-  /** World spots the backdrop city must stay clear of (gardens, the sea...). */
-  keepOut?: (x: number, z: number) => boolean;
+  /** The level has laid its own sea. */
+  sea?: boolean;
 }
 
 export function tourStops(tour: TourInfo[]) {

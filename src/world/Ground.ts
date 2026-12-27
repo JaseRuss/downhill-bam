@@ -368,13 +368,15 @@ export class Ground {
         if (atEnd(px, pz)) return null;
         const r = toRoad(px, pz), side = Math.sign(r.u);
         back = Math.abs(Math.abs(r.u) - halfRoad(r.s)) < 0.004 && plain(r.s, side) && plain(r.s + side * 1, side) ? back + 1 : 0;
-        if (back >= 3 || r.s < S_MIN + 1 || r.s > S_MAX - 1) return { s: r.s, side };
+        // off either end of the course, if this is still the course's own kerb and not one up a street beside it
+        const off = (r.s < S_MIN + 1 || r.s > S_MAX - 1) && Math.abs(r.u) < halfRoad(r.s) + 1;
+        if (back >= 3 || off) return { s: r.s, side };
       }
       return null;
     };
     const run = (k: Kerb, s: number, side: number) => {
       // pavement on the right means down the course on the right-hand side, up it on the left
-      while (s > S_MIN - 0.01 && s < S_MAX + 0.01) {
+      for (let tries = 0; tries < 9000 && s > S_MIN - 0.01 && s < S_MAX + 0.01; tries++) {
         const hw = halfRoad(s), u = side * hw;
         if (!plain(s, side)) {
           flat(s - side * 0.5, side * halfRoad(s - side * 0.5), p);
