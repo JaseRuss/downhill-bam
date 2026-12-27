@@ -46,6 +46,25 @@ function label() {
   return canMat;
 }
 
+/** A ring painted on the road round (s, u) in light: it goes up and over whatever the road does. */
+function halo(s: number, u: number, base: THREE.Vector3) {
+  const pos: number[] = [], col: number[] = [], ix: number[] = [], n = 48, rows = [[0.82, 0], [0.98, 1], [1.2, 1], [1.4, 0]], v = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    for (const [r, k] of rows) {
+      toWorld(s + Math.cos(a) * r, u + Math.sin(a) * r, 0.05, v).sub(base);
+      pos.push(v.x, v.y, v.z);
+      col.push(1, 1, 1, k);
+    }
+    if (i < n) for (let j = 0; j < rows.length - 1; j++) { const p = i * rows.length + j, q_ = p + rows.length; ix.push(p, p + 1, q_, p + 1, q_ + 1, q_, p, q_, p + 1, p + 1, q_, q_ + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(ix);
+  return g;
+}
+
 /**
  * A giant can of SKOOSH (Scots for a fizzy drink) floating over the road. Drive through it for a few seconds of
  * sugar-powered boost (it works with or without an engine).
@@ -66,10 +85,8 @@ export function skooshCan(s: number, u: number) {
     return p.build();
   });
   // a glowing ring on the cobbles so you can see it coming
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 32), new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: 0.6, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2;
-  const base = toWorld(s, u, 0);
-  ring.position.copy(base).add(new THREE.Vector3(0, 0.06, 0));
+  const base = toWorld(s, u, 0), ring = new THREE.Mesh(halo(s, u, base), new THREE.MeshBasicMaterial({ color: 0xffd400, vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false }));
+  ring.position.copy(base);
   g.position.copy(base).add(new THREE.Vector3(0, 1.3, 0));
   G.scene.add(g, ring);
   let taken = false;

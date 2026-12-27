@@ -23,6 +23,11 @@ export interface Frame {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** How far back the chase camera sits, how high, and how quickly it turns to look. */
+const backOff = (sp: number) => (4.3 + Math.min(2.6, sp * 0.1)) * CAM.dist;
+const riseOff = (sp: number) => (1.9 + sp * 0.03) * CAM.height;
+const LOOK = 8;
+
 export class CameraRig {
   mode: 'tour' | 'aim' | 'chase' | 'orbit' | 'frame' | 'manual' | 'cockpit' = 'aim';
   /** Which way is up in the cab (it tilts with the lorry). */
@@ -97,6 +102,16 @@ export class CameraRig {
     return { anchor: target.clone(), fwd: fwd.clone().setY(0).normalize(), angle: 0, dist: 4.2 * CAM.dist, height: 2.1 * CAM.height, ahead: 8, lookY: -0.2 };
   }
 
+  /** Where the chase camera settles behind something moving like this, so it can be handed over without a lurch. */
+  static trailing(target: THREE.Vector3, fwd: THREE.Vector3, vel: THREE.Vector3): Frame {
+    const sp = Math.hypot(vel.x, vel.z);
+    return {
+      anchor: target, fwd: fwd.clone().setY(0).normalize(), angle: 0,
+      // it's always a little behind the times, and more so the faster things go
+      dist: backOff(sp) + sp / CAM.follow, height: riseOff(sp) - vel.y / CAM.follow, ahead: 5 - sp / LOOK, lookY: 0.9 - vel.y / LOOK,
+    };
+  }
+
   /**
    * Move smoothly from the current frame (or `from`) to `to` over `dur`. With `follow`, the anchor
    * tracks the live target as it goes; `then: 'chase'` hands over to the chase camera at the end.
@@ -153,6 +168,7 @@ export class CameraRig {
       };
       this.frame = f;
       this.placeFrame(f);
+      if (this.fThen === 'chase') fov += Math.min(CAM.fovSpeed, Math.hypot(vel.x, vel.z) * 0.6) * k;
       if (this.fT >= 1 && this.fThen === 'chase') {
         this.dir.copy(f.fwd);
         this.mode = 'chase';
@@ -166,8 +182,7 @@ export class CameraRig {
       const { s } = toRoad(target.x, target.z);
       const roadF = forward(s);
       if (this.dir.dot(roadF) < 0.3) this.dir.lerp(roadF, 1 - Math.exp(-dt * 3)).normalize();
-      const back = (4.3 + Math.min(2.6, sp * 0.1)) * CAM.dist;
-      const want = target.clone().addScaledVector(this.dir, -back).add(new THREE.Vector3(0, (1.9 + sp * 0.03) * CAM.height, 0));
+      const want = target.clone().addScaledVector(this.dir, -backOff(sp)).add(new THREE.Vector3(0, riseOff(sp), 0));
       // keep the camera inside the street (its real edges, which widen and narrow)
       const r = toRoad(want.x, want.z);
       const u = Math.max(-edgeL(r.s) + 1.2, Math.min(edgeR(r.s) - 1.2, r.u));
@@ -176,7 +191,7 @@ export class CameraRig {
       want.z = clamped.z;
       want.y = Math.max(want.y, H(r.s, u) + 1.3);
       this.pos.lerp(want, 1 - Math.exp(-dt * CAM.follow));
-      this.look.lerp(target.clone().addScaledVector(this.dir, 5).add(new THREE.Vector3(0, 0.9, 0)), 1 - Math.exp(-dt * 8));
+      this.look.lerp(target.clone().addScaledVector(this.dir, 5).add(new THREE.Vector3(0, 0.9, 0)), 1 - Math.exp(-dt * LOOK));
       fov += Math.min(CAM.fovSpeed, sp * 0.6);
     } else if (this.mode === 'orbit') {
       this.orbitA += dt * 0.25;

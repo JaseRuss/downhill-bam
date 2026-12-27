@@ -1064,8 +1064,7 @@ export class Game {
           this.swingBackT -= dt;
           if (this.swingBackT <= 0) {
             const f = this.launchDir();
-            const chase: Frame = { anchor: t.position, fwd: f, angle: 0, dist: 4.6 * CAM.dist, height: 1.9 * CAM.height, ahead: 5, lookY: 0.9 };
-            this.rig.frameTo(chase, 0.9, { follow: true, then: 'chase' });
+            this.rig.frameTo(CameraRig.trailing(t.position, f, t.velocity), 0.9, { follow: true, then: 'chase' });
           }
         }
         // the boot follows through, then sags back

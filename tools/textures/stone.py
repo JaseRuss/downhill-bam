@@ -88,7 +88,9 @@ def rubble(n=1024, M=4.8, seed=11):
         d, ix = b.edge(x0, y0, x1, y1, X, Y, ys, xs, 0.022, 0.0042)
         j = r.uniform(0.006, 0.0105)
         mask = smooth(j - 0.002, j + 0.005, d)
-        base = np.array(pal[r.choice(len(pal), p=[.24, .2, .15, .13, .12, .1, .06])]) * np.exp(r.normal(0, 0.12))
+        # out of the same quarry, near enough: seen from across the road it's one wall, not a patchwork
+        base = np.array(pal[r.choice(len(pal), p=[.24, .2, .15, .13, .12, .1, .06])])
+        base = (np.array((0.323, 0.283, 0.226)) + 0.6 * (base - np.array((0.323, 0.283, 0.226)))) * np.exp(r.normal(0, 0.085))
         dt = 0.45 * blur3(crop(rock, len(ys), len(xs), r), 0.8) + 0.55 * crop(sand, len(ys), len(xs), r)
         dl = dt.mean(2)
         # rock-faced: it swells out from the joints, with a chip or two off
