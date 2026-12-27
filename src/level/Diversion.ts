@@ -2,6 +2,7 @@ import * as WE from '../city/WestEnd';
 import { landAt } from '../world/Country';
 import { glades } from '../world/Forest';
 import { openwork } from '../art/Sight';
+import { streetTree } from '../world/StreetTree';
 import { OBSCURA } from '../city/Obscura';
 import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
@@ -422,6 +423,11 @@ function grassmarketSquare() {
   for (const s of [g0 + 20, g0 + 37, g0 + 60, g0 + 80]) lampPost(s, 8.2);
   bench(g0 + 26, 8.4);
   bench(g0 + 70, 8.4);
+
+  // the big trees the square's known for
+  ([[30.5, 9.8, 10.6, 1], [48.6, 9.0, 11.4, 0], [65.5, 10.6, 11.8, 1], [75.5, 9.6, 10.2, 2], [87, 10.4, 11.2, 1]] as const).forEach(([s, u, h, k], i) => {
+    if (!XMAS || i !== 4) streetTree(g0 + s, u, h, k, i); // (the big fir goes up where the last one stands)
+  });
 
   // the market: a row of stalls down the middle of the square
   stall(g0 + 38, 10.6, 'fudge', 'GRASSMARKET FUDGE', ['#8e2c48', '#f4ecd8']);

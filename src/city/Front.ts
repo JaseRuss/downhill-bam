@@ -506,6 +506,7 @@ export interface ShopSpot {
   top: number;
   door: number;
   name: string;
+  pub?: boolean;
 }
 export interface GroundOpts {
   units: Unit[];
@@ -701,7 +702,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
       for (const xx of [d0 - 0.12, d1 + 0.12]) lantern(p, xx, yF0 - 0.5, 0.12);
     });
   }
-  return { x0, x1, y: gy, top: yt, door: (d0 + d1) / 2, name: o.name };
+  return { x0, x1, y: gy, top: yt, door: (d0 + d1) / 2, name: o.name, pub: o.pub };
 }
 
 /** A panelled door, glazed in its top half or not. */

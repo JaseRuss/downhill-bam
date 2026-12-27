@@ -13,6 +13,7 @@ import { smokes } from '../season/Weather';
 import { rng } from '../art/Textures';
 import { City, P2 } from './Mesher';
 import { cityMaterial } from './Skin';
+import { baskets } from './Baskets';
 import { closeStreets } from './Barriers';
 import { Edge, land, LandInfo, LandSpec } from './Land';
 import { STYLES } from './Styles';
@@ -489,6 +490,7 @@ export function buildTown(o: TownOpts) {
     const info = land(city, spec);
     infos.push(info);
     if (XMAS) festoon(info, spec, s);
+    else if (!spec.far) for (const { pen, spot } of info.shops) if (spot.pub && spot.x1 - spot.x0 > 3) addStatic(baskets(pen, spot, spec.seed + Math.round(spot.x0)));
   }
   closeStreets(city, o.from, o.to);
   for (const w of o.walls ?? []) boundary(city, w);
