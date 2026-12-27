@@ -58,7 +58,7 @@ There's no route select: the course always follows the same progression, and eac
 | Reach the East End of Princes Street | Stage 4 — Leith Walk & the Shore · Golf Buggy |
 | Drive off Starbank Road into the Forth | Sir Saltalot, the council gritter: seven tonnes, a snowplough, the fastest thing in the garage |
 
-From stage 2 the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Side streets are barriered off, and each stage ends at a ROAD CLOSED hoarding.
+From stage 2 the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Each stage ends at a ROAD CLOSED hoarding.
 
 Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). The plain trolley has no engine, so with it the course stops at the Grassmarket whatever you've unlocked. The title screen is the garage: pick a vehicle, see the next goal.
 
@@ -83,17 +83,33 @@ Through December (on the player's own clock) the whole game is the Christmas one
 
 To see the ordinary game in December (or this one in June), change your computer's date and reload.
 
+## Edinburgh
+
+Both courses follow the real streets, shortened to about 0.4 of their length. Every side street that joins them is there, in the right place, with its houses and paving running on past the junction and a curved line of barriers across its mouth. The barriers have a smooth, slippery rail behind them (`rails` in `src/city/Town.ts`), so you glance off instead of getting wedged.
+
+- **The map** (`src/world/StreetMap.ts`, `Road.ts`) is a list of streets, bends and junctions; everything else hangs off it.
+- **Street fronts** (`src/city/`) are put up plot by plot. `Styles.ts` says what each part of town is built like (rubble and crow-steps on the Royal Mile, ashlar and iron balconies in the New Town, long four-storey terraces down Leith Walk), `Land.ts` makes a building, `Front.ts` its shopfront and windows, `Signs.ts` letters the names. Landmarks have a file each.
+- **The rest of the city** (`FarCity.ts`, `src/world/Country.ts`) is a few thousand real buildings with their real roof shapes, on the real lie of the land, at a bit under half size. The files in `public/land` are worked out offline from map and laser-scan data; see [tools/land](tools/land/README.md).
+- **Landmarks on the skyline** (castle, Arthur's Seat, Calton Hill, the spires) are modelled in real metres in `Skyline.ts` and `Castle.ts` and set down where the map puts them.
+
+## Light and materials
+
+- One shader extension (`src/art/Shade.ts`) covers every surface: sunlight, sky light, light bounced off the street, haze and the ground's wear and paint. `Light.ts` surveys the finished street at start-up and works out how much sky each spot can see.
+- Stone, setts, slate, paving, grass and bark (`public/tex`) are tiling textures with relief, made by the scripts in `tools/textures`. The skies are rendered by `tools/sky/sky.c`. `Post.ts` does the final grade, bloom and contact shading.
+- The sea (`Water.ts`) is waves in a shader over a map of how far it is to the shore, which is where the froth goes.
+- Only what can be seen from the street is drawn (`Sight.ts`), and a slow computer steps down through lighter settings by itself, remembering where it got to.
+
 ## Shop interiors
 
-Every ground-floor shop window shows a room behind the glass using interior mapping, the trick open-world games use for city windows. At start-up four little 3D rooms (a pub, a gift shop, a café and a kilt shop) are built and rendered once into cubemaps (`src/art/Interiors.ts`). Each window is then a single flat quad whose shader traces the view ray into an imaginary box room and looks the hit point up in the cubemap, so the rooms have depth and parallax as you drive past. The name over the door decides which room you see (`roomFor`). All windows share one material, so they batch into a handful of draw calls.
+Every ground-floor shop window shows a room behind the glass using interior mapping, the trick open-world games use for city windows. At start-up a set of little 3D rooms (pub, gift shop, café, kilt shop and so on) is built and rendered once (`src/art/Interiors.ts`). Each window is then a flat quad whose shader traces the view ray into an imaginary box room, so the rooms have depth as you drive past. The name over the door decides which room you see (`roomFor`).
 
 ## Models
 
-Everything is modelled in code (`src/art/Model.ts`): shapes are lofted through cross-sections, lathed, swept along paths and extruded, rather than stacked from boxes and spheres. A finished model is merged into a handful of meshes, with every plain coloured surface stored as vertex colour on a shared material, so a prop is three or four draw calls instead of forty. Chrome, paint and glass reflect a small generated sky.
+Props, vehicles and landmarks are modelled in code (`src/art/Model.ts`): shapes are lofted through cross-sections, lathed, swept along paths and extruded. A finished model is merged into a handful of meshes, with every plain coloured surface stored as vertex colour on a shared material.
 
-People (`src/art/Humanoid.ts`) are one skinned body and a head. The body and head are sculpted once per shape (legwear, sleeves, build, hair) and shared; each person owns only their colours, and their height and build are applied through the skeleton. Hats, scarves, cameras and bagpipes are in `src/art/Accessories.ts`; cars, the tram and the digger in `src/art/Motors.ts`.
-
-The things the set pieces are made of (gantries, ramps, the Fringe stage, signs, stalls' neighbours) are in `src/art/Fixtures.ts`. Each one fits the collision box its set piece gives it, so you can change a model without changing how it falls over. Trees in leaf, for when it isn't Christmas, are in `src/art/Trees.ts`.
+- **People** (`src/art/Humanoid.ts`, `People.ts`) are skinned bodies, clothes, hair and shoes packed into `public/people` by `tools/people`, mixed and coloured per person.
+- **Trees** (`src/art/Trees.ts`, `src/world/Forest.ts`) are grown branch by branch, six kinds; the far ones are pictures of the near ones taken at start-up. Most stand where the laser scan found a tree. `StreetTree.ts` plants one on purpose.
+- **Set pieces** (`src/art/Fixtures.ts`): each model fits the collision box its set piece gives it, so you can change one without changing how it falls over.
 
 `viewer.html` (dev server only, e.g. `/viewer.html?m=people`) is a turntable for looking at models under the game's lighting; `window.cam(yaw, pitch, distance)` moves the camera.
 
@@ -102,10 +118,23 @@ The things the set pieces are made of (gantries, ramps, the Fringe stage, signs,
 - `src/game/` — game flow (`Game.ts`: title/attract mode, tour, aim, run, results), career save (`Career.ts`), swing meter, camera, scoring, commentary
 - `src/vehicle/` — the five vehicles (`Vehicles.ts`), the Rapier ray-cast vehicle that drives them (`Trolley.ts`) and Hamish's ragdoll
 - `src/destruction/` — breakable parts: fixed-until-hit, collapse cascades, fracturing into chunks, debris cap
-- `src/world/` — street geometry (`Road.ts`: both courses, laid out as a path you can bend), craterable terrain, static scenery batching, sky and backdrop
-- `src/level/` — tenement generator, Edinburgh set pieces, Princes Street Gardens (`Gardens.ts`), the Big Boot launcher, the Royal Mile and long-course layouts with their tours
+- `src/world/` — the street map and its geometry, craterable terrain, the ground, trees and hills round about, static scenery batching
+- `src/city/` — the buildings: street fronts, landmarks, side-street barriers, shop signs, the far city
+- `src/level/` — Edinburgh set pieces, Princes Street Gardens (`Gardens.ts`), the Big Boot launcher, the Royal Mile and long-course layouts with their tours
 - `src/props/` — bins, bollards, barrels, scaffolding, tourists, pigeons
-- `src/art/` — the modelling toolkit, people, accessories and road vehicles; procedural canvas textures (sandstone, cobbles, tartan, shop signs…)
+- `src/art/` — the modelling toolkit, lighting, sky, water and surfaces, people, trees and road vehicles
 - `src/season/` — Christmas: the snow and lamplight shader (`Winter.ts`, `Lamps.ts`), sky, falling snow and fireworks, fairy lights (`Bulbs.ts`), decorations (`Decor.ts`, `Dressing.ts`, `Rides.ts`, `Bling.ts`), carols, the page's own dressing (`Page.ts`, `xmas.css`), and `Festive.ts`, which puts it all together
+- `tools/` — the offline scripts that make what's in `public/` (land, textures, skies, people); you don't need them to run or build the game
 
 Add `?debug` to the URL to expose test helpers in the console: `autopilot()`, `launchOnly()`, `drive(frames)`, `F(n)` frame stepping (pauses the live loop), and `setCareer(tier, vehicle)` to jump to any stage, e.g. `setCareer(4, 'buggy')`.
+
+## Credits and licences
+
+The same list is in the game, under **credits & map data** on the title screen. Two of these need to stay there: the map data and the height data are free to use only with their credit shown.
+
+- Streets, buildings and rooflines: © OpenStreetMap contributors, via the Overture Maps Foundation (ODbL). Heights: the Scottish Government's LiDAR (Open Government Licence v3), and Mapzen terrain tiles for the hills further off.
+- People: MakeHuman and its community packs (CC0).
+- Trees' leaves: EZ-Tree by Daniel Greenheck (MIT).
+- Texture scans: Poly Haven (CC0). The skies were rendered for the game.
+- Sign lettering: SIL Open Font Licence (`public/fonts/LICENSES.txt`).
+- three.js and Rapier.

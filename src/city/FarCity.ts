@@ -159,6 +159,13 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
     dir.push([dz / l, dx / l]);
     out.push([dx / l, -dz / l]);
   }
+  if (!(o.pitch > 0) && (look === Look.Rubble || look === Look.Ashlar || look === Look.Harl) && H > 4) {
+    // the survey couldn't make out a roof: an old house has one all the same, so give it a low hipped one
+    const k0 = Array.from(kinds, (k) => (k === 1 ? 0 : k)), mz = v.reduce((s, p) => s + p[0], 0) / n, mx = v.reduce((s, p) => s + p[1], 0) / n;
+    let deep = Infinity;
+    for (let i = 0; i < n; i++) if (k0[i] === 0 || k0[i] === 4) deep = Math.min(deep, -((mz - v[i][0]) * out[i][0] + (mx - v[i][1]) * out[i][1]));
+    if (deep < Infinity && deep > 0.8 * ks) { kinds = k0; o = { ...o, pitch: 0.62, ridge: o.eave + 0.62 * Math.min(deep, 4.6 * ks) }; }
+  }
   // ---- the roof: whichever slope is lowest, up to the ridge
   const slopes: number[] = [];
   if (o.pitch > 0) for (let i = 0; i < n; i++) if (kinds[i] === 0 || kinds[i] === 4) slopes.push(i);

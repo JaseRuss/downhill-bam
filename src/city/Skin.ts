@@ -104,7 +104,28 @@ float glass = 0.0;
     }
   }
   // the room behind: ceiling, back wall, a lamp
-  {
+  if (kind > 0.5 && kind < 1.5) {
+    // an office: rows of ceiling lights running back, a far wall with a door and shelves, desks and screens by the window
+    float ceil = sz.y + 0.12, deep = 6.5, t = slant.y < -0.02 ? (ceil - g.y) / -slant.y : 99.0;
+    vec2 p = g - slant * min(t, deep);
+    float x = p.x + seed * 1.37;
+    if (t < deep) {
+      vec2 k = abs(fract(vec2(x / 1.8, t / 2.1 + 0.2)) - 0.5) * vec2(1.8, 2.1), w = vec2(aa * (1.0 + t * 0.4));
+      float panel = clamp((0.62 - k.x) / w.x + 0.5, 0.0, 1.0) * clamp((0.16 - k.y) / (w.y * 2.0) + 0.5, 0.0, 1.0);
+      room = mix(vec3(0.46, 0.46, 0.44) * (1.0 - 0.3 * t / deep), vec3(2.6, 2.6, 2.5), panel);
+    } else {
+      float q = fract(x / 3.7);
+      room = vec3(0.50, 0.50, 0.47) * (0.75 + 0.25 * smoothstep(0.0, ceil, p.y));
+      room *= 1.0 - 0.55 * step(q, 0.24) * step(p.y, 1.7);
+      float shelf = step(0.45, q) * step(q, 0.86) * step(p.y, 1.55);
+      room = mix(room, vec3(0.34, 0.26, 0.20) * (0.4 + 0.9 * wh(floor(x * 6.0) + floor(p.y * 2.6) * 7.0)), shelf);
+    }
+    vec2 d = g - slant * 1.5;
+    float dx = abs(fract((d.x + seed * 0.71) / 1.45) - 0.5) * 1.45, who = wh(floor((d.x + seed * 0.71) / 1.45) + seed);
+    float desk = 1.0 - smoothstep(0.0, 0.02 + aa, d.y - 0.24);
+    float screen = who > 0.25 ? clamp((0.27 - dx) / aa + 0.5, 0.0, 1.0) * clamp((0.16 - abs(d.y - 0.45)) / aa + 0.5, 0.0, 1.0) : 0.0;
+    room = mix(room, vec3(0.10, 0.09, 0.085), max(desk, screen));
+  } else {
     float ceil = sz.y + 0.35, deep = 3.2;
     float t = slant.y < -0.02 ? (ceil - g.y) / -slant.y : 99.0;
     vec2 bw = g - slant * min(t, deep);
@@ -115,7 +136,7 @@ float glass = 0.0;
       room *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.03, max(pic.x, pic.y)));
     }
   }
-  vec3 lamp = h2 < 0.62 ? vec3(1.0, 0.62, 0.28) : h2 < 0.86 ? vec3(1.0, 0.76, 0.48) : vec3(0.55, 0.72, 1.0);
+  vec3 lamp = kind > 0.5 && kind < 1.5 ? (h2 < 0.6 ? vec3(0.86, 0.92, 1.0) : vec3(1.0, 0.84, 0.62)) : h2 < 0.62 ? vec3(1.0, 0.62, 0.28) : h2 < 0.86 ? vec3(1.0, 0.76, 0.48) : vec3(0.55, 0.72, 1.0);
   vec3 seen = mix(room * ${XMAS ? '0.012' : '0.055'}, stuff * ${XMAS ? '0.30' : '0.46'}, cloth);
   vec3 glow = mix(room * 1.5, stuff * 0.95 * (0.7 + 0.3 * cu.y), cloth) * lamp * lit * ${XMAS ? '1.15' : '0.55'};
   ${XMAS ? `

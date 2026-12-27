@@ -6,8 +6,8 @@ The rest of the city: every real building near the course, off the streets that 
 Footprints come from the map. Roofs are worked out from the laser scan: which way they slope, how high
 the eaves and the ridge are, which walls are shared. Each building is cut into convex pieces, turned
 and scaled to fit the game's shortened map (about 0.45 of its real size, which also sets it further
-back than it is), and packed as a few dozen bytes. `seen` lists the pieces that can be seen from the
-street, as found by tools/land/seen.cjs; without it, everything's kept. Writes <course>.far.
+back than it is), and packed as a few dozen bytes. `seen` can name a JSON list of
+the pieces that can be seen from the street; without it, everything's kept. Writes <course>.far.
 """
 import json
 import pickle
