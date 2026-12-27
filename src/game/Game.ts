@@ -26,6 +26,8 @@ import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
 import { Boot, ARC_R } from '../level/Boot';
 import { bake, letGo, setStanding, track } from '../world/Batcher';
+import { newEra, sweepModels } from '../art/Model';
+import { emptyWardrobe, forgetShapes } from '../art/Humanoid';
 import { buildCountry, land } from '../world/Country';
 import { buildSea } from '../art/Water';
 import { initInteriors } from '../art/Interiors';
@@ -216,6 +218,9 @@ export class Game {
 
   // ------------------------------------------------------------------ world
   build() {
+    newEra();
+    emptyWardrobe();
+    forgetShapes();
     this.vehicle = this.career.data.vehicle;
     this.tier = this.tierFor(this.vehicle);
     // the road must be laid out before anything is placed on it
@@ -280,6 +285,7 @@ export class Game {
     if (this.kept) this.standUp(this.kept);
     else this.lightUp(course, baked);
     setStanding(false);
+    sweepModels();
     this.boot = new Boot(scene, START_S, this.spec);
     this.boot.setAngle(BOOT_REST);
     this.hud.setMarks(this.level.tour.slice(1).filter((t) => t.s < FINISH_S + 5), START_S, FINISH_S);
@@ -389,7 +395,7 @@ export class Game {
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
-      if (o.isInstancedMesh) o.dispose();
+      if (o.isInstancedMesh || o.isLight) o.dispose();
     });
     this.sight = undefined;
     this.fogged = this.unfogged = [];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { M, color } from './Materials';
 import { ball, cyl, enc, extrude, lathe, loft, matrix, model, Parts, pipe, placed, Place, q, rbox, Ring, V3 } from './Model';
-import { hasPart, join, peopleMat, peopleMeta, piece, Piece } from './People';
+import { forgetPieces, hasPart, join, peopleMat, peopleMeta, piece, Piece } from './People';
 import { XMAS } from '../season/Season';
 import { dry, dryOf } from '../season/Winter';
 
@@ -471,6 +471,7 @@ function wearing(o: Outfit, lod: 0 | 1): Piece {
   }
   if (o.beard) ps.push(piece(face === 'hamish' ? 'beard_big' : 'beard_full', lod, 0, face));
   w = join(ps);
+  w.key = key;
   wholes.set(key, w);
   return w;
 }
@@ -719,10 +720,22 @@ export const girthOf = (r: Rig) => 1 + ((r.outfit.build ?? 1) - 1) * 0.3;
 
 /** The outside of somebody's clothes round the trunk: how far out they come at a height (rest pose, metres) and a way round (0 = the front, + = their left). */
 export interface Shape { id: number; at: (y: number, a: number) => number; on: (y: number, a: number, off: number) => V3 }
-const shapes = new Map<Piece, Shape>();
+const shapes = new Map<string, Shape>();
+let shapeId = 0;
+
+/**
+ * Once everybody's dressed: the cloth's on them now, so forget what it was cut from. (With so many
+ * ways to dress, keeping it all adds up to more than the rest of the street.)
+ */
+export function emptyWardrobe() {
+  for (const m of [wholes, tucks, knits, shared]) m.clear();
+  forgetPieces();
+}
+/** Between runs: the next crowd will be in something else. */
+export const forgetShapes = () => shapes.clear();
 export function shapeOf(r: Rig): Shape {
   const t = wearing(r.outfit, 0);
-  let sh = shapes.get(t);
+  let sh = shapes.get(t.key!);
   if (sh) return sh;
   const Y0 = 0.7, DY = 0.02, NY = 42, NA = 48, R = new Float32Array(NY * NA);
   const trunk = (i: number) => {
@@ -753,7 +766,7 @@ export function shapeOf(r: Rig): Shape {
     const fy = Math.max(0, Math.min(NY - 1.001, (y - Y0) / DY)), fa = (((a / TAU) % 1) + 1) % 1 * NA, y0 = Math.floor(fy), a0 = Math.floor(fa) % NA, u = fy - y0, v = fa - Math.floor(fa), g = (i: number, j: number) => R[i * NA + (j % NA)];
     return (g(y0, a0) * (1 - v) + g(y0, a0 + 1) * v) * (1 - u) + (g(y0 + 1, a0) * (1 - v) + g(y0 + 1, a0 + 1) * v) * u;
   };
-  shapes.set(t, (sh = { id: shapes.size, at, on: (y, a, off) => { const k = at(y, a) + off; return [Math.cos(a) * k, y, Math.sin(a) * k]; } }));
+  shapes.set(t.key!, (sh = { id: shapeId++, at, on: (y, a, off) => { const k = at(y, a) + off; return [Math.cos(a) * k, y, Math.sin(a) * k]; } }));
   return sh;
 }
 /** Where somebody's eyes, nose and ears are, from the head joint. */

@@ -497,7 +497,7 @@ export function buildTown(o: TownOpts) {
     const info = last?.[i] ?? land(city, spec);
     infos.push(info);
     if (XMAS) festoon(info, spec, s);
-    else if (!spec.far) for (const { pen, spot } of info.shops) if (spot.pub && spot.x1 - spot.x0 > 3) addStatic(baskets(pen, spot, spec.seed + Math.round(spot.x0)));
+    else if (!spec.far && !last) for (const { pen, spot } of info.shops) if (spot.pub && spot.x1 - spot.x0 > 3) addStatic(baskets(pen, spot, spec.seed + Math.round(spot.x0)));
   }
   drawn = infos;
   closeStreets(city, o.from, o.to);
@@ -510,7 +510,7 @@ export function buildTown(o: TownOpts) {
 
 /** Greenery and lights on the shops, light from their windows on the pavement, smoke from the odd chimney. */
 function festoon(info: LandInfo, spec: LandSpec, s: number) {
-  if (!spec.far && HI) for (const { pen, w, y, z } of info.eaves) {
+  if (!spec.far && HI && !standing()) for (const { pen, w, y, z } of info.eaves) {
     const seed = spec.seed + Math.round(w * 7);
     if (seed % 4 === 0 || w < 2) continue;
     // ice along the drip edge, as long as the wall it's on and no longer

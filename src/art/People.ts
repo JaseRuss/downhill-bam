@@ -20,6 +20,8 @@ export interface Piece {
   bone: Uint8Array;
   w0: Float32Array;
   index: ArrayLike<number>;
+  /** What it's made up of, for a whole outfit. */
+  key?: string;
 }
 interface Entry {
   n: number; group: string; pos: number; thin?: number; fat?: number; nor: number; uv: number; slot: number; shade: number; bone: number; w: number;
@@ -66,6 +68,7 @@ export const slotOf = (name: string) => meta.slots.indexOf(name);
 export const hasPart = (name: string) => !!meta.parts[name];
 
 const cache = new Map<string, Piece>();
+export const forgetPieces = () => cache.clear();
 /**
  * One piece at a level of detail (0 near, 1 far), for a build from -1 (thin) through 0 to 1 (heavy).
  * `fit` stretches hair and beards from the head they were cut on to somebody else's.

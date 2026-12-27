@@ -567,11 +567,22 @@ export class Parts {
 }
 
 // ------------------------------------------------------------------ shared models
-const protos = new Map<string, THREE.Object3D>();
+const protos = new Map<string, { o: THREE.Object3D; used: number }>();
+let era = 0;
 
 /** Build a model once and hand out copies that share its geometry. */
 export function model(key: string, make: () => THREE.Object3D) {
   let p = protos.get(key);
-  if (!p) protos.set(key, (p = make()));
-  return p.clone(true);
+  if (!p) protos.set(key, (p = { o: make(), used: era }));
+  p.used = era;
+  return p.o.clone(true);
+}
+/** A new street's about to be built. */
+export const newEra = () => { era++; };
+/** Now that it has been: forget any model that the last one used and this one doesn't. */
+export function sweepModels() {
+  for (const [key, p] of protos) if (p.used < era) {
+    p.o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+    protos.delete(key);
+  }
 }

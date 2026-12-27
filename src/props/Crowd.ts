@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { color } from '../art/Materials';
 import { ball, cyl, fullNormals, loft, model, Parts, q, rbox, slimNormals } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
-import { bakeFigure, buildHuman, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
+import { bakeFigure, buildHuman, emptyWardrobe, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
 import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
 export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman' | 'vendor';
@@ -746,11 +746,14 @@ export class Crowd {
     for (const f of this.flocks) if (near(f.center.x, f.center.z, 40)) f.update(dt, trolleyPos);
   }
 
+  private dressed = 0;
+
   sync(dt: number) {
     for (const t of this.tourists) {
       t.sync(dt);
       t.ensureLod();
     }
+    if (++this.dressed === 4) emptyWardrobe();
   }
 
   dispose() {

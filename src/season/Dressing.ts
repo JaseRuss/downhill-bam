@@ -7,7 +7,7 @@ import { rng } from '../art/Textures';
 import { edgeL, edgeR, inMouth, theta, toWorld } from '../world/Road';
 import { QUALITY } from '../core/Platform';
 import { staticBox } from '../level/Buildings';
-import { addStatic } from '../world/Batcher';
+import { addStatic, standing } from '../world/Batcher';
 import { addLamp } from './Lamps';
 import { bulb, FESTIVE, ICE, string, WARM, wire } from './Bulbs';
 import { candyCaneModel, garland, ice, icicles, Motif, MOTIF_COLS, nutcrackerModel, presentModel, shape, snowmanModel, swag, treeModel, wreath } from './Decor';
@@ -34,7 +34,7 @@ export interface Front {
 
 /** Greenery, a wreath and lights for one shopfront, and ice along its gutters. */
 export function dressShop(g: THREE.Object3D, o: Front, seed: number) {
-  const r = rng(seed * 7 + 3), p = new Parts();
+  const r = rng(seed * 7 + 3), p = new Parts(), up = standing(); // (still up from last time: only the lights are strung again)
   const w2l = (x: number, y: number, z: number) => g.localToWorld(new THREE.Vector3(x, y, z));
   const { X, f, y, w } = o;
   const x = X + f * 0.3, yy = y + 3.62;
@@ -44,8 +44,7 @@ export function dressShop(g: THREE.Object3D, o: Front, seed: number) {
   const n = Math.max(2, Math.round(w / 1.9));
   for (let i = 0; i < n; i++) {
     const a = -w / 2 + (w * i) / n, b = -w / 2 + (w * (i + 1)) / n;
-    const path = swag([x, yy, a], [x, yy, b], 0.26);
-    if (style < 0.82) garland(p, path, 0.085, seed + i);
+    if (style < 0.82 && !up) garland(p, swag([x, yy, a], [x, yy, b], 0.26), 0.085, seed + i);
     const m = Math.round((b - a) / (0.17 * GAP));
     for (let k = 0; k < m; k++) {
       const t = (k + 0.5) / m;
@@ -62,10 +61,11 @@ export function dressShop(g: THREE.Object3D, o: Front, seed: number) {
       if (d > 1) wire([w2l(xl, yl + 0.03, z), w2l(xl, yl - (d - 1) * 0.16, z)]);
     }
   }
-  if (FINE) {
+  if (FINE && !up) {
     wreath(p, [X + f * 0.12, y + 1.68, o.door], 0.23, [0, (f * Math.PI) / 2, 0], seed % 5);
     if (r() < 0.5) p.add(icicles(w, 0.34, seed + 5), ice(), [X + f * 0.16, y + 3.56, 0]);
-  }  // from the far end of the street it's only the lights you see
+  }
+  // from the far end of the street it's only the lights you see
   const small = p.build();
   for (const m of [...small.children]) {
     m.userData.near = 110;

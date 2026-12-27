@@ -42,9 +42,13 @@ export function bow(p: Parts, at: V3, s = 1, rot: V3 = [0, 0, 0], hex = BERRY) {
   p.sub(b, at, rot, s);
 }
 
+const wreaths = new Map<string, Parts>();
 /** A wreath facing +Z. */
 export function wreath(p: Parts, at: V3, R = 0.3, rot: V3 = [0, 0, 0], seed = 3) {
+  const key = `${R}|${seed}`, made = wreaths.get(key);
+  if (made) return p.sub(made, at, rot);
   const w = new Parts();
+  wreaths.set(key, w);
   const ring: V3[] = Array.from({ length: 17 }, (_, i) => [Math.cos((i / 16) * 6.2832) * R, Math.sin((i / 16) * 6.2832) * R, 0]);
   garland(w, ring, R * 0.3, seed);
   const r = rng(seed);
