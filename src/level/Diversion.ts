@@ -1275,8 +1275,9 @@ function endOfRoad() {
 
   // three red cantilevers, eight miles up the Firth
   const e = toWorld(MARKS.end, 0, 0), h = theta(MARKS.end) + 0.2, D = 640, cz = e.z + Math.cos(h) * D, cx = e.x + Math.sin(h) * D, bridge = new THREE.Group(), parts: THREE.BufferGeometry[] = [];
-  const bar = (x0: number, y0: number, x1: number, y1: number, w: number) => parts.push(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + w * 0.6, w, w).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
-  bar(-235, 14, 235, 14, 1.5);
+  const bar = (x0: number, y0: number, x1: number, y1: number, w: number, z = 0, to = parts) => to.push(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + w * 0.6, w, w).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, z));
+  bar(-330, 14, 262, 14, 1.4);
+  for (const q of [-1, 1]) bar(q * 164, 11.8, q * (q < 0 ? 330 : 262), 11.8, 0.6);
   for (const c of [-116, 0, 116]) {
     for (const q of [-9, 9]) bar(c + q, -2, c + q * 0.8, 33, 1.7);
     bar(c - 8, 33, c + 8, 33, 1.3);
@@ -1292,11 +1293,48 @@ function endOfRoad() {
       }
     }
   }
-  for (const q of [-1, 1]) for (let x = 172; x < 236; x += 9) bar(q * x, -2, q * x, 14, 1.5);
+  // the stone legs of the approaches, striding ashore either side
+  const legs: THREE.BufferGeometry[] = [], behind: THREE.BufferGeometry[] = [], cables: THREE.BufferGeometry[] = [], shore: THREE.BufferGeometry[] = [];
+  for (const q of [-1, 1]) for (let x = 170; x < (q < 0 ? 326 : 280); x += 16.5) legs.push(new THREE.CylinderGeometry(1.5, 2.2, 15.5, 4, 1).rotateY(Math.PI / 4).translate(q * x, 5.4, 0));
+  for (const c of [-116, 0, 116]) for (const q of [-9, 9]) legs.push(new THREE.CylinderGeometry(3.2, 3.8, 3.6, 8).translate(c + q, -0.2, 0));
+  // and the two road bridges beyond it: the suspension bridge, then the three masts of the new one
+  bar(-330, 14.5, 330, 14.5, 1.0, 120, behind);
+  for (const c of [-150, 150]) for (const q of [-1.6, 1.6]) bar(c + q, -2, c + q * 0.6, 46, 1.0, 120, behind);
+  for (let k = 0; k < 40; k++) {
+    const y = (x: number) => (Math.abs(x) < 150 ? 17 + 29 * (x / 150) ** 2 : 46 - 32 * (Math.abs(x) - 150) / 120), a = -270 + k * 13.5;
+    bar(a, y(a), a + 13.5, y(a + 13.5), 0.55, 120, behind);
+    if (k % 2) bar(a, 14, a, y(a), 0.22, 120, behind);
+  }
+  bar(-460, 15, 420, 15, 1.0, 200, behind);
+  for (const c of [-195, 0, 195]) {
+    bar(c, -2, c, 62, 1.8, 200, behind);
+    const fan = new THREE.Shape([[-90, 15], [0, 60], [90, 15]].map(([x, y]) => new THREE.Vector2(c + x, y)));
+    cables.push(new THREE.ShapeGeometry(fan).translate(0, 0, 200));
+  }
+  // the low wooded shores they stand on
+  for (const q of [-1, 1]) {
+    const pos: number[] = [], idx: number[] = [], n = 150;
+    for (let k = 0; k <= n; k++) {
+      const x = (q < 0 ? 206 : 196) + k * 5, up = Math.min(1, k / 13) ** 0.7;
+      const y = up * (9 + 5 * Math.sin(k * 0.07 + q) + 3 * Math.sin(k * 0.19) + 1.1 * Math.abs(Math.sin(k * 1.3)) + 0.9 * Math.abs(Math.sin(k * 2.9 + 1)));
+      pos.push(q * x, -2, -6, q * x, y, -6);
+      if (k < n) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    shore.push(g);
+  }
   const dir = new THREE.Vector2(cx - e.x, cz - e.z).normalize(), air = AIR.haze.clone().lerp(AIR.glow, Math.max(0, dir.dot(AIR.dir)) ** AIR.power);
-  const far = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(XMAS ? 0x3a1f35 : 0x7a3a34).lerp(air, XMAS ? 0.3 : 0.34), fog: false }));
-  far.frustumCulled = false;
-  bridge.add(far);
+  const far = (list: THREE.BufferGeometry[], day: number, dusk: number, haze: number, o: THREE.MeshBasicMaterialParameters = {}) => {
+    const m = new THREE.Mesh(mergeGeometries(list)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(XMAS ? dusk : day).lerp(air, haze), fog: false, side: THREE.DoubleSide, ...o }));
+    m.frustumCulled = false;
+    bridge.add(m);
+  };
+  far(cables, 0xdfe6ec, 0x7a5a78, 0.7, { transparent: true, opacity: 0.35, depthWrite: false });
+  far(behind, 0xa9b4bd, 0x4a3350, XMAS ? 0.55 : 0.6);
+  far(shore, 0x5d6f62, 0x4a3654, XMAS ? 0.45 : 0.6);
+  far(legs, 0x8a8276, 0x46303f, XMAS ? 0.35 : 0.42);
+  far(parts, 0x7a3a34, 0x3a1f35, XMAS ? 0.3 : 0.34);
   if (XMAS) {
     const pt: number[] = [];
     for (const c of [-116, 0, 116]) for (const [x, yy] of [[0, 34], [-49, 17], [49, 17]]) pt.push(c + x, yy, 0);
