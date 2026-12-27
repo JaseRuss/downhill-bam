@@ -175,6 +175,10 @@ def course(name, real, cov, trees):
     scale = np.hypot(j[:, 0], j[:, 1])
     raw = real.height(r, 3.0)
     H = ALPHA * raw + w.height_shift(v, ALPHA)
+    # the castle's rock moves in one piece
+    ck, cw = w.castle.p, w.castle.weight(v)
+    on = cw > 0
+    H[on] = H[on] * (1 - cw[on]) + cw[on] * (ck['y'] + ck['kv'] * (real.height(w.castle.to_real(v[on]), 1.2) - ck['h']))
     sea_level = float(np.mean(w.game_h - ALPHA * w.real_h))
     if name == 'diversion':
         end = w.route[-1]

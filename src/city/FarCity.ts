@@ -35,10 +35,16 @@ async function fetchFar(name: string) {
 let ready: Promise<void> | null = null;
 export const loadFar = () => (ready ??= Promise.all(['royalmile', 'diversion'].map((n) => fetchFar(n).catch((e) => console.warn('far city', n, e)))).then(() => {}));
 
-export const enum Kind { Wall, Plain, Slate, Trim, Lead, Pot }
+export const enum Kind { Wall, Plain, Slate, Trim, Lead, Pot, Window, Dark }
 export const enum Look { Rubble, Ashlar, Modern, Harl, Church, Castle, Brick, Glass }
 
-type P2 = [number, number]; // z, x
+export type P2 = [number, number]; // z, x
+/** Where something modelled in real metres (east, north, height above the sea) goes in the game. */
+export interface Placing { e: number; n: number; h: number; z: number; x: number; y: number; turn: number; kh: number; kv: number }
+export const placed = (p: Placing) => {
+  const c = Math.cos(p.turn), s = Math.sin(p.turn);
+  return (e: number, n: number, h: number): [number, number, number] => [p.x + p.kh * ((n - p.n) * c - (e - p.e) * s), p.y + p.kv * (h - p.h), p.z + p.kh * ((e - p.e) * c + (n - p.n) * s)];
+};
 
 /** Gathers triangles a neighbourhood at a time. */
 export class FarMesh {
@@ -46,15 +52,23 @@ export class FarMesh {
   private c!: { pos: number[]; nor: number[]; uv: number[]; far: number[]; bay: number[]; ix: number[] };
   look = 0; seed = 0; tone = 0;
   bay: [number, number, number, number] = [3, 3.3, 1, 1];
+  private to: ((e: number, n: number, h: number) => [number, number, number]) | null = null;
+  private pl: Placing | null = null;
 
+  /** From here on, everything's given in real metres: z is east, x is north, y is height above the sea. */
+  place(p: Placing | null) {
+    this.pl = p;
+    this.to = p && placed(p);
+  }
   at(z: number, x: number) {
+    if (this.to) [x, , z] = this.to(z, x, 0);
     const k = (Math.floor(z / 130) + 512) * 1024 + Math.floor(x / 130) + 512;
     let c = this.cells.get(k);
     if (!c) this.cells.set(k, (c = { pos: [], nor: [], uv: [], far: [], bay: [], ix: [] }));
     this.c = c;
   }
   /** A flat shape: corners as x, y, z, u, v (metres, full size), anticlockwise from outside. */
-  poly(kind: Kind, p: number[][], n?: [number, number, number]) {
+  poly(kind: Kind, p: number[][], n?: [number, number, number], smooth?: [number, number, number][]) {
     const c = this.c, b = c.pos.length / 3;
     let [nx, ny, nz] = n ?? [0, 0, 0];
     if (!n) {
@@ -67,9 +81,17 @@ export class FarMesh {
       const l = Math.hypot(nx, ny, nz) || 1;
       nx /= l; ny /= l; nz /= l;
     }
-    for (const q of p) {
-      c.pos.push(q[0], q[1], q[2]);
-      c.nor.push(nx, ny, nz);
+    for (let i = 0; i < p.length; i++) {
+      const q = p[i];
+      if (smooth) [nx, ny, nz] = smooth[i];
+      if (this.to) {
+        const { turn, kh, kv } = this.pl!, C = Math.cos(turn), S = Math.sin(turn), l = Math.hypot(nx / kh, ny / kv, nz / kh) || 1;
+        c.pos.push(...this.to(q[2], q[0], q[1]));
+        c.nor.push((nx * C - nz * S) / kh / l, ny / kv / l, (nz * C + nx * S) / kh / l);
+      } else {
+        c.pos.push(q[0], q[1], q[2]);
+        c.nor.push(nx, ny, nz);
+      }
       c.uv.push(q[3], q[4]);
       c.far.push(this.look / 16, this.seed, this.tone, kind / 8);
       c.bay.push(...this.bay);
@@ -123,7 +145,7 @@ function clip(p: P2[], f: (q: P2) => number): P2[] {
 const hash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** Put up one piece of a building. Edge kinds: 0 eaves, 1 gable, 2 shared, 3 runs on into the next piece, 4 shared eaves. */
-export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: number; y: number; eave: number; ridge: number; pitch: number; ks: number; look: Look; seed: number; floors: number; pots: boolean; id: number }) {
+export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: number; y: number; eave: number; ridge: number; pitch: number; ks: number; look: Look; seed: number; floors: number; pots: boolean; id: number; stacks?: boolean }) {
   const { ks, look } = o, n = v.length, H = (o.eave - o.y) / ks;
   M.look = look;
   M.seed = o.seed;
@@ -176,7 +198,7 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
     M.bay = [L / bays, sh, bays, floors];
     const face = kind === 0 || kind === 1 ? Kind.Wall : Kind.Plain;
     if (!slopes.length) {
-      M.poly(face, [at(0, base), at(len[i], base), at(len[i], o.eave), at(0, o.eave)].reverse());
+      M.poly(face, [at(0, base), at(len[i], base), at(len[i], o.eave), at(0, o.eave)]);
       if (!party && kind !== 3) {
         // a parapet, or battlements
         if (look === Look.Castle) {
@@ -190,7 +212,7 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
       continue;
     }
     if (kind === 0 || kind === 4) {
-      M.poly(face, [at(0, base), at(len[i], base), at(len[i], o.eave), at(0, o.eave)].reverse());
+      M.poly(face, [at(0, base), at(len[i], base), at(len[i], o.eave), at(0, o.eave)]);
       // the gutter's shadow line
       if (kind === 0 && !PLATFORM.mobile) M.box(Kind.Trim, (a[0] + b[0]) / 2 + out[i][0] * 0.14 * ks, (a[1] + b[1]) / 2 + out[i][1] * 0.14 * ks, o.eave - 0.32 * ks, o.eave + 0.06 * ks, d[0], d[1], len[i], 0.36 * ks, ks);
       continue;
@@ -208,7 +230,7 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
     ts.sort((x, y) => x - y);
     const line = ts.filter((t, j) => !j || t - ts[j - 1] > 0.03).map((t) => [t, roof(q(t))]);
     const up = (kind === 3 ? 0 : 0.28) * ks, P = (t: number, y: number): number[] => { const g = q(t); return [g[1], y, g[0], t / ks, (y - o.y) / ks]; };
-    M.poly(face, [P(0, base), P(len[i], base), ...line.slice().reverse().map(([t, y]) => P(t, y + up))].reverse());
+    M.poly(face, [P(0, base), P(len[i], base), ...line.slice().reverse().map(([t, y]) => P(t, y + up))]);
     if (kind === 3) continue;
     // the coping on top of it, with a face to the roof as well
     const th = 0.42 * ks, In = (t: number, y: number): number[] => { const g = q(t); return [g[1] - out[i][1] * th, y, g[0] - out[i][0] * th, t / ks, 0]; };
@@ -223,11 +245,11 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
         }
         continue;
       }
-      M.poly(Kind.Trim, [P(t0, y0 + up), P(t1, y1 + up), In(t1, y1 + up), In(t0, y0 + up)].reverse());
-      M.poly(Kind.Plain, [In(t0, y0 + up), In(t1, y1 + up), In(t1, y1 - 0.2 * ks), In(t0, y0 - 0.2 * ks)].reverse());
+      M.poly(Kind.Trim, [P(t0, y0 + up), P(t1, y1 + up), In(t1, y1 + up), In(t0, y0 + up)]);
+      M.poly(Kind.Plain, [In(t0, y0 + up), In(t1, y1 + up), In(t1, y1 - 0.2 * ks), In(t0, y0 - 0.2 * ks)]);
     }
     // ---- a stack of chimneys at the top of it (a shared wall has one between two)
-    if (look === Look.Modern || look === Look.Glass || look === Look.Church || L < 4) continue;
+    if (o.stacks === false || look === Look.Modern || look === Look.Glass || look === Look.Church || L < 4) continue;
     if (kind === 2 && (out[i][0] < 0 || (out[i][0] === 0 && out[i][1] < 0))) continue;
     let peak = line[0];
     for (const l of line) if (l[1] > peak[1] + 0.01) peak = l;
@@ -296,7 +318,7 @@ export function farMaterial() {
             if (look > 0.5 && look < 1.5) { half_ = vec2(0.58, up == 1.0 ? 1.22 : 0.95); edge = 0.13; }
             if (look > 1.5 && look < 2.5) { half_ = vec2(vBay.x * 0.42, 0.92); bars = 0.0; edge = 0.05; }
             if (look > 3.5 && look < 4.5) { half_ = vec2(0.75, min(4.0, vBay.y * 0.36)); bars = 0.4; f.x *= 1.0 + 0.9 * smoothstep(half_.y - 1.3, half_.y, f.y); edge = 0.22; }
-            if (look > 4.5 && look < 5.5) { half_ = vec2(0.48, 0.78); here = step(0.42, rnd); }
+            if (look > 4.5 && look < 5.5) { half_ = vec2(0.50, 0.82); here = seed > 0.9 ? 1.0 : step(0.42, rnd); }
             if (look > 6.5) { half_ = vBay.xy * 0.47; bars = 0.0; edge = 0.0; }
             if (vBay.z < 3.5 && look < 1.5) here = step(0.45, h1(cell.xx + seed * 13.0));
             if (!in_) here = 0.0;
@@ -326,6 +348,19 @@ export function farMaterial() {
             farRough = 0.62;
           } else if (kind > 2.5 && kind < 3.5) c = trim * (0.72 + 0.4 * big.r);
           else if (kind > 3.5 && kind < 4.5) { c = vec3(0.155, 0.160, 0.165) * (0.7 + 0.6 * big.r); farRough = 0.7; }
+          else if (kind > 6.5) c = vec3(0.010, 0.009, 0.008);
+          else if (kind > 5.5) {
+            // a window put in by hand: vM from its middle; vBay is its width and height, and how many panes across and up
+            vec2 w = fwidth(vM) + 1e-4, half_ = vBay.xy * 0.5, cellW = vBay.xy / vBay.zw;
+            float win = inBox(vM, half_, w);
+            vec2 q = abs(fract((vM + half_) / cellW) - 0.5) * cellW;
+            float bar = 1.0 - inBox(q, cellW * 0.5 - 0.045, w);
+            float rnd = h1(floor(vM * 0.0) + vFar.yz * 91.0 + vBay.xy);
+            vec3 pane = mix(vec3(0.022, 0.026, 0.030), vec3(0.42, 0.42, 0.39), max(bar, 1.0 - inBox(vM, half_ - 0.09, w)));
+            c = mix(trim * (0.85 + 0.3 * big.r), pane, win);
+            farRough = mix(0.9, 0.12, win * (1.0 - bar));
+            ${XMAS ? 'farGlow += vec3(1.0, 0.60, 0.24) * win * (1.0 - bar * 0.85) * (0.35 + 1.1 * rnd);' : ''}
+          }
           else if (kind > 4.5) c = mix(vec3(0.36, 0.16, 0.08), vec3(0.45, 0.36, 0.22), step(0.6, fract(seed * 7.3))) * 0.8;
           // grubby at the foot
           if (kind < 1.5) c *= 0.80 + 0.20 * smoothstep(0.0, 2.5, vM.y);
@@ -341,11 +376,12 @@ export function farMaterial() {
   return m;
 }
 
-/** Which pieces are wanted: everything by default, or (for finding out what can be seen) numbered in flat colours. */
-export function buildFar(scene: THREE.Scene, top: (x: number, z: number, wide?: number) => number, only?: (i: number) => boolean) {
+/** `top` says how high anything already built stands; `byHand` adds what's not just another house. */
+export function buildFar(scene: THREE.Scene, top: (x: number, z: number, wide?: number) => number, byHand?: (M: FarMesh) => void, only?: (i: number) => boolean) {
   const F = store.get(COURSE);
   if (!F) return null;
   const M = new FarMesh(), group = new THREE.Group(), C = F.v.length / 2, N = F.count;
+  byHand?.(M);
   let at = 0;
   for (let i = 0; i < N; i++) {
     const n = F.n[i], a = at;

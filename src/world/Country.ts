@@ -196,24 +196,43 @@ const LAND = /* glsl */ `
     float steep = smoothstep(0.80, 0.66, gn.y + (n2.r - 0.5) * 0.22 + (n3.r - 0.5) * 0.10);
   #endif
   if (steep > 0.004) {
-    vec3 w = pow(abs(gn), vec3(4.0));
+    #ifdef CRAG
+      // broken faces are flat: take the face's own direction, not the smoothed one, until it's too far off to tell
+      vec3 fn = normalize(cross(dFdx(vWinP), dFdy(vWinP)));
+      fn *= sign(dot(fn, gn));
+      gn = normalize(mix(gn, fn, 0.62 * (1.0 - smoothstep(110.0, 240.0, dist))));
+    #endif
+    vec3 w = pow(abs(gn), vec3(5.0));
     w /= w.x + w.y + w.z;
-    vec3 rp = vec3(vWinP.x, vWinP.y + vWinP.z * 0.10 + vWinP.x * 0.05, vWinP.z) / 5.6;
+    vec3 rp = vec3(vWinP.x, vWinP.y + vWinP.z * 0.10 + vWinP.x * 0.05, vWinP.z) / 9.0;
     vec3 rock = texture2D(uCrag, rp.zy).rgb * w.x + texture2D(uCrag, rp.xz).rgb * w.y + texture2D(uCrag, rp.xy + 0.37).rgb * w.z;
     vec2 a = texture2D(uCragN, rp.zy).xy * 2.0 - 1.0, b = texture2D(uCragN, rp.xz).xy * 2.0 - 1.0, c = texture2D(uCragN, rp.xy + 0.37).xy * 2.0 - 1.0;
-    vec3 rn = gn + (vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, -b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z) * 1.15;
-    // basalt: nearly black where it's fresh or wet, grey with lichen where it isn't, rusty here and there
+    vec3 rn = gn + (vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, -b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z) * 0.9;
+    ${PLATFORM.mobile ? '' : /* glsl */ `
+    {
+      // and the same again four times the size, turned: the shape of the cliff itself
+      vec2 sw = w.xz / max(1e-3, w.x + w.z);
+      mat2 tn2 = mat2(0.94, 0.34, -0.34, 0.94);
+      vec2 q1 = tn2 * rp.zy / 4.3 + 0.21, q2 = tn2 * rp.xy / 4.3 + 0.66;
+      vec3 rock2 = texture2D(uCrag, q1).rgb * sw.x + texture2D(uCrag, q2).rgb * sw.y;
+      vec2 a2 = (texture2D(uCragN, q1).xy * 2.0 - 1.0) * tn2, c2 = (texture2D(uCragN, q2).xy * 2.0 - 1.0) * tn2;
+      rn += (vec3(0.0, a2.y, a2.x) * sw.x + vec3(c2.x, c2.y, 0.0) * sw.y) * 1.05 * (1.0 - w.y);
+      rock *= mix(vec3(1.0), clamp(rock2 / vec3(0.056, 0.052, 0.045), 0.12, 2.6), 0.8 * (1.0 - w.y));
+    }`}
+    // paler where the weather's got at it, rust running down from the seeps
     vec4 k1 = texture2D(uNoise, vec2((vWinP.x + vWinP.z) * 0.021, vWinP.y * 0.013)), k2 = texture2D(uNoise, vec2((vWinP.x - vWinP.z) * 0.11, vWinP.y * 0.031));
-    float lum = dot(rock, vec3(0.333)) / 0.108;
-    rock = mix(vec3(0.050, 0.050, 0.052), vec3(0.165, 0.158, 0.140), clamp(lum * 0.62 + (k1.r - 0.5) * 1.3 + (k2.r - 0.5) * 0.7 - 0.12, 0.0, 1.0)) * (0.65 + 0.35 * lum);
-    rock = mix(rock, rock * vec3(1.45, 1.12, 0.78), smoothstep(0.55, 0.75, k1.g) * 0.55);
-    rock = mix(rock, vec3(0.105, 0.115, 0.055) * (0.6 + 0.4 * lum), smoothstep(0.52, 0.72, k2.g * 0.6 + n3.g * 0.4) * 0.6 * smoothstep(0.1, 0.5, gn.y + 0.2));
+    rock *= 1.05 + 1.1 * smoothstep(0.42, 0.68, k1.r);
+    rock = mix(rock, rock * vec3(1.55, 1.16, 0.74), smoothstep(0.55, 0.75, k1.g * 0.7 + k2.b * 0.3) * 0.6);
+    // tufts wherever there's a ledge to hold them
+    vec3 ln_ = normalize(rn);
+    float ledge = smoothstep(0.46, 0.74, ln_.y + (n3.g - 0.5) * 0.35) * smoothstep(0.40, 0.58, k2.g * 0.45 + n2.r * 0.55);
+    rock = mix(rock, mix(vec3(0.085, 0.100, 0.030), vec3(0.165, 0.150, 0.070), n3.b) * (0.55 + 0.9 * n3.r), ledge * 0.85);
     #ifdef CRAG
-      rock *= mix(0.42, 1.22, vNook);
+      rock *= mix(0.50, 1.18, vNook);
     #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep);
     landN = mix(landN, rn, steep);
-    landR = mix(landR, 0.80, steep);
+    landR = mix(landR, mix(0.72, 0.9, ledge), steep);
   }
   #ifdef CRAG
     diffuseColor.rgb *= mix(0.62, 1.08, vNook);

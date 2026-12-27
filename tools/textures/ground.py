@@ -223,47 +223,57 @@ def pantile(n=512, M=2.4, seed=16):
     return b, 0.7
 
 
-def crag(n=1024, M=7.0, seed=18):
-    """Castle rock: weathered basalt, lichened, from the mossy rock scan."""
-    a = lin(np.asarray(Image.open(f'{S}/mossy_rock_2k_jpg/mossy_rock_diff_2k.jpg').convert('RGB').resize((n, n), Image.LANCZOS), np.float32) / 255)
-    dp = np.asarray(Image.open(f'{S}/mossy_rock_2k_jpg/mossy_rock_disp_2k.jpg').convert('L').resize((n, n), Image.LANCZOS), np.float32) / 255
-    ao = np.asarray(Image.open(f'{S}/mossy_rock_2k_jpg/mossy_rock_ao_2k.jpg').convert('L').resize((n, n), Image.LANCZOS), np.float32) / 255
-    b = Blocks(n, M, 0, (0, 0, 0), 0.92, seed)
-    lum = a.mean(2, keepdims=True)
-    c = lum + (a - lum) * 0.5  # greyer than the scan's lichen
-    c = c * np.array([1.05, 1.0, 0.92])
-    # broken faces: the nearest of a scatter of tilted planes, squashed so the beds run roughly level
+def crag(n=1024, M=9.0, seed=18):
+    """Castle rock: shattered basalt. Tilted faces inside tilted faces, from slabs you could lie on down to chips."""
+    from scipy.spatial import cKDTree
+    b = Blocks(n, M, 0, (0, 0, 0), 0.9, seed)
     r = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n
-    wx, wy = noise(n, 1.9, 1, 60, seed + 1) * 0.012, noise(n, 1.9, 1, 60, seed + 2) * 0.012
-    X, Y = xx + wx, yy + wy
-
-    def facets(cnt, sx, sy, amp, sd):
-        q = np.random.default_rng(sd)
-        px, py = q.random(cnt), q.random(cnt)
-        gx, gy, h0 = q.normal(0, 1, cnt), q.normal(0, 1, cnt), q.normal(0, 1, cnt)
-        d1 = np.full((n, n), 9.0, np.float32)
-        d2 = np.full((n, n), 9.0, np.float32)
-        h = np.zeros((n, n), np.float32)
-        for i in range(cnt):
-            dx = (X - px[i] + 0.5) % 1 - 0.5
-            dy = (Y - py[i] + 0.5) % 1 - 0.5
-            d = np.hypot(dx * sx, dy * sy)
-            m = d < d1
-            d2 = np.where(m, d1, np.minimum(d2, d))
-            h = np.where(m, h0[i] * 0.6 + (gx[i] * dx * sx + gy[i] * dy * sy) * 3.0 * cnt ** 0.5 * 0.16, h)
-            d1 = np.where(m, d, d1)
-        return h * amp, d2 - d1
-
-    h1, e1 = facets(26, 1.0, 1.7, 0.075, seed + 3)
-    h2, e2 = facets(170, 1.0, 1.5, 0.026, seed + 4)
-    gap = smooth(0.0, 0.02, e1) * 0.75 + 0.25
-    gap2 = smooth(0.0, 0.008, e2) * 0.35 + 0.65
-    b.h = (dp * 0.05 + h1 + h2 + (rockL - 1) * 0.02 - (1 - gap) * 0.05 - (1 - gap2) * 0.02).astype(np.float32)
-    tone = np.exp(h1 * 2.2 + h2 * 5.0)
-    b.a = (c * (0.5 + 0.5 * ao)[..., None] * (0.72 + 0.28 * rock) * (tone * (0.62 + 0.38 * gap) * (0.75 + 0.25 * gap2))[..., None] * 0.95).astype(np.float32)
-    b.a *= np.clip(hollow(b.h, b.px, reach=(0.03, 0.1, 0), k=(2, 2, 0)) if False else hollow(b.h, b.px, reach=(0.03, 0.1, 0.3), k=(2, 1.6, 0)), 0.4, 1)[..., None]
-    return b, 0.62
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) * (M / n)
+    wx, wy = noise(n, 1.8, 2, 120, seed + 1), noise(n, 1.8, 2, 120, seed + 2)
+    # sound slabs here, shattered there
+    broken = smooth(-0.7, 1.0, noise(n, 1.9, 1, 14, seed + 3))
+    h = np.zeros((n, n), np.float32)
+    tone, warm, crack = np.zeros((n, n), np.float32), np.zeros((n, n), np.float32), np.ones((n, n), np.float32)
+    for size, steep, wob, dip, sq in ((2.1, 0.42, 0.10, 0.36, 1.9), (0.92, 0.50, 0.05, 0.30, 1.7), (0.40, 0.52, 0.022, 0.42, 1.6), (0.17, 0.50, 0.010, 0.2, 1.4), (0.072, 0.42, 0.004, 0.5, 1.2)):
+        m = max(3, int(round(M / size)))
+        # one point to a square, jittered; the nearest wins, by a ruler that runs shorter across the beds
+        gy, gx = np.mgrid[0:m, 0:m].astype(np.float32)
+        pt = np.stack([(gx + r.random((m, m))) * M / m, (gy + r.random((m, m))) * M / m], -1).reshape(-1, 2)
+        k = len(pt)
+        T = np.concatenate([pt + np.array([i, j]) * M for i in (-1, 0, 1) for j in (-1, 0, 1)])
+        c, sn = np.cos(dip), np.sin(dip)
+        bed = lambda q: np.stack([q[..., 0] * c + q[..., 1] * sn, (q[..., 1] * c - q[..., 0] * sn) * sq], -1)
+        P = np.stack([xx + wx * wob, yy + wy * wob], -1).reshape(-1, 2)
+        d, i = cKDTree(bed(T)).query(bed(P), k=2, workers=4)
+        own, near = i[:, 0] % k, (d[:, 1] - d[:, 0]).reshape(n, n)
+        off = P - T[i[:, 0]]
+        # faces look out and up, or out and to one side or the other
+        sx, sy = r.normal(0, steep, k), r.normal(0.12, steep, k)
+        base = r.normal(0, size * 0.10, k)
+        f = (base[own] + off[:, 0] * sx[own] + off[:, 1] * sy[own]).reshape(n, n).astype(np.float32)
+        amt = 1.0 if size > 0.6 else 0.25 + 0.95 * broken
+        h += f * amt
+        w = {2.1: 0.55, 0.92: 0.6, 0.40: 0.5, 0.17: 0.35, 0.072: 0.25}[size]
+        tone += r.normal(0, 1, k)[own].reshape(n, n).astype(np.float32) * w * amt
+        warm += r.normal(0, 1, k)[own].reshape(n, n).astype(np.float32) * w * amt
+        crack *= 1 - (0.55 if size > 0.3 else 0.35) * (1 - smooth(0, size * 0.045 + 0.006, near)) * amt
+    h += (rockL - 1) * 0.006 + noise(n, 1.0, 60, 480, seed + 8) * 0.0010
+    h = blur(h, 0.75)
+    b.h = (h - h.mean()).astype(np.float32)
+    # worn pale along the edges, black in the clefts
+    edge = np.clip((b.h - blur(b.h, 5)) / 0.02, -2, 2)
+    cleft = hollow(b.h, b.px, reach=(0.06, 0.2, 0.55), k=(1.5, 1.0, 0.55))
+    dark, grey, tan = np.array([0.040, 0.038, 0.037]), np.array([0.112, 0.106, 0.098]), np.array([0.185, 0.142, 0.096])
+    t = np.clip(0.42 + tone * 0.24 + edge * 0.13, 0, 1)[..., None]
+    c = dark * (1 - t) + grey * t
+    w = (smooth(0.75, 1.6, warm + edge * 0.35) * 0.8)[..., None]
+    c = c * (1 - w) + tan * w
+    lichen = (smooth(1.35, 2.2, noise(n, 1.0, 12, 260, seed + 4) + 0.5 * noise(n, 1.7, 2, 20, seed + 5)) * 0.55)[..., None]
+    c = c * (1 - lichen) + np.array([0.21, 0.215, 0.165]) * lichen
+    c = c * (0.55 + 0.45 * rock) * (crack * cleft)[..., None]
+    b.a = np.clip(c, 0.006, 0.6).astype(np.float32)
+    b.r = (0.86 - 0.16 * smooth(0.2, 1.0, broken) * (1 - lichen[..., 0])).astype(np.float32)
+    return b, 1.0
 
 
 MAKE = dict(setts=setts, asphalt=asphalt, paving=paving, kerb=kerb, slate=slate, pantile=pantile, crag=crag)
@@ -276,4 +286,6 @@ if __name__ == '__main__':
         if name == 'kerb':  # only a strip of it is needed
             a, h, b.r = a[:, :128], h[:, :128], b.r[:, :128]
         save(OUT, name, a, h, b.px, np.clip(b.r, 0, 1), k, q=(78, 62))
-        Image.fromarray((relit(a, h, b.px, k=k) * 255).astype(np.uint8)).save(f'/tmp/claude-0/s/035560470191/scratchpad/texout/{name}.png')
+        if os.environ.get('PREVIEW'):
+            Image.fromarray((relit(a, h, b.px, k=k) * 255).astype(np.uint8)).save(os.path.join(os.environ['PREVIEW'], f'{name}.png'))
+        print('  mean', a.mean((0, 1)).round(3))

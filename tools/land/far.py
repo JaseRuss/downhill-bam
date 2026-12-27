@@ -43,8 +43,6 @@ STYLE = dict(rubble=0, ashlar=1, modern=2, harl=3, church=4, castle=5, brick=6, 
 
 def style(q, e, n):
     c, m, name = q['cls'], q['mat'], (q['name'] or '')
-    if 324950 < e < 325262 and 673395 < n < 673610:
-        return STYLE['castle']
     if c in ('church', 'cathedral', 'chapel') or 'Kirk' in name or 'Church' in name:
         return STYLE['church']
     if m == 'plaster':
@@ -225,6 +223,10 @@ def main(course, scan, blds, tree, polys):
     ok &= np.array([q['cls'] not in SKIP and (q['name'] or '') not in BYHAND and q['g'].area > 40 for q in blds])
     idx = np.where(ok)[0]
     idx = idx[np.argsort(d[idx])]
+    # the castle's built by hand (src/art/Castle.ts)
+    rock = np.array([(e, n) for e, n in w.castle.FOOT]) + [324000, 672000]
+    fort = Polygon(rock)
+    idx = np.array([b for b in idx if not fort.contains(Point(*cen[b]))])
     # room to be kept: the street and the houses along it, side streets and theirs
     keep = [LineString(np.stack([c[:, 2], c[:, 1]], -1)).buffer(0.1)]
     taken, boxes, out, bid = [], [], [], 0

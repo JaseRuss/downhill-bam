@@ -62,7 +62,7 @@ export function buildRoyalMile(): Level {
   });
   rails(-4, 570);
 
-  SP.castleEsplanade();
+  SP.castleEsplanade({ castle: false });
   SP.whiskyPyramid(47, 1.0);
   SP.piperAndTartan(96);
   SP.stGiles();

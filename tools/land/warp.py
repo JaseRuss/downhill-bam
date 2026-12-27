@@ -8,6 +8,7 @@ at any spot, the turn-and-scale that best fits the junctions nearby (moving leas
     game (z, x)  <->  real (easting, northing)      z runs east down the Royal Mile, x is north of it
 """
 import json
+import os
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -16,6 +17,44 @@ ROYAL_MILE = [(-52, -12), (21.4, 167), (86, 253), (124, 371), (152, 419), (200, 
 LONG = [(118, 50), (176, 128), (190, 143), (218, 165), (264, 235), (282, 292), (304, 330), (328, 380), (348, 392), (458, 625), (506, 800), (519, 830), (532, 850), (650, 1210), (691, 1372),
         (762, 1440), (781, 1474), (800, 1492), (980, 1894), (1037, 2067), (1118, 2294), (1146, 2368), (1218, 2575), (1258, 2630), (1348, 2900), (1369, 3045), (1396, 3280), (1412, 3327), (1443, 3477),
         (1477, 3728), (1507, 3915), (1590, 4445), (1638, 4844), (1684, 5040), (1698, 5060), (1743, 5198), (1759, 5408), (1803, 5762), (1841, 6080), (1897, 6778), (1914, 7080), (1953, 7506), (2012, 7600)]
+
+
+class Rigid:
+    """The castle and its rock: moved, turned and scaled in one piece, so that what's built on it fits. Shared with src/art/Castle.ts."""
+    # the foot of the rock, in real metres from 324000 672000
+    FOOT = [(978, 1528), (990, 1500), (1008, 1472), (1032, 1442), (1062, 1410), (1092, 1398), (1130, 1396), (1168, 1398), (1206, 1402), (1226, 1420), (1238, 1440), (1252, 1462), (1254, 1500), (1236, 1522), (1206, 1540), (1184, 1556),
+            (1150, 1572), (1112, 1584), (1078, 1598), (1040, 1608), (1004, 1596), (984, 1566)]
+
+    def __init__(self, course):
+        p = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/art/castle.json')))[course]
+        self.p = p
+        self.c, self.s = np.cos(p['turn']), np.sin(p['turn'])
+        from shapely.geometry import Polygon
+        self.poly = Polygon([self.to_game([(324000 + e, 672000 + n)])[0] for e, n in self.FOOT])
+
+    def to_game(self, r):
+        p, r = self.p, np.asarray(r, float).reshape(-1, 2)
+        e, n = r[:, 0] - 324000 - p['e'], r[:, 1] - 672000 - p['n']
+        return np.stack([p['z'] + p['kh'] * (e * self.c + n * self.s), p['x'] + p['kh'] * (n * self.c - e * self.s)], -1)
+
+    def to_real(self, v):
+        p, v = self.p, np.asarray(v, float).reshape(-1, 2)
+        a, b = (v[:, 0] - p['z']) / p['kh'], (v[:, 1] - p['x']) / p['kh']
+        return np.stack([324000 + p['e'] + a * self.c - b * self.s, 672000 + p['n'] + b * self.c + a * self.s], -1)
+
+    def pins(self, step=9.0, weight=14.0):
+        import shapely
+        a, b, c, d = self.poly.bounds
+        g = np.stack(np.meshgrid(np.arange(a, c + step, step), np.arange(b, d + step, step), indexing='ij'), -1).reshape(-1, 2)
+        g = g[shapely.contains_xy(self.poly, g[:, 0], g[:, 1])]
+        return [(tuple(v), tuple(r), weight) for v, r in zip(g, self.to_real(g))]
+
+    def weight(self, v, fade=22.0):
+        """1 on the rock, easing to 0 round about it."""
+        import shapely
+        d = shapely.distance(self.poly, shapely.points(v[:, 0], v[:, 1]))
+        t = np.clip(1 - d / fade, 0, 1)
+        return t * t * (3 - 2 * t)
 
 
 class Warp:
@@ -50,6 +89,8 @@ class Warp:
         self.real_h = q[:, 2]
         self.game_h = np.interp(s, c[:, 0], c[:, 3])
         self.extra_p, self.extra_q = np.zeros((0, 2)), np.zeros((0, 2))
+        self.castle = Rigid(course)
+        self.pin(self.castle.pins())
 
     def pin(self, pairs):
         """More places that have to match, off the route: ((z, x), (easting, northing), weight)."""
