@@ -290,11 +290,11 @@ export function corbels(p: Parts, mat: THREE.Material, a: V3, b: V3, size = 0.3,
  * A figure posed and cast in one material (bronze, marble), as plain static geometry. It stands on
  * its feet at the origin, facing +X.
  */
-export function statue(o: Outfit, pose: (r: Rig) => void) {
+export function statue(o: Outfit, pose: (r: Rig) => void, lod: 0 | 1 = 0) {
   const rig = buildHuman(o);
   pose(rig);
   rig.root.updateMatrixWorld(true);
-  const { geo, mat } = bakeFigure(rig, new THREE.Matrix4(), 0);
+  const { geo, mat } = bakeFigure(rig, new THREE.Matrix4(), lod);
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
   return m;

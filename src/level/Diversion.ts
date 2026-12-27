@@ -10,7 +10,8 @@ import { buildSea } from '../art/Water';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
-import { carModel, diggerModel, tramModel } from '../art/Motors';
+import { diggerModel, tramModel } from '../art/Motors';
+import { car as carModel, carLength, carWidth, CarKind } from '../art/Cars';
 import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
 import * as Road from '../world/Road';
 import { LONG } from '../world/StreetMap';
@@ -453,18 +454,22 @@ function grassmarketSquare() {
 // =====================================================================
 // 4. King's Stables Road: parked cars and a traffic warden
 // =====================================================================
-function car(s: number, u: number, tint: number, seed: number) {
-  const v = carModel(tint);
+function car(s: number, u: number, kind: CarKind, tint: number, seed: number) {
+  // parked on the left, so facing the way we're going (one or two facing the other way, tut tut)
+  const v = new THREE.Group(), m = carModel(kind, tint, seed), H = kind === 'van' ? 1.1 : 0.8;
+  m.position.y = -H;
+  if (seed % 5 === 3) m.rotation.y = Math.PI;
+  v.add(m);
   if (seed % 3 === 0) {
     // a parking ticket on the windscreen, naturally
-    const ticket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.14), color(0xf2c14e, 0.8));
-    ticket.position.set(0.78, 0.44, 0.3);
-    ticket.rotation.z = 0.75;
-    v.add(ticket);
+    const ticket = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.17, 0.12), color(0xf2c14e, 0.8)), at: Record<CarKind, [number, number, number]> = { hatch: [0.62, 1.16, 0.34], suv: [0.72, 1.36, 0.34], van: [1.6, 1.62, 0.4], taxi: [0.86, 1.34, 0.34] };
+    ticket.position.set(...at[kind]);
+    ticket.rotation.z = kind === 'taxi' ? 0.45 : 0.9;
+    m.add(ticket);
   }
   let honked = false;
-  G.destruction.add(toWorld(s, u, 0.85), theta(s) - Math.PI / 2, [2.0, 0.85, 0.88], {
-    visual: v, dynamic: true, density: 115, points: 400, label: 'Parked Car', sound: 'metal', restitution: 0.25, friction: 0.9,
+  G.destruction.add(toWorld(s, u, H), theta(s) - Math.PI / 2, [carLength(kind) / 2 - 0.03, H, carWidth(kind) / 2 - 0.02], {
+    visual: v, dynamic: true, density: kind === 'van' ? 90 : 115, points: 400, label: kind === 'taxi' ? 'Black Cab' : kind === 'van' ? 'White Van' : 'Parked Car', sound: 'metal', restitution: 0.25, friction: 0.9,
     onHit: () => {
       if (honked) return;
       honked = true;
@@ -475,10 +480,10 @@ function car(s: number, u: number, tint: number, seed: number) {
 }
 
 function kingsStables() {
-  const tints = [0xb3122e, 0x1b4f9c, 0xdcdcdc, 0x222222, 0x2e7d32, 0xf2c14e];
+  const lot: [CarKind, number][] = [['hatch', 0x8e1220], ['suv', 0x24272b], ['van', 0xe9eae8], ['hatch', 0xb9bdc0], ['taxi', 0x0b0c0e], ['hatch', 0x1b3d73], ['suv', 0x7d858a], ['hatch', 0x15181b], ['hatch', 0xd9dbd8], ['suv', 0x1f3a2c]];
   let i = 0;
   for (let s = MARKS.ksr + 8; s < MARKS.lothianbend - 6 && on(s + 3); s += 9 + (i % 3) * 3) {
-    if (i % 4 !== 3) car(s, -(halfRoad(s) - 1.0), tints[i % tints.length], i);
+    if (i % 4 !== 3) car(s, -(halfRoad(s) - 1.05), ...lot[(i * 3) % lot.length], i);
     i++;
   }
   // the warden, ticketing the lot

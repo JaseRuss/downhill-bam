@@ -83,6 +83,7 @@ export class Tourist implements Entity {
     if (this.type === 'doorman') this.idle = 'behind';
     if (this.stands) poseIdle(this.rig, this.idle, this.seed, this.lefty);
     G.scene.add(this.mesh);
+    G.contacts?.add(this.mesh, this.bike ? 0.4 : 0.17, this.bike ? 0.3 : 0.22, this.half, 0.78, () => this.mesh.parent !== null);
   }
 
   /** Just standing about, rather than performing. */
@@ -534,8 +535,8 @@ export class Tourist implements Entity {
 export function bird(gull: boolean) {
   return model(`bird|${gull}`, () => {
     const g = new THREE.Group();
-    const coat = color(gull ? 0xf4f4f0 : 0x7d8590, 0.62), wingC = color(gull ? 0xa9b0b8 : 0x6a727d, 0.62);
-    const neck = color(gull ? 0xffffff : 0x4c7a6a, 0.62), beak = color(gull ? 0xf2b630 : 0x3a3a3a, 0.62), leg = color(gull ? 0xe8a23a : 0xc9566a, 0.62);
+    const coat = color(gull ? 0xf4f4f0 : 0x565c66, 0.62), wingC = color(gull ? 0xa9b0b8 : 0x7b838d, 0.62);
+    const neck = color(gull ? 0xffffff : 0x3c434c, 0.62), beak = color(gull ? 0xf2b630 : 0x2a2a2c, 0.62), leg = color(gull ? 0xe8a23a : 0xa8505c, 0.62), sheen = color(0x3d5a50, 0.42);
     const k = gull ? 1.25 : 1;
     const body = new Parts();
     body.add(loft([
@@ -555,7 +556,13 @@ export function bird(gull: boolean) {
     head.add(ball(0.047, q(10, 6)), neck);
     head.add(loft([{ t: 0.035, w: 0.014, d: 0.012 }, { t: gull ? 0.095 : 0.075, w: 0.002, d: 0.003, x: -0.006 }], { axis: 'x', seg: 5, cap: 'flat' }), beak);
     for (const z of [-1, 1]) head.add(ball(0.008, 5), color(0x111111, 0.62), [0.026, 0.014, z * 0.036]);
-    head.add(cyl(0.034, 0.042, 0.07, q(8, 5)), neck, [-0.022, -0.04, 0], [0, 0, 0.5]);
+    // green and purple on a pigeon's neck, where the light catches it
+    head.add(cyl(0.034, 0.046, 0.07, q(10, 6)), gull ? neck : sheen, [-0.022, -0.04, 0], [0, 0, 0.5]);
+    if (!gull) {
+      head.add(cyl(0.045, 0.052, 0.03, q(10, 6)), color(0x5a4660, 0.42), [-0.044, -0.078, 0], [0, 0, 0.5]);
+      for (const z of [-1, 1]) head.add(ball(0.0115, 6), color(0xd0662a, 0.4), [0.023, 0.014, z * 0.0335]);
+      head.add(ball(0.012, 6), color(0xd9d9d4, 0.6), [0.042, 0.008, 0]);
+    }
     const h = head.build(new THREE.Group());
     h.position.set(0.13, 0.08, 0);
     g.add(h);
@@ -568,6 +575,12 @@ export function bird(gull: boolean) {
         { t: 0.24, w: 0.012, d: 0.003, z: -0.04, sh: gull ? 0.15 : 0.5 },
       ], { axis: 'z', seg: 6, cap: 'flat' }), wingC, null, null, [1, 1, z]);
       const w = wing.build(new THREE.Group());
+      // two dark bars across a pigeon's wing
+      if (!gull) {
+        const bars = new Parts();
+        for (const [t, n] of [[0.115, 0.058], [0.155, 0.049]]) bars.add(loft([{ t: t - 0.009, w: n, d: 0.0085, z: -0.01 }, { t: t + 0.009, w: n * 0.92, d: 0.0082, z: -0.014 }], { axis: 'z', seg: 6, cap: 'flat' }), color(0x24272c, 0.62), null, null, [1, 1, z]);
+        bars.build(w);
+      }
       w.name = 'wing';
       w.position.set(-0.01, 0.036, z * 0.06);
       w.rotation.y = -z * 1.42; // folded

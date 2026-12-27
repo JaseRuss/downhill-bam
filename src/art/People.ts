@@ -156,6 +156,7 @@ export function peopleMat(rough = 0.82, metal = 0, cast = false) {
   };
   m.customProgramCacheKey = () => `people|${cast}|${shadeKey(mat)}`;
   m.userData.win = 'dry';
+  m.userData.fill = !cast;
   m.userData.vc = true;
   mats.set(key, m);
   return m;

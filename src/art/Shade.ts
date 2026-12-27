@@ -317,6 +317,10 @@ const GI = /* glsl */ `
   vec4 sl = streetLight(vWinP, wn);
   float shut = sl.x;
   irradiance = irradiance * shut + sl.yzw * PI;
+  #ifdef FILL
+    // people catch a bit more than the walls behind them do, or faces are lost in the shade
+    irradiance *= 1.35;
+  #endif
   iblIrradiance *= shut;
   #if defined(RE_IndirectSpecular)
     // what a shiny surface mirrors is the far side of the street until it's looking up past the roofs
@@ -351,7 +355,7 @@ const ground = (m: any) => m.userData.ground as 'setts' | 'tar' | 'pave' | undef
 const weathered = (m: any): number => m.userData.weather ?? (m.userData.surface ? 0.42 : 0);
 
 /** What makes one shader different from another. */
-export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
+export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}${m.userData.fill ? 'f' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
 
 /** Extend a shader that's about to be compiled for `m`. */
 export function shade(m: THREE.Material, sh: Shader) {
@@ -362,6 +366,7 @@ export function shade(m: THREE.Material, sh: Shader) {
   if (m.userData.nr && (m as THREE.MeshStandardMaterial).normalMap) defs.push('PACKED_NR');
   const g = ground(m), w = weathered(m);
   if (m.userData.tinted) defs.push('TINTED');
+  if (m.userData.fill) defs.push('FILL');
   if (g) defs.push('GROUND');
   if (g === 'setts' || g === 'tar') defs.push('GROUND_ROAD');
   if (g === 'tar') defs.push('GROUND_TAR');

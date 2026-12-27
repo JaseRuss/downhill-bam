@@ -11,9 +11,9 @@ import { H, HALF_STREET, START_S, FINISH_S, baseH, edge, edgeL, edgeR, halfRoad,
 import { staticBox } from './Buildings';
 import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
-import { buildHuman } from '../art/Humanoid';
+import { buildHuman, poseStand, reach } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
-import { sbox } from '../art/Architecture';
+import { cast, sbox } from '../art/Architecture';
 import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
@@ -394,22 +394,26 @@ export function stGiles() {
 export function adamSmith(s: number, u: number) {
   const bronze = color(0x55684f, 0.42, 0.7);
   const plinthH = 2.4;
-  // the figure: a 2.4 m bronze in his academic gown, lecturing, book under his arm
-  const rig = buildHuman({
-    skin: bronze, shirt: bronze, longSleeves: true, legs: 'robe', legMat: bronze, shoes: bronze,
-    hair: bronze, hairStyle: 'short', build: 1.1, height: 2.4,
-  });
-  rig.shoulderR.rotation.set(0.25, 0, 1.9); // making a point about the division of labour
-  rig.elbowR.rotation.z = 0.5;
-  rig.shoulderL.rotation.set(-0.15, 0, 0.5);
-  rig.elbowL.rotation.z = 1.4;
+  // the figure: a 2.4 m bronze in coat, breeches and an academic gown, lecturing, book under his arm
+  const rig = buildHuman(cast(bronze, 2.4, { top: 'coat', legs: 'trousers', smart: true, hairStyle: 'short', build: 1.1 }));
+  poseStand(rig, 1);
+  // making a point about the division of labour
+  reach(rig, false, [0.6, 0.46, -0.41], [-0.3, -1, -0.6]);
+  reach(rig, true, [0.27, 0.07, 0.16], [-0.4, -0.9, 0.6]);
   const book = F.bookModel(bronze);
-  book.position.set(0.05, -0.3, 0.05);
+  book.position.set(0.05, -0.31, 0.03);
   rig.elbowL.add(book);
-  rig.head.rotation.z = -0.15;
+  rig.head.rotation.z = -0.12;
   const fig = new THREE.Group();
   rig.root.position.y = -1.2; // centred on the part
   fig.add(rig.root);
+  // the gown, hanging open from his shoulders to his heels
+  const k = 2.4 / 1.75, gown = new Parts(), open = (a: number) => Math.max(0, Math.cos(a)); // a = 0 is the front
+  gown.add(loft([
+    { t: 0.06, w: 0.29, d: [0.2, 0.33], x: -0.05 }, { t: 0.5, w: 0.27, d: [0.19, 0.27], x: -0.04 }, { t: 0.95, w: 0.235, d: [0.17, 0.2], x: -0.03 },
+    { t: 1.3, w: 0.225, d: [0.13, 0.17], x: -0.025 }, { t: 1.42, w: 0.17, d: [0.09, 0.13], x: -0.02 }, { t: 1.49, w: 0.085, d: [0.05, 0.08], x: -0.02 },
+  ], { seg: mq(48, 24), sub: 2, cap: 'none', mod: (a, v) => 1 + 0.05 * Math.sin(a * 11 + v * 2) * (1 - v * 0.8) - open(a) ** 6 * 0.62 }), bronze, [0, -1.2, 0], null, k);
+  gown.build(fig);
   // his beehive (it's on the real statue, honest) and a plough
   const hive = F.skepModel(bronze);
   hive.position.set(-0.35, -1.2, 0.45);
@@ -422,7 +426,7 @@ export function adamSmith(s: number, u: number) {
   const statue = G.destruction.add(toWorld(s, u, plinthH + 1.2), yaw, [0.45, 1.2, 0.45], {
     visual: fig, density: 1100, release: 9999, points: 2000, label: 'Adam Smith', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
   });
-  const cone = hatCone(toWorld(s, u, plinthH + 2.4 + 0.35));
+  const cone = hatCone(toWorld(s, u, plinthH + 2.4 + 0.21));
 
   // the granite plinth, with a plaque
   const pg = roadGroup(s, u, 0);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RAPIER, Physics, Entity } from '../core/Physics';
 import { G } from '../ctx';
+import { H, toRoad } from '../world/Road';
 import { M, color } from '../art/Materials';
 
 export type Shape = 'box' | 'cyl' | 'ball';
@@ -152,6 +153,9 @@ export class Destruction {
     if (opts.dynamic) this.loose.add(p);
     for (const s of opts.supports ?? []) s.dependents.push(p);
     this.parts.push(p);
+    // anything standing on the ground gets a soft patch of dark under it
+    const at = toRoad(pos.x, pos.z), rest = pos.y - h.y - H(at.s, at.u);
+    if (!opts.glass && shape !== 'ball' && rest > -0.4 && rest < 0.3 && h.x * h.z < 3.2) G.contacts?.add(p.mesh, h.x, shape === 'cyl' ? h.x : h.z, h.y, h.x > 1.4 ? 0.92 : 0.7, () => p.state !== 'gone');
     return p;
   }
 

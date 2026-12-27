@@ -12,6 +12,8 @@ import * as Road from './world/Road';
 import * as P from './props/Props';
 import * as Hm from './props/Homages';
 import * as Mo from './art/Motors';
+import * as Ca from './art/Cars';
+import { bird } from './props/Crowd';
 import * as LM from './art/Landmarks';
 import * as LM2 from './art/Landmarks2';
 import { M } from './art/Materials';
@@ -283,15 +285,15 @@ const MODELS: Record<string, () => void> = {
     row(2.2, 2);
     Hm.policeBox(0, 0); Hm.arcadeCabinet(0, 1);
   },
+  birds: () => { [false, true].forEach((g, i) => { const b = bird(g); b.position.set(0, 0.1, (i - 0.5) * 0.5); stage.add(b); }); },
   cars: () => {
-    [0xb3122e, 0x1b4f9c, 0xdcdcdc].forEach((t, i) => {
-      const c = Mo.carModel(t);
-      c.position.set(0, 0.85, (i - 1.5) * 2.4);
+    const kinds = ['hatch', 'suv', 'taxi', 'van'] as const, only = new URLSearchParams(location.search).get('kind');
+    kinds.filter((k) => !only || k === only).forEach((k, i, l) => {
+      const c = Ca.car(k, [0x8e1220, 0x1d2f4a, 0x0b0c0e, 0xe9eae8][kinds.indexOf(k)], i);
+      c.position.z = (i - (l.length - 1) / 2) * 2.7;
       stage.add(c);
     });
-    const pc = Mo.policeCarModel(new THREE.MeshStandardMaterial({ color: 0xf2d21b })).group;
-    pc.position.set(0, 0.85, 1.5 * 2.4);
-    stage.add(pc);
+    if (only === 'polis') stage.add(Ca.polisCar().group);
   },
   tram: () => {
     stage.add(Mo.tramModel(3, 9.6, 0.5));

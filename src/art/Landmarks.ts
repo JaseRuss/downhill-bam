@@ -395,7 +395,7 @@ export function scottMonumentModel() {
     for (const z of [-0.14, 0.14]) dog.add(loft([{ t: 0, w: 0.06 }, { t: 0.5, w: 0.045 }], { axis: 'x', seg: 5, cap: 'round' }), marble, [0.35, 0.06, z]);
     p.sub(dog, [0.5, Y0 + 1.62, -1.0], null, 1.5);
     const g = p.build();
-    const scott = statue(cast(marble, 3.3, { build: 1.15 }), (r) => {
+    const scott = statue(cast(marble, 3.3, { build: 1.1, top: 'coat', legs: 'trousers', smart: true }), (r) => {
       r.hipL.rotation.set(-0.15, 0, 1.55);
       r.hipR.rotation.set(0.15, 0, 1.55);
       r.kneeL.rotation.set(0, 0, -1.5);

@@ -4,7 +4,7 @@ import { M, color, mapMat } from '../art/Materials';
 import { canvas, signTex } from '../art/Textures';
 import { theta, toWorld, edgeL, edgeR } from '../world/Road';
 import { yawQ } from './Props';
-import { policeCarModel } from '../art/Motors';
+import { polisCar } from '../art/Cars';
 import { ball, cyl, extrude, lathe, model, Parts, pipe, q, rbox } from '../art/Model';
 
 /**
@@ -49,29 +49,28 @@ function crime(pos: THREE.Vector3) {
   } else G.commentary.say('police', true);
 }
 
-function battenburg() {
-  const c = canvas(256, 64);
-  const g = c.getContext('2d')!;
-  for (let x = 0; x < 16; x++) {
-    for (let y = 0; y < 2; y++) {
-      g.fillStyle = (x + y) % 2 ? '#1b3f9c' : '#f2d21b';
-      g.fillRect(x * 16, y * 32, 16, 32);
-    }
-  }
+let word: THREE.Material | null = null;
+/** POLIS, cut out of blue vinyl. */
+function vinyl() {
+  if (word) return word;
+  const c = canvas(512, 128), g = c.getContext('2d')!;
+  g.fillStyle = '#1c3fae';
+  g.font = '900 118px "Arial Black", Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('POLIS', 256, 68, 480);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 });
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (word = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
-let bbMat: THREE.Material | null = null;
 
 /** A parked polis car: white, yellow-and-blue checks, a light bar that flashes. */
 export function policeCar(s: number, u: number, yawExtra = 0) {
-  bbMat ??= battenburg();
-  const { group: v, lamps: [blueA, blueB] } = policeCarModel(bbMat);
-  const doors = mapMat(signTex(['POLIS'], '#f4f4f2', '#1b3f9c', 256, 64, 'Arial Black'));
-  for (const z of [-0.9, 0.9]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.2), doors);
-    p.position.set(-0.25, 0.1, z);
+  const { group: m, lamps: [blueA, blueB] } = polisCar(cars), v = new THREE.Group();
+  m.position.y = -0.8;
+  v.add(m);
+  for (const z of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.195), vinyl());
+    p.position.set(0.33, 0.43 - 0.8, z * 0.882);
     if (z < 0) p.rotation.y = Math.PI;
     v.add(p);
   }
@@ -84,7 +83,7 @@ export function policeCar(s: number, u: number, yawExtra = 0) {
   });
   let done = false;
   cars++;
-  G.destruction.add(toWorld(s, u, 0.85), theta(s) - Math.PI / 2 + yawExtra, [2.1, 0.85, 0.9], {
+  G.destruction.add(toWorld(s, u, 0.8), theta(s) - Math.PI / 2 + yawExtra, [2.03, 0.8, 0.87], {
     visual: v, dynamic: true, density: 115, points: 600, label: 'POLIS Car', sound: 'metal', restitution: 0.25, friction: 0.9,
     onHit: (p) => {
       if (done) return;

@@ -5,6 +5,7 @@ import { breathe } from '../art/Trees';
 import { Forest, glades, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
 import { G } from '../ctx';
+import { Contacts } from '../art/Contact';
 import { Physics, STEP } from '../core/Physics';
 import { Sfx } from '../core/Audio';
 import { Input } from '../core/Input';
@@ -250,6 +251,7 @@ export class Game {
     });
     if (XMAS) this.festive = new Festive(scene);
     G.fx = new Fx(scene);
+    G.contacts = new Contacts(scene);
     G.destruction = new Destruction(scene, G.physics);
     G.destruction.maxDebris = QUALITY.maxDebris;
     G.scoring = new Scoring(this.hud);
@@ -333,6 +335,7 @@ export class Game {
     this.sfx.engineHum(false, 0);
     G.fx.clear();
     G.crowd.dispose();
+    G.contacts.dispose();
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
@@ -1074,6 +1077,7 @@ export class Game {
     this.input.endFrame();
 
     this.cull();
+    G.contacts.update(this.camera.position);
     this.sky.update(dt);
     breathe(dt);
     this.forest?.update(this.camera.position);

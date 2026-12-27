@@ -52,10 +52,10 @@ function canonical(m: THREE.Material): THREE.Material {
   return c;
 }
 
-function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, painted: boolean) {
+function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, painted: boolean, both = false) {
   const g = new THREE.BufferGeometry();
   // models painted with vertex colour keep that and need no UVs; everything else is textured
-  for (const name of ['position', 'normal', painted ? 'color' : 'uv']) {
+  for (const name of both ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', painted ? 'color' : 'uv']) {
     const a = geo.getAttribute(name);
     if (a) g.setAttribute(name, a.clone());
   }
@@ -91,7 +91,7 @@ export function bake(scene: THREE.Scene, chunk = 90) {
       for (const gr of groups) {
         const mat = mats[gr.materialIndex ?? 0];
         if (!mat) continue;
-        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'));
+        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'), !!mat.userData.both);
         const rep = repeatOf(mat);
         if (rep) {
           const uv = sub.getAttribute('uv') as THREE.BufferAttribute;

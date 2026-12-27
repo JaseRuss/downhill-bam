@@ -8,6 +8,7 @@ import type { Terrain } from './world/Terrain';
 import type { Fx } from './core/Fx';
 import type { Commentary } from './game/Commentary';
 import type { Crowd } from './props/Crowd';
+import type { Contacts } from './art/Contact';
 import type { CameraRig } from './game/CameraRig';
 
 /** Shared game context. Rebuilt on each restart (audio + renderer persist). */
@@ -23,6 +24,8 @@ export interface Ctx {
   fx: Fx;
   commentary: Commentary;
   crowd: Crowd;
+  /** Soft dark patches where things meet the ground. */
+  contacts: Contacts;
   rig: CameraRig;
   /** Per-frame hooks from set pieces (triggers, animation). */
   updaters: ((dt: number) => void)[];

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cast, statue } from './Architecture';
+import { reach } from './Humanoid';
 import { color } from './Materials';
 import { ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, V3 } from './Model';
 import { XMAS } from '../season/Season';
@@ -63,17 +64,24 @@ export function rossFountain() {
     }
     // the pedestal in the middle of it
     p.add(lathe([[1.1, 4.2], [1.1, 4.42], [0.85, 4.5], [0.78, 5.1], [0.86, 5.2], [0.62, 5.3], [0.55, 6.1], [0.66, 6.2]], S), deep);
-    const ladies = [gold, gold, gold, gold];
+    const ladies = [gold, gold, gold, gold], seated: THREE.Mesh[] = [];
     ladies.forEach((m, k) => {
       const a = (k / 4) * TAU + TAU / 8, l = new Parts(), left = k % 2 ? 1 : -1;
       const folds = (x: number, v: number) => 1 + 0.05 * Math.cos(x * 9 + v * 5) * (v < 0.6 ? 1 : 0.35);
-      l.add(loft([{ t: 0, w: 0.34, d: [0.64, -0.12] as [number, number] }, { t: 0.3, w: 0.27, d: [0.58, -0.08] }, { t: 0.52, w: 0.3, d: [0.66, 0.2] }, { t: 0.64, w: 0.3, d: [0.56, 0.24] }, { t: 0.76, w: 0.23, d: [0.2, 0.2] }, { t: 0.92, w: 0.17, d: 0.14 }, { t: 1.12, w: 0.22, d: [0.17, 0.13] }, { t: 1.26, w: 0.2, d: 0.11 }, { t: 1.33, w: 0.07, d: 0.07 }, { t: 1.42, w: 0.06, d: 0.06 }], { seg: q(18, 9), sub: 1, cap: 'round', mod: folds }), m);
-      l.add(ball(0.125, q(12, 7), 1.18), m, [0.03, 1.55, 0]);
-      l.add(ball(0.11, q(9, 6)), m, [-0.07, 1.6, 0]);
-      l.add(pipe([[0, 1.24, left * 0.2], [0.1, 0.95, left * 0.32], [0.42, 0.86, left * 0.26]], [0.075, 0.062, 0.04], { seg: 7, bend: 0.1 }), m);
-      l.add(pipe([[0, 1.24, -left * 0.2], [0.18, 1.0, -left * 0.32], k < 2 ? [0.4, 1.28, -left * 0.22] : [0.6, 0.98, -left * 0.36]], [0.075, 0.062, 0.04], { seg: 7, bend: 0.1 }), m);
+      // the skirts over her knees; the rest of her is a real figure, posed
+      l.add(loft([{ t: 0, w: 0.34, d: [0.66, -0.12] as [number, number] }, { t: 0.3, w: 0.27, d: [0.6, -0.08] }, { t: 0.5, w: 0.28, d: [0.66, 0.2] }, { t: 0.62, w: 0.27, d: [0.6, 0.22] }, { t: 0.72, w: 0.2, d: [0.24, 0.18] }, { t: 0.84, w: 0.15, d: 0.11 }], { seg: q(30, 12), sub: q(2, 1), cap: 'round', mod: folds }), m);
       l.add([ball(0.13, 8), cyl(0.05, 0.05, 0.42, 7), lathe([[0.04, 0], [0.13, 0.06], [0.15, 0.14]], 9), cyl(0.09, 0.09, 0.26, 7)][k], m, [0.45, 0.98, left * 0.22]);
       p.sub(l, [Math.cos(a) * 0.72, 4.74, Math.sin(a) * 0.72], [0, -a, 0], 1.16);
+      const her = statue(cast(m, 1.74, { build: 0.9, sex: 'f', hairStyle: 'bun', legs: 'trousers', top: 'long' }), (r) => {
+        for (const [hip, knee] of [[r.hipL, r.kneeL], [r.hipR, r.kneeR]]) { hip.rotation.z = 1.35; knee.rotation.z = -1.35; }
+        reach(r, left > 0, [0.36, 0.02, left * 0.1]);
+        reach(r, left < 0, k < 2 ? [0.36, 0.3, -left * 0.2] : [0.3, 0.06, -left * 0.26]);
+        r.head.rotation.set(0, left * 0.25, -0.1);
+        r.chest.rotation.y = left * 0.1;
+      }, 1);
+      her.position.set(Math.cos(a) * 0.68, 4.74 + 0.6 - 0.95 * 0.995 + 0.05, Math.sin(a) * 0.68);
+      her.rotation.y = -a;
+      seated.push(her);
       p.add(cyl(0.42, 0.5, 0.75, q(10, 6)), deep, [Math.cos(a) * 0.8, 4.76, Math.sin(a) * 0.8]);
       const b = a + TAU / 8;
       p.add(lathe([[0.1, 5.0], [0.16, 5.1], [0.5, 5.3], [0.6, 5.42], [0.6, 5.48], [0.5, 5.46]], q(16, 9), { mod: (x) => 1 + 0.03 * Math.cos(x * 12) }), gold, [Math.cos(b) * 1.1, -0.1, Math.sin(b) * 1.1]);
@@ -82,16 +90,14 @@ export function rossFountain() {
     // a sheaf of leaves, then the ball she stands on
     p.add(lathe([[0.5, 6.1], [0.62, 6.3], [0.34, 6.45], [0.3, 6.62], [0.52, 6.86], [0.46, 6.98], [0.22, 7.02], [0.24, 7.12], [0.36, 7.2], [0.3, 7.3]], q(16, 9), { mod: (x, v) => 1 + 0.09 * Math.cos(x * 8 + v * 9), cap: ['none', 'flat'] }), gold);
     const g = p.build();
-    const girl = statue(cast(gold, 1.95, { build: 0.86, hairStyle: 'long', legs: 'robe' }), (r) => {
-      r.shoulderR.rotation.set(0.3, 0, 2.85);
-      r.elbowR.rotation.z = 0.35;
-      r.shoulderL.rotation.set(-0.5, 0, 1.0);
-      r.elbowL.rotation.z = 1.4;
+    const girl = statue(cast(gold, 1.95, { build: 0.86, sex: 'f', hairStyle: 'long', legs: 'robe' }), (r) => {
+      reach(r, true, [0.2, 0.78, 0.13], [0, -0.4, 1]);
+      reach(r, false, [0.3, 0.1, -0.24]);
       r.head.rotation.z = 0.25;
       r.chest.rotation.z = -0.06;
     });
     girl.position.y = 7.24;
-    g.add(girl);
+    g.add(girl, ...seated);
     const t = new Parts();
     t.add(lathe([[0.035, 0], [0.04, 0.5], [0.09, 0.58], [0.13, 0.72], [0.06, 0.76], [0.08, 0.86], [0.02, 1.02]], 9, { cap: 'round' }), gold, [0.18, 9.06, 0.12]);
     // a scarf blowing round her

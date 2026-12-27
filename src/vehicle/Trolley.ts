@@ -126,6 +126,7 @@ export class Trolley implements Entity {
     if (XMAS) lightUp(this.mesh, spec.id);
     this.dress();
     scene.add(this.mesh);
+    G.contacts?.add(this.mesh, this.spec.under[0], this.spec.under[2], this.spec.suspRest + this.spec.wheelR - this.spec.wheelY - 0.03, 0.62);
     this.sync(0);
   }
 

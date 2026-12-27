@@ -8,6 +8,7 @@ import { baseH, MARKS, theta, toWorld } from '../world/Road';
 import { color, M } from '../art/Materials';
 import { ball, cyl, lathe, loft, model, Parts, pipe, q, rbox, V3 } from '../art/Model';
 import { cast, statue } from '../art/Architecture';
+import { poseStand, reach } from '../art/Humanoid';
 import { canvas, rng } from '../art/Textures';
 import { rossFountain } from '../art/Fountain';
 import { galloper, horse } from '../art/Horse';
@@ -368,9 +369,10 @@ function floralClock(z: number, x: number) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 48), face);
   disc.receiveShadow = true;
   g3.add(disc);
-  const p = new Parts(), hedge = color(0x5f7a2c, 0.95), soil = color(0x3b2a1e, 0.98), white = color(0xf1ede2, 0.6), rim = q(48, 24);
+  const p = new Parts(), hedge = color(0x5f7a2c, 0.95), white = color(0xf1ede2, 0.6), rim = q(48, 24);
   p.add(lathe([[R - 0.16, -0.05], [R - 0.12, 0.13], [R + 0.04, 0.17], [R + 0.16, 0.06], [R + 0.2, -0.3]], rim, { mod: (a) => 1 + 0.006 * Math.sin(a * 53) + 0.004 * Math.sin(a * 91) }), hedge, null, [Math.PI / 2, 0, 0]);
-  p.add(lathe([[R + 0.2, -0.02], [R + 0.55, -0.12], [R + 0.9, -1.2]], rim), soil, null, [Math.PI / 2, 0, 0]);
+  // banked up out of the lawn
+  p.add(lathe([[R + 0.2, -0.02], [R + 0.5, -0.05], [R + 1.2, -0.5], [R + 2.6, -1.7]], rim, { uv: [TAU * R, 3.6] }), M.surface('turf'), null, [Math.PI / 2, 0, 0]);
   // the hands are troughs of plants on a steel frame, and they're right
   const now = new Date(), min = (now.getMinutes() / 60) * TAU, hr = ((now.getHours() % 12) / 12) * TAU + min / 12;
   for (const [a, len, w] of [[hr, 1.45, 0.2], [min, 2.1, 0.15]] as [number, number, number][]) {
@@ -480,6 +482,7 @@ function bandstand(z: number, x: number) {
 // statues along the railings
 // =====================================================================
 type Pose = Parameters<typeof statue>[1];
+const hold = (r: Parameters<Pose>[0], left: boolean, ...at: V3) => reach(r, left, at.map((v) => (v * r.height) / 1.75) as V3);
 /** A worthy on a plinth just inside the railings, back to the view and face to the shops. */
 function worthy(s: number, u: number, marble: boolean, h: number, beard: boolean, pose: Pose) {
   const mat = marble ? color(0xb9b2a4, 0.62) : color(0x4a4a38, 0.5, 0.55), at = toWorld(s, u, 0), base = baseH(s), foot = landAt(at.x, at.z);
@@ -494,13 +497,13 @@ function worthy(s: number, u: number, marble: boolean, h: number, beard: boolean
   const g = p.build();
   g.position.set(at.x, 0, at.z);
   g.rotation.y = theta(s);
-  const fig = statue(cast(mat, h, { build: 1.15, legs: 'trousers', ...(beard ? { beard: mat } : {}) } as any), pose);
+  const fig = statue(cast(mat, h, { build: 1.1, legs: 'trousers', top: 'coat', smart: true, ...(beard ? { beard: mat } : {}) }), pose);
   fig.position.y = top;
   g.add(fig);
-  // the skirts of his coat, and something to lean on
+  // something to lean on: a pile of books, as they all wrote some
   const k = h / 1.75, coat = new Parts();
-  coat.add(loft([{ t: 0.5 * k, w: 0.215 * k, d: [0.15 * k, 0.19 * k] }, { t: 0.72 * k, w: 0.2 * k, d: [0.15 * k, 0.17 * k] }, { t: 1.0 * k, w: 0.165 * k, d: [0.13 * k, 0.13 * k] }, { t: 1.12 * k, w: 0.15 * k, d: 0.12 * k }], { seg: q(18, 9), sub: 1, cap: 'flat', mod: (a, v) => 1 + 0.045 * Math.cos(a * 7) * (1 - v) - (v < 0.7 && Math.abs(Math.sin(a / 2)) < 0.12 ? 0.12 : 0) }), mat, [0, top, 0]);
-  coat.add(rbox(0.34 * k, 0.5 * k, 0.34 * k, 0.03), mat, [-0.18 * k, top + 0.24 * k, -0.2 * k]);
+  coat.add(rbox(0.36 * k, 0.34 * k, 0.32 * k, 0.03), mat, [-0.2 * k, top + 0.17 * k, -0.22 * k]);
+  for (let i = 0; i < 3; i++) coat.add(rbox(0.29 * k, 0.06 * k, 0.21 * k, 0.012), mat, [-0.2 * k, top + (0.37 + i * 0.062) * k, -0.22 * k], [0, 0.2 - i * 0.24, 0]);
   coat.build(g);
   floodlight(g, 0xffd9a8, 1.1, 6, base);
   add(g);
@@ -509,13 +512,18 @@ function worthy(s: number, u: number, marble: boolean, h: number, beard: boolean
 
 /** The Royal Scots Greys: a trooper on his horse, on top of a rock. */
 function greys(s: number, u: number) {
-  const at = toWorld(s, u, 0), base = baseH(s), foot = landAt(at.x, at.z), bronze = color(0x3f4034, 0.45, 0.6), p = new Parts(), rock = M.granite(0x8f8a82);
-  p.add(loft([{ t: foot - 0.5 - base, w: 2.6, d: 1.9 }, { t: 0.4, w: 2.2, d: 1.5 }, { t: 1.6, w: 1.75, d: 1.05 }, { t: 2.4, w: 1.5, d: 0.75 }], { seg: 11, n: 3.4, cap: 'flat', crease: 14, mod: (a, v) => 1 + 0.07 * Math.sin(a * 5 + v * 9) + 0.05 * Math.sin(a * 11 - v * 17), uv: [16, 5] }), rock);
+  const at = toWorld(s, u, 0), base = baseH(s), foot = landAt(at.x, at.z), bronze = color(0x3f4034, 0.45, 0.6), p = new Parts(), rock = M.surface('crag', { tint: new THREE.Color(2.1, 2, 1.85), uv: 5 });
+  const craggy = (a: number, v: number) => 1 + 0.07 * Math.sin(a * 5 + v * 9) + 0.05 * Math.sin(a * 11 - v * 17);
+  p.add(loft([{ t: foot - 0.5 - base, w: 2.6, d: 1.9 }, { t: 0.4, w: 2.2, d: 1.5 }, { t: 1.6, w: 1.75, d: 1.05 }, { t: 2.4, w: 1.5, d: 0.75 }], { seg: 11, n: 3.4, cap: 'none', crease: 14, mod: craggy, uv: [14, 4] }), rock);
+  const lid = new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * TAU, c = Math.cos(a), t = Math.sin(a), k = (Math.abs(c) ** 3.4 + Math.abs(t) ** 3.4) ** (-1 / 3.4) * craggy(a, 1); return new THREE.Vector2(c * 0.75 * k, t * 1.5 * k); })));
+  const tile = lid.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < tile.count; i++) tile.setXY(i, tile.getX(i) / 5, tile.getY(i) / 5);
+  p.add(lid, rock, [0, 2.4, 0], [-Math.PI / 2, 0, 0]);
   p.sub(horse({ coat: bronze, mane: bronze, hoof: bronze, legs: [[0.16, 0.05], [-0.08, 0], [-0.16, 0.05], [0.14, 0]] }), [0, 2.38, 0], null, 1.25);
   const g = p.build();
   g.position.set(at.x, base, at.z);
   g.rotation.y = theta(s) - Math.PI / 2 - 0.25;
-  const man = statue(cast(bronze, 2.35, { legs: 'trousers' as any, build: 1.12 }), (r) => {
+  const man = statue(cast(bronze, 2.35, { legs: 'trousers', top: 'jacket', smart: true, build: 1.1 }), (r) => {
     r.hipL.rotation.set(-0.45, 0, 1.0); r.hipR.rotation.set(0.45, 0, 1.0);
     r.kneeL.rotation.z = -1.15; r.kneeR.rotation.z = -1.15;
     r.shoulderL.rotation.set(-0.12, 0, 0.55); r.elbowL.rotation.z = 0.9;
@@ -691,8 +699,8 @@ export function gardens() {
   cottage(-8, 113.5, 0.35);
 
   // ---- the great and the good
-  const P = MARKS.princes, stand: Pose = (r) => { r.shoulderR.rotation.z = 0.5; r.elbowR.rotation.z = 1.35; r.shoulderL.rotation.z = -0.1; r.hipL.rotation.z = 0.12; };
-  const bless: Pose = (r) => { r.shoulderL.rotation.set(-0.5, 0, 1.3); r.elbowL.rotation.z = 0.35; r.shoulderR.rotation.z = 0.35; r.elbowR.rotation.z = 1.5; r.head.rotation.z = -0.12; };
+  const P = MARKS.princes, stand: Pose = (r) => { poseStand(r, 1); hold(r, false, 0.15, 0.16, 0.03); };
+  const bless: Pose = (r) => { poseStand(r, 2); hold(r, true, 0.42, 0.22, 0.26); hold(r, false, 0.16, 0.12, 0.02); r.head.rotation.z = -0.12; };
   worthy(P + 32, 15.4, false, 2.9, false, stand);
   worthy(P + 96, 15.4, true, 3.0, true, bless);
   greys(P + 178, 16);
