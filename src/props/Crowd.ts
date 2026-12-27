@@ -611,7 +611,27 @@ export function bird(gull: boolean) {
   });
 }
 
+/** The same from further off, where it's a few pixels: one wee mesh. */
+function farBird(gull: boolean) {
+  return model(`farbird|${gull}`, () => {
+    const p = new Parts(), k = gull ? 1.3 : 1, coat = color(gull ? 0xf6f6f2 : 0x6d7681, 0.62), back = color(gull ? 0xa3abb4 : 0x7d8791, 0.62), hood = color(gull ? 0xfafaf6 : 0x3d454f, 0.62), dark = color(gull ? 0x17181a : 0x23262b, 0.62);
+    p.add(loft([{ t: -0.13, w: 0.03, d: 0.02, x: 0.03 }, { t: 0.02, w: 0.066, d: 0.054 }, { t: 0.12, w: 0.03, d: 0.034, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), coat);
+    p.add(loft([{ t: -0.215, w: 0.03, d: 0.005, x: 0.026 }, { t: -0.02, w: 0.069, d: 0.02, x: 0.034 }, { t: 0.06, w: 0.05, d: 0.02, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), back);
+    p.add(rbox(0.04, 0.012, 0.09, 0.002, 1), dark, [-0.19, 0.026, 0]);
+    p.add(loft([{ t: 0, w: 0.045, d: 0.044, x: 0.084 }, { t: 0.09, w: 0.032, d: 0.033, x: 0.12 }], { axis: 'y', seg: 6, cap: 'round' }), hood);
+    p.add(cyl(0.001, 0.009, 0.045, 4), color(gull ? 0xf0b52c : 0x2a2a2c, 0.5), [0.17, 0.095, 0], [0, 0, -Math.PI / 2]);
+    p.add(cyl(0.006, 0.006, 0.07, 3), color(0xb0525c, 0.6), [0.006, -0.07, 0.02]);
+    p.add(cyl(0.006, 0.006, 0.07, 3), color(0xb0525c, 0.6), [0.006, -0.07, -0.02]);
+    const g = p.build();
+    g.scale.setScalar(k);
+    return g;
+  });
+}
+
 interface Pigeon {
+  /** Shows the wee one or the good one, going by how far off the camera is. */
+  lod(cam: THREE.Vector3): void;
+  near: THREE.Object3D;
   mesh: THREE.Object3D;
   vel: THREE.Vector3;
   flying: boolean;
@@ -627,12 +647,17 @@ class Flock {
   constructor(s: number, u: number, n: number, public gulls = false) {
     this.center = toWorld(s, u, 0);
     for (let i = 0; i < n; i++) {
-      const g = bird(gulls);
+      const g = new THREE.Group(), near = bird(gulls), far = farBird(gulls);
+      g.add(near, far);
       const p = toWorld(s + (Math.random() - 0.5) * 3, u + (Math.random() - 0.5) * 2.5, 0.1);
       g.position.copy(p);
       g.rotation.y = Math.random() * 6;
       G.scene.add(g);
-      this.birds.push({ mesh: g, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5 });
+      const b: Pigeon = {
+        mesh: g, near, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5,
+        lod: (c) => { near.visible = b.flying || g.position.distanceToSquared(c) < 100; far.visible = !near.visible; },
+      };
+      this.birds.push(b);
     }
   }
 
@@ -658,12 +683,12 @@ class Flock {
         b.vel.y += dt * 1.5;
         b.mesh.position.addScaledVector(b.vel, dt);
         b.mesh.rotation.y = Math.atan2(-b.vel.z, b.vel.x);
-        b.mesh.children.forEach((c) => {
+        b.near.children.forEach((c) => {
           if (c.name === 'wing') c.rotation.set(Math.sin(b.t * 40) * 0.9 * (c.position.z > 0 ? 1 : -1), 0, 0);
         });
       } else {
         // peck peck
-        b.mesh.children[1].position.y = 0.08 - Math.max(0, Math.sin(b.t * 6)) * 0.07;
+        b.near.children[1].position.y = 0.08 - Math.max(0, Math.sin(b.t * 6)) * 0.07;
       }
     }
   }

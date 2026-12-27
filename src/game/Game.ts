@@ -1,3 +1,4 @@
+import { openwork, Sight } from '../art/Sight';
 import { buildFar } from '../city/FarCity';
 import { buildCastle } from '../art/Castle';
 import { buildSkyline } from '../art/Skyline';
@@ -257,7 +258,7 @@ export class Game {
     G.scoring = new Scoring(this.hud);
     G.crowd = new Crowd();
     resetWanted();
-    planted.length = glades.length = 0;
+    planted.length = glades.length = openwork.length = 0;
     G.terrain = new Terrain(scene, G.physics);
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
@@ -325,6 +326,11 @@ export class Game {
     this.scene.remove(canopy);
     canopy.geometry.dispose();
     canopy.dispose();
+    // what hides what, for leaving out of the picture whatever's behind the houses
+    this.sight = new Sight(this.light.survey(this.scene, [...town, ...far, ...ground], box).map(), openwork);
+    const still = [...G.terrain.look.meshes(), ...(this.country?.children ?? []), ...far, ...this.forest.group.children.filter((m) => m.userData.trees)];
+    this.unfogged = still.filter((m) => !this.fogged.includes(m as THREE.Mesh));
+    this.sight.watch([...this.fogged, ...still]);
   }
 
   teardown() {
@@ -817,27 +823,45 @@ export class Game {
 
   /** Static scenery chunks that the haar swallows at a distance. */
   private fogged: THREE.Mesh[] = [];
+  private unfogged: THREE.Object3D[] = [];
+  private sight?: Sight;
+  private turn = 0;
+
+  /** Whether something out of sight could still throw its shadow on what we're looking at. */
+  private shades(b: THREE.Sphere) {
+    const t = this.sun.target.position, dx = b.center.x - t.x, dy = b.center.y - t.y, dz = b.center.z - t.z, R = 38 + b.radius, X = this.sunX, Y = this.sunY;
+    return Math.abs(dx * X.x + dy * X.y + dz * X.z) < R && Math.abs(dx * Y.x + dy * Y.y + dz * Y.z) < R && dx * SUN_DIR.x + dy * SUN_DIR.y + dz * SUN_DIR.z > -40;
+  }
 
   /** Hide props, tourists and pigeons lost in the haar, and scenery chunks too deep in it to see. */
   private cull() {
     const c = this.camera.position;
+    const cut = !!this.sight?.update(c);
     const fog = this.scene.fog as THREE.FogExp2 | null;
     if (fog) {
       // past this the haar lets through less than 0.5% of anything: not worth drawing
-      const cut = 2.3 / fog.density;
+      const deep = 2.3 / fog.density;
       for (const m of this.fogged) {
         const bs = m.geometry.boundingSphere!;
-        m.visible = bs.center.distanceTo(c) - bs.radius < (m.userData.near || cut);
+        m.visible = bs.center.distanceTo(c) - bs.radius < (m.userData.near || deep) && (!m.userData.unseen || (m.castShadow && this.shades(bs)));
       }
     }
+    for (const m of this.unfogged) m.visible = !m.userData.unseen;
     const R2 = QUALITY.cullDistance * QUALITY.cullDistance;
     const vis = (o: THREE.Object3D) => {
       const dx = o.position.x - c.x, dz = o.position.z - c.z;
       o.visible = dx * dx + dz * dz < R2;
     };
-    for (const p of G.destruction.parts) if (p.state !== 'gone') vis(p.mesh);
-    for (const t of G.crowd.tourists) vis(t.mesh);
-    for (const f of G.crowd.flocks) for (const b of f.birds) vis(b.mesh);
+    // the same for things that move about, an eighth of them at a time
+    const turn = (this.turn = (this.turn + 1) & 7), see = this.sight;
+    let i = 0;
+    const hid = (o: THREE.Object3D, up: number) => {
+      if ((i++ & 7) === turn || cut) { const p = o.position; o.userData.unseen = !!see && !see.clear(c.x, c.y + 0.5, c.z, p.x, p.y + up, p.z); }
+      if (o.userData.unseen) o.visible = false;
+    };
+    for (const p of G.destruction.parts) if (p.state !== 'gone') { vis(p.mesh); hid(p.mesh, Math.max(p.half.x, p.half.y, p.half.z) + 1); }
+    for (const t of G.crowd.tourists) { vis(t.mesh); hid(t.mesh, 2.2); }
+    for (const f of G.crowd.flocks) for (const b of f.birds) { vis(b.mesh); hid(b.mesh, 1.5); if (b.mesh.visible) b.lod(c); }
   }
 
   /** Phones: drop the render resolution when the frame rate sags, raise it again when there's headroom. */

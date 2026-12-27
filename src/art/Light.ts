@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { XMAS } from '../season/Season';
 import { SKY_DATA } from './skydata';
+import { HeightMap } from './Sight';
 import { SUN_DIR, SUN_LIGHT, lightUniforms } from './Shade';
 
 /**
@@ -91,7 +92,7 @@ export class TownLight {
     t.dispose();
     mat.dispose();
     /** The tallest thing within `wide` metres, or -Infinity. */
-    return (x: number, z: number, wide = 0) => {
+    const top = (x: number, z: number, wide = 0) => {
       const n = Math.ceil(wide / cell), i0 = Math.floor((x - x0) / cell), j0 = Math.floor((z - z0) / cell);
       let top = -Infinity;
       for (let j = Math.max(0, j0 - n); j <= Math.min(h - 1, j0 + n); j++) for (let i = Math.max(0, i0 - n); i <= Math.min(w - 1, i0 + n); i++) {
@@ -100,6 +101,13 @@ export class TownLight {
       }
       return top;
     };
+    /** The whole map. */
+    top.map = (): HeightMap => {
+      const y = new Float32Array(w * h);
+      for (let k = 0; k < y.length; k++) y[k] = px[k * 4 + 3] ? (px[k * 4] * 256 + px[k * 4 + 1]) / 100 - 100 : -1e9;
+      return { x0, z0, w, h, cell, y };
+    };
+    return top;
   }
 
   bake(scene: THREE.Scene, o: LightSpec, fine: boolean) {

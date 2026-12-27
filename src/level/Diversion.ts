@@ -1,3 +1,4 @@
+import { openwork } from '../art/Sight';
 import { OBSCURA } from '../city/Obscura';
 import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
@@ -520,6 +521,7 @@ function scottMonument(s: number, u: number) {
   const g = roadGroup(s, u, 0);
   g.position.y = baseH(s) - 0.4;
   g.add(LM.scottMonumentModel());
+  openwork.push({ x: g.position.x, z: g.position.z, r: 11 });
   // it stands on a terrace built out over the valley
   const t = new MParts();
   t.add(sbox(18.4, 10, 18.4), M.surface('ashlar', { uv: 8 }), [0, -4.85, 0]);
