@@ -3,6 +3,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { PLATFORM } from '../core/Platform';
 import { XMAS } from '../season/Season';
 import { shade, shadeKey } from './Shade';
+import { noiseTex } from './Noise';
 import { surf } from './Surfaces';
 import { rng } from './Textures';
 
@@ -244,7 +245,7 @@ export function treeShape(kind: number, fine: number) {
       if (r() < 0.5) x.negate();
       const h = Math.min(1, Math.hypot(tip.p.x / K.r, (tip.p.y - G.mid.y) / a, tip.p.z / K.r));
       const under = THREE.MathUtils.smoothstep(tip.out.y, -0.9, 0.35);
-      const shut = Math.min(1, (0.34 + 0.66 * THREE.MathUtils.smoothstep(h, 0.45, 1)) * (0.62 + 0.38 * under) * (1 - Math.max(0, tip.deep) * 1.3));
+      const shut = Math.min(1, (0.46 + 0.54 * THREE.MathUtils.smoothstep(h, 0.45, 1)) * (0.74 + 0.26 * under) * (1 - Math.max(0, tip.deep) * 1.3));
       const f: [number, number, number, number] = [bare ? 0.62 + 0.38 * shut : shut, warm[tip.dome % 40] * 0.6 + r() * 0.4, 0.3 + r() * 0.4, 1];
       if (!fine && !both) continue;
       base.copy(tip.p).addScaledVector(y, -K.sprig * 0.45);
@@ -272,7 +273,7 @@ export async function loadLeaves() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.anisotropy = PLATFORM.mobile ? 2 : 4;
+  t.anisotropy = PLATFORM.mobile ? 2 : 8;
   t.needsUpdate = true;
   sheet = t;
 }
@@ -335,13 +336,16 @@ export function treeMaterial(kind: number, fine: boolean) {
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 treeN = normalize(vNormal);
         {
-          vec4 leaf = texture2D(map, vMapUv);
-          vec2 px = fwidth(vMapUv) * ${PLATFORM.mobile ? '512.0' : '1024.0'};
+          vec4 leaf = texture2D(map, vMapUv, -0.6);
+          vec2 px = fwidth(vMapUv) * ${PLATFORM.mobile ? '1024.0' : '2048.0'};
           // small and far away, leaves close up instead of thinning out
-          leaf.a *= 1.0 + ${bare ? '0.05' : '0.32'} * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+          leaf.a *= 1.0 + ${bare ? '0.05' : '0.16'} * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
           // a card seen edge on is only a streak
           vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-          leaf.a *= smoothstep(0.10, 0.38, abs(dot(flat_, normalize(vViewPosition))));
+          leaf.a *= smoothstep(0.16, 0.62, abs(dot(flat_, normalize(vViewPosition))));
+          ${bare ? '' : `// every leaf is turned its own way, so some catch the light and some don't
+          vec3 turn = texture2D(uNoise, vMapUv * 6.0 + vFol.yz * 3.7).rgb + texture2D(uNoise, vMapUv.yx * 2.7 - vFol.zy * 5.1).brg - 1.0;
+          treeN = normalize(treeN + turn * ${fine ? '2.4' : '1.9'} * vFol.w);`}
           vec3 wood = texture2D(uBark, vBark / 1.2).rgb * vec3(${bare ? '1.25, 1.2, 1.15' : '0.95, 0.95, 0.9'});
           vec3 green = leaf.rgb * vec3(${g.map((v) => v.toFixed(3)).join(', ')});
           ${bare ? 'green = wood * 1.1 + leaf.rgb * 0.12;' : 'green *= mix(vec3(0.74, 0.79, 0.76), vec3(1.02, 0.86, 0.62), vFol.y);'}
@@ -363,9 +367,10 @@ export function treeMaterial(kind: number, fine: boolean) {
 const matt = (leaf: string) => `material.specularF90 = mix(material.specularF90, 0.06, ${leaf});`;
 /** Sun shining through the leaves from behind. */
 const THROUGH = (leaf: string, self = false) => /* glsl */ `
+  reflectedLight.indirectDiffuse *= 1.0 + 0.3 * (${leaf});
   #if NUM_DIR_LIGHTS > 0
     ${self ? 'reflectedLight.directDiffuse *= 0.42 + 0.5 * smoothstep(0.1, 0.95, dot(normal, directLight.direction));' : ''}
-    reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3(0.34, 0.36, 0.10) * (${leaf}) * (0.25 + 0.75 * max(0.0, dot(-normal, directLight.direction)));
+    reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3(0.30, 0.34, 0.13) * (${leaf}) * (0.25 + 0.75 * max(0.0, dot(-normal, directLight.direction)));
   #endif`;
 
 // ------------------------------------------------------------------ the photographs
@@ -384,18 +389,18 @@ export function photographTrees(r: THREE.WebGLRenderer, shapes: THREE.BufferGeom
   atlas = new THREE.WebGLRenderTarget(W, H, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const mat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { map: { value: sheet }, uBark: treeUniforms.uBark, uGreen: { value: new THREE.Vector3() }, uBare: { value: 0 } },
+    uniforms: { map: { value: sheet }, uBark: treeUniforms.uBark, uGreen: { value: new THREE.Vector3() }, uBare: { value: 0 }, uNoise: { value: noiseTex() } },
     vertexShader: /* glsl */ `
       in vec2 aBark; in vec4 aFol; out vec2 vUv, vB; out vec4 vF; out vec3 vN;
       void main() { vUv = uv; vB = aBark; vF = aFol; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D map, uBark; uniform vec3 uGreen; uniform float uBare;
+      uniform sampler2D map, uBark, uNoise; uniform vec3 uGreen; uniform float uBare;
       in vec2 vUv, vB; in vec4 vF; in vec3 vN;
       layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN;
       void main() {
         vec4 leaf = texture(map, vUv);
-        vec2 px = fwidth(vUv) * 1024.0;
-        leaf.a *= 1.0 + mix(0.32, 0.05, uBare) * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+        vec2 px = fwidth(vUv) * ${PLATFORM.mobile ? '1024.0' : '2048.0'};
+        leaf.a *= 1.0 + mix(0.16, 0.05, uBare) * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
         if (vF.w > 0.5 && leaf.a < 0.42) discard;
         vec3 wood = texture(uBark, vB / 1.2).rgb * mix(vec3(0.95, 0.95, 0.9), vec3(1.25, 1.2, 1.15), uBare);
         vec3 green = mix(leaf.rgb * uGreen * mix(vec3(0.74, 0.79, 0.76), vec3(1.02, 0.86, 0.62), vF.y), wood * 1.1 + leaf.rgb * 0.12, uBare);
@@ -403,6 +408,8 @@ export function photographTrees(r: THREE.WebGLRenderer, shapes: THREE.BufferGeom
         oC = vec4(sqrt(clamp(c * 1.6, 0.0, 1.0)), 1.0);
         vec3 n = normalize(vN);
         if (vF.w < 0.5 && !gl_FrontFacing) n = -n;
+        vec3 turn = texture(uNoise, vUv * 6.0 + vF.yz * 3.7).rgb + texture(uNoise, vUv.yx * 2.7 - vF.zy * 5.1).brg - 1.0;
+        n = normalize(n + turn * 1.9 * vF.w * (1.0 - uBare));
         oN = vec4(n * 0.5 + 0.5, vF.w);
       }`,
   });
@@ -511,7 +518,7 @@ export function farTreeMaterial() {
         vec4 tc = mix(texture2D(uAtlasC, q0), texture2D(uAtlasC, q1), vView.z);
         vec3 tn = mix(texture2D(uAtlasN, q0).rgb, texture2D(uAtlasN, q1).rgb, vView.z) * 2.0 - 1.0;
         vec2 px = fwidth(vQ) * ${FRAME}.0;
-        tc.a *= 1.0 + 0.28 * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+        tc.a *= 1.0 + 0.2 * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
         tn = normalize(vec3(tn.x * vYaw.y + tn.z * vYaw.x, tn.y, tn.z * vYaw.y - tn.x * vYaw.x));
         diffuseColor = vec4(tc.rgb * tc.rgb / 1.6 * mix(vec3(0.86, 0.98, 0.95), vec3(1.22, 1.06, 0.78), vHow.z > 1.5 ? vHow.z - 2.0 : vHow.z) * (vHow.z > 1.5 ? vec3(0.82, 0.30, 0.62) : vec3(1.0)) * (0.72 + 0.56 * vHow.w), tc.a);
         // light it where the leaves are, not where the card is

@@ -36,18 +36,6 @@ static uint32_t h3(int x, int y, int z, int s) {
 static inline float r3(int x, int y, int z, int s) { return (h3(x, y, z, s) & 0xffffff) / 16777216.f; }
 static inline int md(int a, int n) { a %= n; return a < 0 ? a + n : a; }
 
-static float worley(float x, float y, float z, int n, int seed) {
-  x *= n; y *= n; z *= n;
-  int ix = (int)floorf(x), iy = (int)floorf(y), iz = (int)floorf(z);
-  float best = 9;
-  for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    int cx = md(ix + i, n), cy = md(iy + j, n), cz = md(iz + k, n);
-    float dx = ix + i + r3(cx, cy, cz, seed) - x, dy = iy + j + r3(cx, cy, cz, seed + 1) - y, dz = iz + k + r3(cx, cy, cz, seed + 2) - z;
-    float d = dx * dx + dy * dy + dz * dz;
-    if (d < best) best = d;
-  }
-  return 1 - clamp(sqrtf(best), 0, 1);
-}
 static float grad(int x, int y, int z, int s, float dx, float dy, float dz) {
   uint32_t h = h3(x, y, z, s) & 15;
   float u = h < 8 ? dx : dy, w = h < 4 ? dy : (h == 12 || h == 14) ? dx : dz;
@@ -67,35 +55,20 @@ static float perlin(float x, float y, float z, int n, int seed) {
   return mixf(x0, x1, t);
 }
 
-#define NB 128
-#define ND 64
-static float *base, *detail;
-static void makeNoise(void) {
-  base = malloc(sizeof(float) * NB * NB * NB);
-  detail = malloc(sizeof(float) * ND * ND * ND);
+static float *lump;
+#define NL 96
+static void makeLumps(void) {
+  lump = malloc(sizeof(float) * NL * NL * NL);
 #pragma omp parallel for schedule(dynamic)
-  for (int k = 0; k < NB; k++) for (int j = 0; j < NB; j++) for (int i = 0; i < NB; i++) {
-    float x = i / (float)NB, y = j / (float)NB, z = k / (float)NB;
-    float p = 0, a = 1, s = 0;
-    for (int o = 0, f = 4; o < 5; o++, f *= 2, a *= .52f) { p += a * perlin(x, y, z, f, 11 + o); s += a; }
-    p = clamp(p / s * 1.1f + .5f, 0, 1);
-    float w = worley(x, y, z, 4, 40) * .625f + worley(x, y, z, 8, 50) * .25f + worley(x, y, z, 16, 60) * .125f;
-    float w2 = worley(x, y, z, 8, 70) * .55f + worley(x, y, z, 16, 80) * .3f + worley(x, y, z, 32, 90) * .15f;
-    float pw = remap(p, 0, 1, w, 1);
-    base[(k * NB + j) * NB + i] = clamp(remap(pw, (w2 - 1) * .55f, 1, 0, 1), 0, 1);
-  }
-#pragma omp parallel for schedule(dynamic)
-  for (int k = 0; k < ND; k++) for (int j = 0; j < ND; j++) for (int i = 0; i < ND; i++) {
-    float x = i / (float)ND, y = j / (float)ND, z = k / (float)ND;
-    detail[(k * ND + j) * ND + i] = worley(x, y, z, 4, 110) * .55f + worley(x, y, z, 8, 120) * .3f + worley(x, y, z, 16, 130) * .15f;
-  }
+  for (int k = 0; k < NL; k++) for (int j = 0; j < NL; j++) for (int i = 0; i < NL; i++)
+    lump[(k * NL + j) * NL + i] = perlin(i / (float)NL, j / (float)NL, k / (float)NL, 8, 400);
 }
 static inline float tri(const float *t, int n, float x, float y, float z) {
   x = (x - floorf(x)) * n; y = (y - floorf(y)) * n; z = (z - floorf(z)) * n;
   int i = (int)x, j = (int)y, k = (int)z;
   float fx = x - i, fy = y - j, fz = z - k;
-  int i1 = (i + 1) & (n - 1), j1 = (j + 1) & (n - 1), k1 = (k + 1) & (n - 1);
-  i &= n - 1; j &= n - 1; k &= n - 1;
+  i = i >= n ? 0 : i; j = j >= n ? 0 : j; k = k >= n ? 0 : k;
+  int i1 = i + 1 == n ? 0 : i + 1, j1 = j + 1 == n ? 0 : j + 1, k1 = k + 1 == n ? 0 : k + 1;
   const float *p = t + k * n * n, *q = t + k1 * n * n;
   float a = mixf(mixf(p[j * n + i], p[j * n + i1], fx), mixf(p[j1 * n + i], p[j1 * n + i1], fx), fy);
   float b = mixf(mixf(q[j * n + i], q[j * n + i1], fx), mixf(q[j1 * n + i], q[j1 * n + i1], fx), fy);
@@ -197,42 +170,51 @@ static V look(V t[SH][SW], V d) {
 
 /* ------------------------------------------------------------------ cloud */
 static float C0 = 1.0f, C1 = 2.35f; /* km up */
-static float COVER = .5f, OPEN_AT = 0, ERODE = .30f, SHARP = 5.f, TALL = 1.f;
+static float PATCHY = 2.6f, DARK = 1.f, COVER = .5f, OPEN_AT = 0, TALL = 1.f;
 static float weather(float x, float z) {
-  float c = fbm2(x * .40f + 3.1f, z * .40f + 8.2f, 200, 4), b = fbm2(x * .075f + 1.7f, z * .075f - 3.3f, 230, 3);
-  float k = (c - .5f) * 2.2f + (b - .5f) * 2.0f + COVER;
-  /* a clearing round the sun, or there'd be no sunshine */
-  float dx = x - SUN.x / SUN.y * 1.6f, dz = z - SUN.z / SUN.y * 1.6f;
-  if (OPEN_AT > 0) k -= OPEN_AT * expf(-(dx * dx + dz * dz) / (2 * 1.3f * 1.3f));
+  float c = fbm2(x * .52f + 3.1f, z * .52f + 8.2f, 200, 5), b = fbm2(x * .075f + 1.7f, z * .075f - 3.3f, 230, 3);
+  float k = (c - .5f) * PATCHY + (b - .5f) * 2.0f + COVER;
+  /* a clearing round the sun, or there'd be no sunshine; at dusk, round the moon */
+  V o = DUSKY ? MOON : SUN;
+  float dx = x - o.x / o.y * 1.6f, dz = z - o.z / o.y * 1.6f, wide = DUSKY ? 2.2f : 1.3f;
+  if (OPEN_AT > 0) k -= OPEN_AT * expf(-(dx * dx + dz * dz) / (2 * wide * wide));
   return clamp(k, 0, 1);
 }
+/* rounded lumps with creases between them, on lumps, on lumps: from hundreds of metres across to a few */
+static float EDGE = .55f, FRAY = .62f, RAG = .66f;
 static float cloud(V p, int fine) {
   float h = sqrtf(p.x * p.x + (p.y + RE) * (p.y + RE) + p.z * p.z) - RE;
   h = (h - C0) / (C1 - C0);
-  if (h <= -.05f || h >= 1) return 0;
+  if (h <= -.08f || h >= 1) return 0;
   float w = weather(p.x, p.z);
   if (w < .02f) return 0;
-  float b0 = tri(base, NB, p.x / 9.1f + .13f, .37f, p.z / 9.1f + .4f);
-  h += (b0 - .5f) * .16f;
-  if (h <= 0) return 0;
-  /* taller where there's more of it, flat underneath */
-  float top = mixf(.22f, 1.f, w * w) * TALL;
-  float shape = sstep(0, .07f, h) * (1 - sstep(top * .30f, top, h));
-  float b = tri(base, NB, p.x / 5.3f + .13f, p.y / 5.3f, p.z / 5.3f + .4f);
-  float b2 = tri(base, NB, p.x / 1.7f + .5f, p.y / 1.7f + .2f, p.z / 1.7f);
-  b = b * .62f + b2 * .38f;
-  float d = remap(b * shape, 1 - w * .80f, 1, 0, 1);
+  /* taller where there's more of it, and flattish underneath */
+  float top = mixf(.16f, 1.f, w * w) * TALL, lie = tri(lump, NL, p.x / 14.f, .21f, p.z / 14.f) * .12f;
+  float g = h + lie;
+  if (g <= -.04f || g > top * 1.15f) return 0;
+  float body = fminf(sstep(-.04f, .10f, g), 1 - sstep(top * .15f, top * 1.15f, g));
+  /* the wind has pulled it about */
+  float qx = p.x + .25f * tri(lump, NL, p.x / 9.f + .3f, p.y / 9.f, p.z / 9.f), qz = p.z + .25f * tri(lump, NL, p.x / 9.f, p.y / 9.f + .5f, p.z / 9.f + .1f), qy = p.y;
+  float f = 1 / 11.0f, a = 1, n = 0, sum = 0, tone = sstep(.02f, .22f, g);
+  int oct = fine > 1 ? 8 : fine > 0 ? 6 : 3; /* -1: is there anything near here at all? */
+  for (int o = 0; o < oct; o++) {
+    float q = tri(lump, NL, qx * f + o * .37f, qy * f * 1.15f + o * .71f, qz * f + o * .13f);
+    /* billows on top, wisps underneath and in the finest detail */
+    float bl = fabsf(q) * 2.6f - .62f, ws = o < 2 ? q * 1.5f : .38f - fabsf(q) * 2.0f;
+    n += a * mixf(ws, bl, o < 6 ? tone : tone * .4f);
+    sum += a;
+    a *= FRAY;
+    f *= 2.07f;
+    float t = qx * .8f - qz * .6f;
+    qz = qx * .6f + qz * .8f;
+    qx = t;
+  }
+  float d = w * body * 1.45f - .60f + n * RAG;
+  if (fine < 0) return d + .16f;
   if (d <= 0) return 0;
-  if (fine) {
-    /* billows on top, wisps underneath */
-    float e = tri(detail, ND, p.x / .71f + .1f, p.y / .71f, p.z / .71f), f = tri(detail, ND, p.x / .21f, p.y / .21f + .3f, p.z / .21f);
-    e = e * .62f + f * .38f;
-    e = clamp((e - .30f) * 2.1f, 0, 1);
-    e = mixf(e, 1 - e, clamp(h * 5, 0, 1));
-    d -= e * ERODE * (1 - .6f * d);
-    if (d <= 0) return 0;
-  } else d -= .35f * ERODE;
-  return clamp(d * SHARP, 0, 1);
+  /* thin at the edges, thick within */
+  d = d / EDGE;
+  return d >= 1 ? 1 : d * d * (3 - 2 * d) * .85f + d * .15f;
 }
 /** High ice cloud: brushed out by the wind. */
 static float cirrus(float x, float z) {
@@ -253,7 +235,7 @@ static float shade(V p, V l, float reach, float jit) {
   const int n = 9;
   for (int i = 0; i < n; i++) {
     float t1 = reach * powf((i + 1) / (float)n, 1.9f), dt = t1 - t;
-    od += cloud(add(p, mul(l, t + dt * jit)), i < 4) * dt;
+    od += cloud(add(p, mul(l, t + dt * jit)), i < 5) * dt;
     t = t1;
   }
   return od * SIG;
@@ -289,17 +271,17 @@ static void trace(V d, float jit, float *out) {
     float t0 = exitDist(r, mu, RE + C0), t1 = exitDist(r, mu, RE + C1);
     if (t0 < 130) {
       t1 = fminf(t1, 150);
-      float span = t1 - t0, big = clamp(span / 40, .05f, .5f), small = clamp(span / 260, .009f, .10f);
-      float Tr = 1, w = 0, dist = 0, t = t0 + jit * small, dry = 1e3f;
+      float span = t1 - t0, big = clamp(span / 90, .05f, .22f), small = clamp(span / 260, .009f, .10f);
+      float Tr = 1, w = 0, dist = 0, t = t0 + jit * big, dry = 1e3f;
       V sum = v(0, 0, 0);
       float cs = dot(d, SUN), cm = dot(d, MOON);
       while (t < t1 && Tr > .01f) {
         int searching = dry > big * 1.01f;
         float dt = searching ? big : small;
         V p = add(v(0, .08f, 0), mul(d, t));
-        float q = cloud(p, !searching && t < 60);
+        float q = cloud(p, searching ? -1 : t < 14 ? 2 : t < 60);
         if (searching) {
-          if (cloud(p, 0) > 0 || q > 0) { t = fmaxf(t0, t - big + small * jit); dry = 0; } else t += big;
+          if (q > 0) { t = fmaxf(t0, t - big + small * jit); dry = 0; } else t += big;
           continue;
         }
         t += dt;
@@ -348,13 +330,18 @@ int main(int argc, char **argv) {
     SUN = norm(v(-.42f, -.085f, -.9f));
     MOON = norm(v(.16f, .37f, 1));
     MIE = 6e-3f;
-    COVER = .30f; OPEN_AT = 0; AMB = .8f; C0 = 1.3f; C1 = 2.3f;
+    COVER = argc > 5 ? atof(argv[5]) : .36f; OPEN_AT = .34f; AMB = .8f; C0 = 1.3f; C1 = 2.3f; PATCHY = 2.4f; EDGE = .8f; RAG = .80f; SIG = argc > 6 ? atof(argv[6]) : 40;
   } else {
     SUN = norm(v(-.3f, .6f, -.78f));
     MOON = v(0, 1, 0);
-    COVER = argc > 5 ? atof(argv[5]) : .47f; OPEN_AT = .75f;
+    COVER = argc > 5 ? atof(argv[5]) : .56f; PATCHY = 2.5f; EDGE = .7f; RAG = .82f; AMB = .62f; SIG = 50; OPEN_AT = .75f;
+    if (argc > 6) PATCHY = atof(argv[6]);
+    if (argc > 7) EDGE = atof(argv[7]);
+    if (argc > 8) RAG = atof(argv[8]);
+    if (argc > 9) AMB = atof(argv[9]);
+    if (argc > 10) SIG = atof(argv[10]);
   }
-  makeNoise();
+  makeLumps();
   makeAir();
   V t;
   float mr = RE + (C0 + C1) * .5f;
