@@ -59,10 +59,20 @@ def twig(seed=4):
     return np.dstack([bleed(q[..., :3] / np.maximum(q[..., 3:], 0.05), a), a])
 
 
-top = np.concatenate([sprig('oak', (0.92, 0.90, 0.86), 0.78), sprig('ash', (1.12, 1.08, 1.0), 0.72)], 1)
-bot = np.concatenate([sprig('pine', (0.86, 0.90, 0.98), 0.62), twig()], 1)
+def pad(c, m=16):
+    """Leave a margin round each sprig."""
+    im = Image.fromarray((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').resize((T - 2 * m, T - 2 * m), Image.LANCZOS)
+    q = np.asarray(im).astype(np.float32) / 255
+    out = np.pad(q, ((m, m), (m, m), (0, 0)), mode='edge')
+    out[:m, :, 3] = out[-m:, :, 3] = 0
+    out[:, :m, 3] = out[:, -m:, 3] = 0
+    return out
+
+
+top = np.concatenate([pad(sprig('oak', (0.92, 0.90, 0.86), 0.78)), pad(sprig('ash', (1.12, 1.08, 1.0), 0.72))], 1)
+bot = np.concatenate([pad(sprig('pine', (0.86, 0.90, 0.98), 0.62)), pad(twig())], 1)
 sheet = np.concatenate([top, bot], 0)
-sheet[:24, :24] = 1  # a solid corner, for whatever has no holes in it
+sheet[:10, :10] = 1  # a solid corner in the margin, for whatever has no holes in it
 im = Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
 im.save(f'{OUT}/leaves.webp', quality=80, alpha_quality=85, method=6, exact=True)
 im.resize((T, T), Image.LANCZOS).save(f'{OUT}/s/leaves.webp', quality=78, alpha_quality=85, method=6, exact=True)

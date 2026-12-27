@@ -7,10 +7,11 @@ import { loadSignFonts } from './city/Signs';
 import { loadSky } from './art/Sky';
 import { loadLand } from './world/Country';
 import { loadLeaves } from './art/Trees';
+import { loadFar } from './city/FarCity';
 
 async function boot() {
   dressPage();
-  const surfaces = Promise.all([loadSurfaces(), loadSignFonts(), loadSky(), loadLand(), loadLeaves()]);
+  const surfaces = Promise.all([loadSurfaces(), loadSignFonts(), loadSky(), loadLand(), loadLeaves(), loadFar()]);
   await RAPIER.init();
   // wait for the fonts so canvas signs render with the right typefaces
   try {

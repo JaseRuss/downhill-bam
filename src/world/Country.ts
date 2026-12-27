@@ -16,7 +16,7 @@ export interface Land {
   h: Float32Array;
   sea: number;
   rings: [number, number]; rad: number[]; mid: [number, number]; ring: Float32Array;
-  /** x, z, how tall it really is, 1 if it keeps its needles. */
+  /** z, x of each; how tall it really is in eighths of a metre, odd if it keeps its needles. */
   trees: Float32Array; tall: Uint8Array;
   cover: THREE.Texture | null;
 }
@@ -133,11 +133,14 @@ function triangles(L: Land) {
   return out;
 }
 
-const coverUniforms = { uCover: { value: null as THREE.Texture | null }, uCoverBox: { value: new THREE.Vector4() }, uTurf: { value: null as THREE.Texture | null }, uTurfN: { value: null as THREE.Texture | null }, uCrag: { value: null as THREE.Texture | null }, uCragN: { value: null as THREE.Texture | null } };
+const coverUniforms = { uCover: { value: null as THREE.Texture | null }, uCoverBox: { value: new THREE.Vector4() }, uTurf: { value: null as THREE.Texture | null }, uTurfN: { value: null as THREE.Texture | null }, uCrag: { value: null as THREE.Texture | null }, uCragN: { value: null as THREE.Texture | null }, uLandN: { value: null as THREE.Texture | null }, uLandBox: { value: new THREE.Vector4() } };
 
 const LAND_PARS = /* glsl */ `
-uniform sampler2D uCover, uTurf, uTurfN, uCrag, uCragN;
-uniform vec4 uCoverBox;
+uniform sampler2D uCover, uTurf, uTurfN, uCrag, uCragN, uLandN;
+uniform vec4 uCoverBox, uLandBox;
+#ifdef CRAG
+  varying float vNook;
+#endif
 vec3 landN;
 float landR;
 `;
@@ -157,6 +160,11 @@ const LAND = /* glsl */ `
     landN = gn;
     landR = 0.95;
   #else
+  #ifndef CRAG
+    // how the ground really lies here, however few triangles it's drawn with
+    vec2 ln = texture2D(uLandN, (lp - uLandBox.xy) * uLandBox.zw).xy * 2.0 - 1.0;
+    gn = normalize(vec3(ln.x, sqrt(max(0.02, 1.0 - dot(ln, ln))), ln.y));
+  #endif
   vec3 cov = texture2D(uCover, (lp - uCoverBox.xy) * uCoverBox.zw + (n3.rg - 0.5) * 0.0012).rgb;
   vec2 g1 = lp / 2.4, g2 = mat2(0.6, 0.8, -0.8, 0.6) * lp / 6.1;
   vec3 turf = mix(texture2D(uTurf, g1).rgb, texture2D(uTurf, g2).rgb, 0.35 + 0.3 * smoothstep(20.0, 90.0, dist));
@@ -182,54 +190,75 @@ const LAND = /* glsl */ `
   landR = mix(0.92, 0.88, green);
 
   // bare rock where it's too steep for anything else
-  float steep = smoothstep(0.80, 0.66, gn.y + (n2.r - 0.5) * 0.22 + (n3.r - 0.5) * 0.10);
+  #ifdef CRAG
+    float steep = smoothstep(0.90, 0.74, gn.y + (n2.r - 0.5) * 0.24 + (n3.r - 0.5) * 0.16);
+  #else
+    float steep = smoothstep(0.80, 0.66, gn.y + (n2.r - 0.5) * 0.22 + (n3.r - 0.5) * 0.10);
+  #endif
   if (steep > 0.004) {
-    vec3 w = pow(abs(gn), vec3(3.0));
-    w.y *= 0.6;
+    vec3 w = pow(abs(gn), vec3(4.0));
     w /= w.x + w.y + w.z;
-    // the beds dip a little to the east
-    vec3 rp = vec3(vWinP.x, vWinP.y + vWinP.z * 0.16 + vWinP.x * 0.05, vWinP.z) / ${XMAS ? '9.0' : '9.0'};
+    vec3 rp = vec3(vWinP.x, vWinP.y + vWinP.z * 0.10 + vWinP.x * 0.05, vWinP.z) / 5.6;
     vec3 rock = texture2D(uCrag, rp.zy).rgb * w.x + texture2D(uCrag, rp.xz).rgb * w.y + texture2D(uCrag, rp.xy + 0.37).rgb * w.z;
-    vec3 big = texture2D(uCrag, rp.zy * 0.31 + 0.2).rgb * w.x + texture2D(uCrag, rp.xz * 0.31).rgb * w.y + texture2D(uCrag, rp.xy * 0.31 + 0.6).rgb * w.z;
-    float bl = dot(big, vec3(0.33)) / 0.108;
-    rock *= mix(0.62, 1.25, clamp(bl, 0.0, 1.4)) * 1.2;
     vec2 a = texture2D(uCragN, rp.zy).xy * 2.0 - 1.0, b = texture2D(uCragN, rp.xz).xy * 2.0 - 1.0, c = texture2D(uCragN, rp.xy + 0.37).xy * 2.0 - 1.0;
-    vec2 A = texture2D(uCragN, rp.zy * 0.31 + 0.2).xy * 2.0 - 1.0, C = texture2D(uCragN, rp.xy * 0.31 + 0.6).xy * 2.0 - 1.0;
-    a = a + A * 1.5;
-    c = c + C * 1.5;
-    vec3 rn = gn + vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, -b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z;
-    // grass gets a hold on every ledge
-    float ledge = smoothstep(0.55, 0.85, normalize(rn).y + (n3.r - 0.5) * 0.5) * smoothstep(0.25, 0.5, gn.y);
-    rock = mix(rock, grass * 0.8, ledge * 0.85);
-    // rain streaks and lichen
-    rock *= 0.82 + 0.36 * texture2D(uNoise, vec2((vWinP.x + vWinP.z) * 0.09, vWinP.y * 0.012)).r;
+    vec3 rn = gn + (vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, -b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z) * 1.15;
+    // basalt: nearly black where it's fresh or wet, grey with lichen where it isn't, rusty here and there
+    vec4 k1 = texture2D(uNoise, vec2((vWinP.x + vWinP.z) * 0.021, vWinP.y * 0.013)), k2 = texture2D(uNoise, vec2((vWinP.x - vWinP.z) * 0.11, vWinP.y * 0.031));
+    float lum = dot(rock, vec3(0.333)) / 0.108;
+    rock = mix(vec3(0.050, 0.050, 0.052), vec3(0.165, 0.158, 0.140), clamp(lum * 0.62 + (k1.r - 0.5) * 1.3 + (k2.r - 0.5) * 0.7 - 0.12, 0.0, 1.0)) * (0.65 + 0.35 * lum);
+    rock = mix(rock, rock * vec3(1.45, 1.12, 0.78), smoothstep(0.55, 0.75, k1.g) * 0.55);
+    rock = mix(rock, vec3(0.105, 0.115, 0.055) * (0.6 + 0.4 * lum), smoothstep(0.52, 0.72, k2.g * 0.6 + n3.g * 0.4) * 0.6 * smoothstep(0.1, 0.5, gn.y + 0.2));
+    #ifdef CRAG
+      rock *= mix(0.42, 1.22, vNook);
+    #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep);
     landN = mix(landN, rn, steep);
-    landR = mix(landR, 0.88, steep);
+    landR = mix(landR, 0.80, steep);
   }
+  #ifdef CRAG
+    diffuseColor.rgb *= mix(0.62, 1.08, vNook);
+  #endif
   #endif
   landN = normalize(landN);
+  ${XMAS ? /* glsl */ `
+  {
+    vec4 s1 = texture2D(uNoise, lp * 0.047 + vWinP.y * 0.02), s2 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * lp * 0.29 + vWinP.y * 0.05);
+    float lie = (s1.r - 0.5) * 0.30 + (s2.r - 0.5) * 0.34;
+    #ifdef HORIZON
+      float deep = smoothstep(0.55, 0.78, gn.y + lie * 0.6) * (1.0 - 0.72 * smoothstep(0.56, 0.64, texture2D(uNoise, lp * 0.0016).b * 0.5 + texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * lp * 0.0061).g * 0.5));
+    #else
+      float deep = smoothstep(0.60, 0.80, mix(gn.y, landN.y, 0.6) + lie);
+      // thin under the trees, trodden along the paths, and the longer grass comes through
+      deep *= 1.0 - 0.55 * cov.g * smoothstep(0.35, 0.7, s2.g) - 0.45 * path * smoothstep(0.4, 0.62, s1.g * 0.5 + s2.b * 0.5);
+      deep *= 1.0 - 0.55 * green * smoothstep(0.13, 0.26, dot(turf, vec3(0.333)) + (s2.b - 0.5) * 0.16) * (1.0 - smoothstep(20.0, 70.0, dist));
+    #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.885, 0.95), deep);
+    landN = normalize(mix(landN, gn + vec3(s2.g - 0.5, 0.0, s2.b - 0.5) * 0.35 + vec3(s1.g - 0.5, 0.0, s1.b - 0.5) * 0.4, deep));
+    landR = mix(landR, 0.88, deep);
+  }` : ''}
 }
 `;
 
-let mats: { near: THREE.MeshStandardMaterial; far: THREE.MeshStandardMaterial } | null = null;
+let mats: { near: THREE.MeshStandardMaterial; crag: THREE.MeshStandardMaterial; far: THREE.MeshStandardMaterial } | null = null;
 export function landMaterials() {
   if (mats) return mats;
-  const make = (far: boolean) => {
+  const make = (kind: '' | 'CRAG' | 'HORIZON') => {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+    m.userData.win = 'dry';
     m.onBeforeCompile = (sh) => {
       shade(m, sh);
       Object.assign(sh.uniforms, coverUniforms);
-      sh.fragmentShader = (far ? '#define HORIZON\n' : '') + sh.fragmentShader
+      if (kind === 'CRAG') sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aNook; varying float vNook; void main() { vNook = aNook;');
+      sh.fragmentShader = (kind ? `#define ${kind}\n` : '') + sh.fragmentShader
         .replace('uniform sampler2D uGiA;', `uniform sampler2D uGiA;\n${LAND_PARS}`)
         .replace('#include <map_fragment>', LAND)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = landR;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(landN, 0.0)).xyz);');
     };
-    m.customProgramCacheKey = () => `${shadeKey(m)}|land${far}`;
+    m.customProgramCacheKey = () => `${shadeKey(m)}|land${kind}`;
     return m;
   };
-  return (mats = { near: make(false), far: make(true) });
+  return (mats = { near: make(''), crag: make('CRAG'), far: make('HORIZON') });
 }
 
 /** Lay the ground out to the horizon. */
@@ -246,7 +275,8 @@ export function buildCountry(scene: THREE.Scene) {
     coverUniforms.uCrag.value = C.map;
     coverUniforms.uCragN.value = C.nr;
   }
-  const { near, far } = landMaterials();
+  layNormals(L);
+  const { near, crag, far } = landMaterials();
   const group = new THREE.Group(), n = L.n, h = L.h, idx = triangles(L), CELL = 48;
   const cells = new Map<number, number[]>();
   for (let t = 0; t < idx.length; t += 3) {
@@ -288,8 +318,150 @@ export function buildCountry(scene: THREE.Scene) {
     group.add(m);
   }
   group.add(horizon(L, far));
+  for (const m of crags(L, crag)) group.add(m);
   scene.add(group);
   return group;
+}
+
+/** Which way every bit of the ground faces, as a picture. */
+function layNormals(L: Land) {
+  const n = L.n, px = new Uint8Array(n * n * 4), at = (i: number, j: number) => L.h[Math.max(0, Math.min(n - 1, i)) * n + Math.max(0, Math.min(n - 1, j))];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const gx = (at(i, j + 1) - at(i, j - 1)) / (2 * L.step), gz = (at(i + 1, j) - at(i - 1, j)) / (2 * L.step), k = 1 / Math.hypot(gx, 1, gz), o = (i * n + j) * 4;
+    px[o] = (-gx * k * 0.5 + 0.5) * 255;
+    px[o + 1] = (-gz * k * 0.5 + 0.5) * 255;
+    px[o + 3] = 255;
+  }
+  coverUniforms.uLandN.value?.dispose();
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  coverUniforms.uLandN.value = t;
+  const w = n * L.step;
+  coverUniforms.uLandBox.value.set(L.x0 - L.step / 2, L.z0 - L.step / 2, 1 / w, 1 / w);
+}
+
+/** Repeatable noise, 0 to 1. */
+const h3 = (x: number, y: number, z: number, k: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 19.19) * 43758.5453; return v - Math.floor(v); };
+function smooth3(x: number, y: number, z: number, k: number) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t: number) => t * t * (3 - 2 * t), a = f(x - X), b = f(y - Y), c = f(z - Z);
+  let o = 0;
+  for (let q = 0; q < 8; q++) o += h3(X + (q & 1), Y + ((q >> 1) & 1), Z + (q >> 2), k) * (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c);
+  return o;
+}
+/** Broken rock: blocks, each pushed out or in and tilted its own way. */
+function blocks(x: number, y: number, z: number, k: number) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+  let d1 = 9, v = 0;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+    const i = X + a, j = Y + b, l = Z + c, px = i + h3(i, j, l, k), py = j + h3(i, j, l, k + 1), pz = l + h3(i, j, l, k + 2);
+    const dx = x - px, dy = y - py, dz = z - pz, d = dx * dx + dy * dy + dz * dz;
+    if (d < d1) {
+      d1 = d;
+      v = h3(i, j, l, k + 3) + (dx * (h3(i, j, l, k + 4) - 0.5) + dy * (h3(i, j, l, k + 5) - 0.5) + dz * (h3(i, j, l, k + 6) - 0.5)) * 0.9;
+    }
+  }
+  return v;
+}
+
+/** Cliffs worth looking at: wherever the ground's steep and near enough to the street, broken up into real rock. */
+function crags(L: Land, mat: THREE.Material) {
+  const n = L.n, near = nearness(L), q = PLATFORM.mobile ? 2 : 4, out: THREE.Mesh[] = [];
+  const at = (i: number, j: number) => L.h[Math.max(0, Math.min(n - 1, i)) * n + Math.max(0, Math.min(n - 1, j))];
+  // how much each post is rock: 1 on the cliffs, nothing on the slopes round them
+  const w = new Float32Array(n * n);
+  for (let i = 1; i < n - 1; i++) for (let j = 1; j < n - 1; j++) {
+    const d = near(i, j);
+    if (d > (PLATFORM.mobile ? 160 : 300)) continue;
+    const gx = (at(i, j + 1) - at(i, j - 1)) / (2 * L.step), gz = (at(i + 1, j) - at(i - 1, j)) / (2 * L.step), g = Math.hypot(gx, gz);
+    w[i * n + j] = Math.max(0, Math.min(1, (g - 0.62) / 0.5)) * Math.max(0, Math.min(1, (d - 13) / 6));
+  }
+  const soft = new Float32Array(n * n);
+  for (let i = 1; i < n - 1; i++) for (let j = 1; j < n - 1; j++) {
+    let s = 0, m = 1;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { s += w[(i + a) * n + j + b]; m = Math.min(m, w[(i + a) * n + j + b]); }
+    soft[i * n + j] = Math.min(1, (s / 9) * 0.7 + m * 0.6);
+  }
+  const lerp = (a: Float32Array, y: number, x: number) => {
+    const i = Math.min(n - 2, Math.floor(y)), j = Math.min(n - 2, Math.floor(x)), b = y - i, c = x - j, k = i * n + j;
+    return (a[k] * (1 - c) + a[k + 1] * c) * (1 - b) + (a[k + n] * (1 - c) + a[k + n + 1] * c) * b;
+  };
+  /** The ground without the 3 m facets. */
+  const cubic = (y: number, x: number) => {
+    const i = Math.floor(y), j = Math.floor(x), b = y - i, c = x - j;
+    const f = (p0: number, p1: number, p2: number, p3: number, t: number) => p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+    const r = [0, 0, 0, 0];
+    for (let a = -1; a < 3; a++) r[a + 1] = f(at(i + a, j - 1), at(i + a, j), at(i + a, j + 1), at(i + a, j + 2), c);
+    return f(r[0], r[1], r[2], r[3], b);
+  };
+  const CELL = 24, m = CELL * q;
+  for (let ci = 0; ci < n - 1; ci += CELL) for (let cj = 0; cj < n - 1; cj += CELL) {
+    let any = false;
+    for (let i = ci; i < Math.min(n - 1, ci + CELL) && !any; i++) for (let j = cj; j < Math.min(n - 1, cj + CELL); j++) if (soft[i * n + j] > 0.12) { any = true; break; }
+    if (!any) continue;
+    // one extra row all round, for the normals
+    const W = m + 3, P = new Float32Array(W * W * 3), K = new Float32Array(W * W), S = new Float32Array(W * W);
+    for (let a = 0; a < W; a++) for (let b = 0; b < W; b++) {
+      const y = ci + (a - 1) / q, x = cj + (b - 1) / q, o = a * W + b;
+      const X = L.x0 + x * L.step, Z = L.z0 + y * L.step, on = y >= 1 && x >= 1 && y < n - 2 && x < n - 2 ? lerp(soft, y, x) : 0;
+      let h = on || (y >= 1 && x >= 1 && y < n - 2 && x < n - 2) ? cubic(y, x) : at(Math.round(y), Math.round(x));
+      let px = X, pz = Z, k = 0.5;
+      if (on > 0.01) {
+        const e = 0.35, gx = (cubic(y, x + e) - cubic(y, x - e)) / (2 * e * L.step), gz = (cubic(y + e, x) - cubic(y - e, x)) / (2 * e * L.step), l = 1 / Math.hypot(gx, 1, gz);
+        // beds lean over a little, joints run up and down
+        const u = X * 0.93 + Z * 0.37, v = -X * 0.37 + Z * 0.93, t = h + u * 0.18;
+        const big = blocks(u / 7.5, t / 6.2, v / 7.5, 3), mid = blocks(u / 2.9, t / 2.3, v / 2.9, 11), fine = blocks(u / 1.25, t / 1.0, v / 1.25, 23);
+        const rib = Math.abs(smooth3(u / 13, t / 40, v / 13, 31) - 0.5) * 2;
+        const out = (big - 0.4) * 2.6 + (mid - 0.45) * 1.35 + (fine - 0.5) * 0.42 + (0.45 - rib) * 2.4;
+        const push = on * Math.max(-0.2, out + 0.9);
+        k = Math.max(0, Math.min(1, 0.52 + (big - 0.5) * 0.25 + (mid - 0.5) * 0.45 + (fine - 0.5) * 0.35 - (rib - 0.4) * 0.35));
+        px -= gx * l * push;
+        pz -= gz * l * push;
+        h += l * push * 0.75;
+      }
+      // sinks out of sight round the edges
+      h -= (1 - Math.min(1, on * 5)) * 0.9;
+      P[o * 3] = px; P[o * 3 + 1] = h; P[o * 3 + 2] = pz;
+      K[o] = 0.5 + (k - 0.5) * Math.min(1, on * 1.6);
+      S[o] = on;
+    }
+    const pos: number[] = [], nor: number[] = [], nook: number[] = [], ix: number[] = [], id = new Int32Array(W * W).fill(-1);
+    const put = (o: number) => {
+      if (id[o] >= 0) return id[o];
+      const a = (o - 1) * 3, b = (o + 1) * 3, c = (o - W) * 3, d = (o + W) * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[c], vy = P[d + 1] - P[c + 1], vz = P[d + 2] - P[c + 2];
+      let nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
+      const l = 1 / (Math.hypot(nx, ny, nz) || 1);
+      nx *= l; ny *= l; nz *= l;
+      id[o] = pos.length / 3;
+      pos.push(P[o * 3], P[o * 3 + 1], P[o * 3 + 2]);
+      nor.push(nx, ny, nz);
+      nook.push(K[o]);
+      return id[o];
+    };
+    for (let a = 1; a <= m; a++) for (let b = 1; b <= m; b++) {
+      const o = a * W + b;
+      if (Math.max(S[o], S[o + 1], S[o + W], S[o + W + 1]) < 0.02) continue;
+      const p0 = put(o), p1 = put(o + 1), p2 = put(o + W), p3 = put(o + W + 1);
+      // split across the shorter way
+      if (Math.abs(P[o * 3 + 1] - P[(o + W + 1) * 3 + 1]) < Math.abs(P[(o + 1) * 3 + 1] - P[(o + W) * 3 + 1])) ix.push(p0, p2, p3, p0, p3, p1);
+      else ix.push(p0, p2, p1, p1, p2, p3);
+    }
+    if (!ix.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('aNook', new THREE.Float32BufferAttribute(nook, 1));
+    g.setIndex(ix);
+    const me = new THREE.Mesh(g, mat);
+    me.castShadow = me.receiveShadow = true;
+    me.matrixAutoUpdate = false;
+    me.userData.land = me.userData.crag = true;
+    out.push(me);
+  }
+  return out;
 }
 
 /** The hills all round, further off than they're drawn but standing just as high. */

@@ -15,7 +15,7 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
   if (!L) return out;
   const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
   for (let i = 0; i < L.tall.length; i++) {
-    const x = L.trees[i * 2], z = L.trees[i * 2 + 1], tall = (L.tall[i] & 254) / 8, green = L.tall[i] & 1;
+    const z = L.trees[i * 2], x = L.trees[i * 2 + 1], tall = (L.tall[i] & 254) / 8, green = L.tall[i] & 1;
     const y = landAt(x, z), r = toRoad(x, z), d = Math.abs(r.u) - edge(r.s, r.u < 0 ? -1 : 1);
     if (y < L.sea + 1 || top(x, z, 1.8) > y + 0.6) continue;
     // everything off the street is drawn smaller, as if it were further away, which it ought to be

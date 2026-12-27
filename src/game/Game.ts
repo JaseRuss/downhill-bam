@@ -1,3 +1,4 @@
+import { buildFar } from '../city/FarCity';
 import { breathe } from '../art/Trees';
 import { Forest, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
@@ -310,11 +311,13 @@ export class Game {
     const m = 130, box: [number, number, number, number] = [x0 - m, z0 - m, x1 + m, z1 + m];
     const solid = (o: THREE.Mesh) => !(o.material as THREE.Material).transparent && !o.userData.near;
     const town = this.fogged.filter(solid);
-    this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, town, box)), ...planted]);
+    // the rest of the city, wherever there's nothing in the way, and then trees round all of it
+    const far = buildFar(this.scene, this.light.survey(this.scene, town, box))?.children ?? [];
+    this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, [...town, ...far], box)), ...planted]);
     const canopy = this.forest.canopy();
     this.scene.add(this.forest.group, canopy);
     const ground = [...G.terrain.look.meshes(), ...(this.country?.children.filter((c) => c.userData.land) ?? [])];
-    this.light.bake(this.scene, { town: [...town, canopy], ground, box }, !PLATFORM.mobile);
+    this.light.bake(this.scene, { town: [...town, ...far, canopy], ground, box }, !PLATFORM.mobile);
     this.scene.remove(canopy);
     canopy.geometry.dispose();
     canopy.dispose();

@@ -246,7 +246,7 @@ export function treeShape(kind: number, fine: number) {
       const f: [number, number, number, number] = [bare ? 0.62 + 0.38 * shut : shut, warm[tip.dome % 40] * 0.6 + r() * 0.4, 0.3 + r() * 0.4, 1];
       if (!fine && !both) continue;
       base.copy(tip.p).addScaledVector(y, -K.sprig * 0.45);
-      const e = 0.005, q: number[] = [];
+      const e = 0.014, q: number[] = [];
       for (const [sx, sy] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]] as const) {
         t.copy(base).addScaledVector(x, sx * size).addScaledVector(y, sy * size);
         // bend the light round the dome
@@ -336,6 +336,9 @@ export function treeMaterial(kind: number, fine: boolean) {
           vec2 px = fwidth(vMapUv) * ${PLATFORM.mobile ? '512.0' : '1024.0'};
           // small and far away, leaves close up instead of thinning out
           leaf.a *= 1.0 + ${bare ? '0.12' : '0.32'} * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+          // a card seen edge on is only a streak
+          vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+          leaf.a *= smoothstep(0.10, 0.38, abs(dot(flat_, normalize(vViewPosition))));
           vec3 wood = texture2D(uBark, vBark / 1.2).rgb * vec3(${bare ? '1.25, 1.2, 1.15' : '0.95, 0.95, 0.9'});
           vec3 green = leaf.rgb * vec3(${g.map((v) => v.toFixed(3)).join(', ')});
           ${bare ? 'green = wood * 1.1 + leaf.rgb * 0.12;' : 'green *= mix(vec3(0.74, 0.79, 0.76), vec3(1.02, 0.86, 0.62), vFol.y);'}
@@ -353,8 +356,9 @@ export function treeMaterial(kind: number, fine: boolean) {
   return m;
 }
 /** Sun shining through the leaves from behind. */
-const THROUGH = (leaf: string) => /* glsl */ `
+const THROUGH = (leaf: string, self = false) => /* glsl */ `
   #if NUM_DIR_LIGHTS > 0
+    ${self ? 'reflectedLight.directDiffuse *= 0.42 + 0.5 * smoothstep(0.1, 0.95, dot(normal, directLight.direction));' : ''}
     reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3(0.34, 0.36, 0.10) * (${leaf}) * (0.25 + 0.75 * max(0.0, dot(-normal, directLight.direction)));
   #endif`;
 
@@ -513,7 +517,7 @@ export function farTreeMaterial() {
         float faceDirection = 1.0;
         vec3 normal = normalize((viewMatrix * vec4(tn, 0.0)).xyz);
         vec3 nonPerturbedNormal = normal;`)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${XMAS ? '' : THROUGH('1.0')}`);
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${XMAS ? '' : THROUGH('0.55', true)}`);
   };
   m.customProgramCacheKey = () => `${shadeKey(m)}|fartree`;
   return m;

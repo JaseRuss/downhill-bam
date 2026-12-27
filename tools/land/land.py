@@ -14,7 +14,8 @@ import sys
 import zlib
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import binary_opening, gaussian_filter, map_coordinates, maximum_filter
+from scipy.spatial import cKDTree
 from warp import Warp
 
 REF, ROUTE, OUT = sys.argv[1:4]
@@ -114,7 +115,42 @@ def cover():
         wd = WIDTH.get(r['cls'], 0)
         if wd:
             dr['paved'].line(px(r['g'].coords), fill=255 if wd > 4.5 else 200, width=max(1, round(wd / LS)), joint='curve')
-    return {k: np.asarray(v).astype(np.float32) / 255 for k, v in im.items()}, np.array(trees)
+    return {k: np.asarray(v).astype(np.float32) / 255 for k, v in im.items()}, crowns(np.array(trees))
+
+
+def crowns(listed):
+    """Every tree the laser scan saw: tops of the canopy, with buildings, walls and anything on the roads left out. e, n, height, evergreen."""
+    d, s = np.load(f'{REF}/dtm1m.npy').astype(np.float32), np.load(f'{REF}/dsm1m.npy').astype(np.float32)
+    x0, y1 = 324000, 677500
+    c = np.nan_to_num(s - d)
+    im = Image.new('L', c.shape[::-1], 0)
+    dr = ImageDraw.Draw(im)
+    for b in pickle.load(open(f'{REF}/bld.pkl', 'rb')):
+        for g in getattr(b['g'], 'geoms', [b['g']]):
+            q = [((x - x0), (y1 - y)) for x, y in g.exterior.coords]
+            dr.polygon(q, fill=255)
+            dr.line(q + q[:1], fill=255, width=4)
+    for r in pickle.load(open(f'{REF}/roads.pkl', 'rb')):
+        if WIDTH.get(r['cls'], 0) > 6:
+            dr.line([((x - x0), (y1 - y)) for x, y in r['g'].coords], fill=255, width=8)
+    c[np.asarray(im) > 0] = 0
+    # walls and railings are thin; crowns aren't
+    fat = binary_opening(c > 2.2, np.ones((3, 3)), iterations=1)
+    fat = binary_opening(fat, np.hypot(*np.mgrid[-2:3, -2:3]) < 2.3)
+    c = gaussian_filter(np.where(fat, c, 0), 0.9)
+    top = np.zeros(c.shape, bool)
+    for lo, hi, w in ((2.4, 6, 5), (6, 12, 7), (12, 40, 9)):
+        top |= (c == maximum_filter(c, w)) & (c >= lo) & (c < hi)
+    i, j = np.where(top)
+    e, n, h = x0 + j + 0.5, y1 - i - 0.5, c[i, j] * 1.08
+    near, k = cKDTree(listed[:, :2]).query(np.stack([e, n], -1))
+    rng = np.random.default_rng(5)
+    green = np.where(near < 6, listed[k, 2], rng.random(len(e)) < 0.1)
+    print('crowns in the scan', len(e), 'against', len(listed), 'on the map')
+    # and from the map alone, what lies beyond the scan
+    out = (listed[:, 0] < x0) | (listed[:, 0] > x0 + 3500) | (listed[:, 1] > y1) | (listed[:, 1] < y1 - 5000)
+    far = np.column_stack([listed[out], np.full(out.sum(), 9.0)])[:, [0, 1, 3, 2]]
+    return np.concatenate([np.stack([e, n, h, green], -1), far])
 
 
 # ------------------------------------------------------------------ one course
@@ -161,6 +197,11 @@ def course(name, real, cov, trees):
     k = smooth(15, 34, d)
     Hb = np.where(d < 15, base - 1.6, (base - 1.6) * (1 - k) + np.minimum(H, base + 6) * k)
     H = np.where(d < 60, np.where(opened, Ho, Hb), H)
+    # ease the bank away from the railings, so there's no crease along it
+    H = H.reshape(N, N)
+    round_ = smooth(1.5, 5, d.reshape(N, N)) * (1 - smooth(20, 34, d.reshape(N, N))) * opened.reshape(N, N)
+    lift = np.where((d > 1.5) | ~opened, H.ravel(), bank).reshape(N, N)
+    H = (H * (1 - round_) + gaussian_filter(lift, 1.7) * round_).ravel()
     # side streets, and the houses along them
     for st in w.streets:
         dz, dx = v[:, 0] - st['oz'], v[:, 1] - st['ox']
@@ -200,15 +241,7 @@ def course(name, real, cov, trees):
     tg, tj, err = w.to_game(tr[:, :2])
     keep = (err < 2) & (tg[:, 0] > z0 + 9) & (tg[:, 0] < z0 + (N - 4) * STEP) & (tg[:, 1] > x0 + 9) & (tg[:, 1] < x0 + (N - 4) * STEP)
     tr, tg, tj = tr[keep], tg[keep], tj[keep]
-    ds = np.load(f'{REF}/dsm1m.npy', mmap_mode='r')
-    top = np.zeros(len(tr))
-    for q, (e, n, _) in enumerate(tr):
-        cc, rr = int(e - 324000), int(677500 - n)
-        if 3 <= cc < 3497 and 3 <= rr < 4997:
-            top[q] = np.nanmax(ds[rr - 2:rr + 3, cc - 2:cc + 3])
-    ground = real.height(tr[:, :2])
-    tall = np.where(top > 0, top - ground, 9.0)
-    tall = np.where((tall > 2.5) & (tall < 32), tall, 8.0)
+    tall = np.clip(tr[:, 2], 2.4, 31)
     tu, ts, ti = w.across(tg)
     te = np.where(tu >= 0, c[ti, 6], c[ti, 5])
     td = np.abs(tu) - te
@@ -219,7 +252,10 @@ def course(name, real, cov, trees):
     for st in w.streets:
         dz, dx = tg[:, 0] - st['oz'], tg[:, 1] - st['ox']
         ok &= ~((np.abs(dz * st['dx'] - dx * st['dz']) < st['w'] + 14) & (dz * st['dz'] + dx * st['dx'] > -4) & (dz * st['dz'] + dx * st['dx'] < st['len'] + 4))
-    tree = np.stack([tg[ok, 0], tg[ok, 1], tall[ok], tr[ok, 2], np.abs(td[ok])], -1)
+    # far off, one in a few will do
+    rng = np.random.default_rng(9)
+    ok &= rng.random(len(tg)) < np.clip(1.25 - np.abs(td) / 420, 0.22, 1)
+    tree = np.stack([tg[ok, 0], tg[ok, 1], tall[ok], tr[ok, 3], np.abs(td[ok])], -1)
 
     # ---- the hills all round, seen from the middle of the course: rings, further apart as they go
     AZ, RI = 360, 30
