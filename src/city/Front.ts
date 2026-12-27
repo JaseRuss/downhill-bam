@@ -355,8 +355,8 @@ export function dormer(p: Pen, k: Skin, xc: number, ye: number, zs: number, pitc
   wall(p, k.joinery, x0, x1, y, yt, [hole], () => 1, z);
   dress(p, front, hole, z);
   // cheeks
-  p.poly(cheek, flip([x0, y, z], [x0, yt, z], [x0, yt, zb]), 0.75);
-  p.poly(cheek, [[x1, y, z], [x1, yt, z], [x1, yt, zb]], 0.75);
+  p.poly(cheek, [[x0, y, z], [x0, yt, z], [x0, yt, zb]], 0.75);
+  p.poly(cheek, flip([x1, y, z], [x1, yt, z], [x1, yt, zb]), 0.75);
   const o = 0.13, a0 = x0 - o, a1 = x1 + o, zf = z + 0.16, under = () => p.under(k.joinery, a0, a1, yt, z, zf, 0.5);
   under();
   if (kind === 'lead' || kind === 'canted') {
@@ -428,8 +428,8 @@ export function gablet(p: Pen, k: Skin, xc: number, w: number, y: number, rise: 
   dress(p, k, hole);
   const at = (yy: number) => o.zs - (yy - o.ye) / o.pitch;
   // cheeks down to the main slope, and its own slates
-  p.poly(k.wall, flip([x0, y, 0], [x0, ys, 0], [x0, ys, Math.min(0, at(ys))]), 0.8);
-  p.poly(k.wall, [[x1, y, 0], [x1, ys, 0], [x1, ys, Math.min(0, at(ys))]], 0.8);
+  p.poly(k.wall, [[x0, y, 0], [x0, ys, 0], [x0, ys, Math.min(0, at(ys))]], 0.8);
+  p.poly(k.wall, flip([x1, y, 0], [x1, ys, 0], [x1, ys, Math.min(0, at(ys))]), 0.8);
   const f: P3 = [xc, ys + rise, -0.02], g: P3 = [xc, ys + rise, at(ys + rise)];
   p.poly(k.slates, [[x0, ys, at(ys)], [x0, ys, -0.02], f, g]);
   p.poly(k.slates, [[x1, ys, -0.02], [x1, ys, at(ys)], g, f]);

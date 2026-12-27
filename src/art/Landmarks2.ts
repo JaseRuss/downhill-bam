@@ -618,9 +618,9 @@ export function lighthouseModel() {
     w.add(lathe([[1.02, 7.44], [1.16, 7.52], [1.16, 7.62], [1.04, 7.66]], g, { cap: 'none' }), base);
     w.add(lathe([[1.05, 7.64], [1.05, 7.92]], g, { cap: 'none' }), color(0x1c1d1f, 0.6));
     w.add(lathe([[1.05, 7.9], [1.17, 7.96], [1.17, 8.04], [1.04, 8.08]], g, { cap: 'none' }), white);
-    w.add(lathe([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => [Math.max(0.0001, 1.04 * Math.cos((k / 9) * HALF)), 8.06 + 1.07 * Math.sin((k / 9) * HALF)] as [number, number]), g, { cap: 'none', uv: [6.5, 1.7] }), M.surface('dressed', { tint: 0xa28a5e }));
+    w.add(lathe([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => [Math.max(0.0001, 1.04 * Math.cos((k / 9) * HALF)), 8.06 + 1.07 * Math.sin((k / 9) * HALF)] as [number, number]), g, { cap: 'none' }), color(0x9c8452, 0.82));
     // the ribs over it, and the stub of a mast
-    for (let i = 0; i < 8; i++) w.add(torus(1.05, 0.028, q(14, 8), 4, HALF), M.surface('dressed', { tint: 0x8d7850 }), [0, 8.06, 0], [0, (i / 8) * Math.PI * 2, 0], [1, 1.03, 1]);
+    for (let i = 0; i < 8; i++) w.add(torus(1.05, 0.028, q(14, 8), 4, HALF), color(0x85703f, 0.8), [0, 8.06, 0], [0, (i / 8) * Math.PI * 2, 0], [1, 1.03, 1]);
     w.add(lathe([[0.17, 9.06], [0.19, 9.12], [0.09, 9.2], [0.04, 9.24], [0.03, 9.75], [0.0001, 9.78]], 10, { cap: 'none' }), iron);
     w.add(sbox(0.62, 1.7, 0.2, 1), ink, [0, 5.98, 0.96]);
     p.sub(w, [11.4, 0, -1.0]);

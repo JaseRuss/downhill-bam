@@ -871,11 +871,16 @@ export function rubbleModel(w: number, h: number, d: number, kind: number, cope 
 }
 
 /** Coping stones along the top of a wall: `len` along Z, `w` across, `h` thick, sitting on y = 0. */
-export function copingModel(len: number, w: number, h: number, hex: number, n = Math.max(1, Math.round(len / 1.0))) {
+export function copingModel(len: number, w: number, h: number, hex: number, n = Math.max(1, Math.round(len / 1.0)), face = 0) {
   const p = new Parts(), stone = M.granite(hex), l = len / n;
   const hw = w / 2;
   const s = extrude([[-hw, 0], [hw, 0], [hw, h * 0.55], [hw * 0.72, h], [-hw * 0.72, h], [-hw, h * 0.55]], l - 0.018, 0.006);
   for (let i = 0; i < n; i++) p.add(planar(s.clone(), 1.6), stone, [0, 0, -len / 2 + (i + 0.5) * l], null, null, i % 2 ? 0.94 : 1);
+  // the dressed blocks under it on the +X side, `face` of them showing, breaking joint with the copes
+  if (face) for (let i = 0; i <= n; i++) {
+    const a = Math.max(-len / 2, -len / 2 + (i - 0.5) * l), b = Math.min(len / 2, -len / 2 + (i + 0.5) * l);
+    p.add(planar(rbox(0.1, face, b - a - 0.016, 0.012), 1.6), stone, [hw - 0.115, -face / 2, (a + b) / 2], null, null, [0.8, 0.88, 0.76][i % 3]);
+  }
   return p.build();
 }
 

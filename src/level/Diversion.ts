@@ -1106,7 +1106,7 @@ function shore() {
     const cope = 0.15, m = new THREE.Group();
     if (!ribbon.length) ribbon.push([A, A.y + 0.55 - cope]);
     ribbon.push([B, B.y + 0.55 - cope]);
-    const top_ = F.copingModel(len + 0.02, 0.66, cope, 0x9a9184, 2);
+    const top_ = F.copingModel(len + 0.02, 0.66, cope, 0x9a9184, 2, 1);
     top_.position.y = -cope;
     m.add(top_);
     m.position.set(c.x, top, c.z);
@@ -1132,7 +1132,7 @@ function shore() {
       for (let c = last ? 1 : cols; c <= cols; c++) {
         const t = c / cols, x = last ? last[0].x + (p.x - last[0].x) * t : p.x, z = last ? last[0].z + (p.z - last[0].z) * t : p.z, up = last ? last[1] + (top - last[1]) * t : top, r = from + (run - from) * t;
         const ragged = 0.16 * Math.sin(r * 1.7) + 0.13 * Math.sin(r * 4.3 + 1) + 0.1 * Math.sin(r * 9.1 + 2);
-        const put = (y: number, k: number[]) => { pos.push(x + nx, y, z + nz); uv.push(r / 3.2, y / 3.2); col.push(...k); };
+        const put = (y: number, k: number[]) => { pos.push(x + nx, y, z + nz); uv.push(r, y); col.push(...k); };
         put(side > 0 ? Road.SEA_Y - 3.5 : up - 1.2, side > 0 ? tide[0].slice(1) : [1, 1, 1]);
         if (side > 0) for (const [h, ...k] of tide) put(Road.SEA_Y + h + ragged * Math.min(1, h * 1.6), k);
         put(up, [1, 1, 1]);
