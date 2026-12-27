@@ -197,7 +197,7 @@ function pool(r: number) {
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: t, ...GLOWING, premultipliedAlpha: true, opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }),
+    new THREE.MeshBasicMaterial({ map: t, ...GLOWING, premultipliedAlpha: true, opacity: 0.2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false }),
   );
   m.renderOrder = 1;
   return m;
@@ -211,9 +211,9 @@ export function lightPool(g: THREE.Object3D, scene: THREE.Scene) {
   if (m.parent !== scene) scene.add(m);
   const { x, y, z } = g.position, h = G.terrain.heightAt(x, z);
   const lift = Math.max(0, y - h);
-  (m.material as THREE.MeshBasicMaterial).opacity = 0.3 * Math.max(0, 1 - lift / 3.5);
+  (m.material as THREE.MeshBasicMaterial).opacity = 0.2 * Math.max(0, 1 - lift / 3.5);
   m.visible = lift < 3.5;
-  m.position.set(x, h + 0.05, z);
+  m.position.set(x, h + 0.02, z);
   // lie along the slope
   const d = 0.8;
   const n = new THREE.Vector3(G.terrain.heightAt(x - d, z) - G.terrain.heightAt(x + d, z), d * 2, G.terrain.heightAt(x, z - d) - G.terrain.heightAt(x, z + d)).normalize();

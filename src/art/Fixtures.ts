@@ -445,7 +445,8 @@ export function displayFrame(len: number, h: number, paint: number) {
 
 /** The step a shop window's goods stand on: `d` deep along X, `h` high, `len` along Z, panelled on its -X face. Centred. */
 export function windowStepModel(d: number, h: number, len: number, paint: number) {
-  return model(`windowstep|${d}|${h}|${len}|${paint}`, () => {
+  // it's indoors, whatever the weather's doing
+  return model(`windowstep|${d}|${h}|${len}|${paint}`, () => dry(() => {
     const p = new Parts(), wood = color(paint, 0.55), brass = color(0xc79a3c, 0.35, 0.8);
     p.add(UNIT, wood, [0.02, -0.02, 0], null, [d - 0.04, h - 0.04, len]);
     p.add(sbox(d, 0.04, len, 1), M.surface('timber', { tint: 0xb08d62 }), [0, h / 2 - 0.02, 0]);
@@ -455,7 +456,7 @@ export function windowStepModel(d: number, h: number, len: number, paint: number
     p.add(UNIT, wood, [-d / 2 + 0.025, h / 2 - 0.075, 0], null, [0.03, 0.06, len]);
     for (const z of [-len / 2 + 0.04, 0, len / 2 - 0.04]) p.add(UNIT, wood, [-d / 2 + 0.025, 0, z], null, [0.03, h - 0.08, 0.08]);
     return p.build();
-  });
+  }));
 }
 
 /** A canvas awning `len` along Z sloping down to a scalloped valance `out` over -X. The wall edge is at the origin. */

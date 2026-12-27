@@ -51,6 +51,8 @@ export class Part implements Entity {
   scored = false;
   dependents: Part[] = [];
   lastSound = 0;
+  /** Something other than the ground has pushed it. */
+  knocked = false;
   bornAt = 0;
 
   constructor(
@@ -71,6 +73,14 @@ export class Part implements Entity {
     const load = force / this.mass;
     const hitLoad = o.hitLoad ?? 45;
     const byTrolley = other?.kind === 'trolley';
+    // something parked on a slope presses hard on it as it settles: that's nobody's doing, so the ground
+    // doesn't count until it's been knocked, or is properly on the move
+    const ground = !other || other.kind === 'terrain';
+    if (!ground && load > 4) this.knocked = true;
+    if (o.dynamic && ground && !this.knocked) {
+      const v = this.body.linvel();
+      if (Math.hypot(v.x, v.y, v.z) < 2.5) return;
+    }
     let smashed = false;
     if (this.state === 'fixed' && o.release !== undefined && load >= o.release) {
       this.d.queueRelease(this, 0);
@@ -85,7 +95,6 @@ export class Part implements Entity {
       // resting on the ground, a prop's contacts flicker on and off all day: only a real fall clatters
       const v = this.body.linvel(), w = this.body.angvel();
       const moving = Math.hypot(v.x, v.y, v.z) > 1.2 || Math.hypot(w.x, w.y, w.z) > 3;
-      const ground = !other || other.kind === 'terrain';
       if (G.time - this.lastSound > 0.25 && (moving || !ground)) {
         this.lastSound = G.time;
         G.sfx.impact(Math.min(1, load / 400), o.sound ?? (o.glass ? 'glass' : 'wood'));

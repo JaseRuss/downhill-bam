@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { XMAS } from '../season/Season';
 import { canvas } from '../art/Textures';
 
 interface Particle {
@@ -52,6 +53,8 @@ function star() {
   return starTex;
 }
 
+const GRIT = new THREE.Color(0x9a8f80);
+
 /** Lightweight particles: dust puffs, glass glints, feathers, whisky, dizzy stars. */
 export class Fx {
   list: Particle[] = [];
@@ -76,8 +79,13 @@ export class Fx {
   }
 
   dust(pos: THREE.Vector3, size = 1, color = 0x9a8f80, n = 9) {
+    // dust is mostly plaster and grit, whatever the paint was; snow stays white. And it's no brighter than the light on it
+    const tone = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 };
+    tone.getHSL(hsl);
+    if (hsl.l < 0.85) tone.lerp(GRIT, 0.45 + 0.45 * hsl.s);
+    if (XMAS) tone.multiplyScalar(0.55);
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.SpriteMaterial({ map: puff(), color, transparent: true, opacity: 0.7, depthWrite: false });
+      const mat = new THREE.SpriteMaterial({ map: puff(), color: tone, transparent: true, opacity: 0.7, depthWrite: false });
       mat.userData.own = true;
       const s = new THREE.Sprite(mat);
       s.scale.setScalar(size * (0.5 + Math.random() * 0.5));
