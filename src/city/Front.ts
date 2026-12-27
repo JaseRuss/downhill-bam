@@ -145,6 +145,38 @@ export function dress(p: Pen, k: Skin, o: Opening, z = 0) {
 }
 
 /** An iron balcony on a stone slab. */
+/** Cast-iron railings along a wall top or a kerb: stout posts, spiked bars, a rail top and bottom. */
+export function railings(p: Pen, x0: number, x1: number, ya: number, yb: number, z: number, h = 1.1, post = 1.9, finial = true) {
+  const w = x1 - x0;
+  if (w < 0.2) return;
+  const n = Math.max(1, Math.round(w / post)), at = (x: number) => ya + ((yb - ya) * (x - x0)) / w;
+  const bar = (y: number, t: number, d: number) => {
+    const y0 = ya + y, y1 = yb + y;
+    p.quad(IRON, [x0, y0, z + d], [x1, y1, z + d], [x1, y1 + t, z + d], [x0, y0 + t, z + d], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    p.quad(IRON, [x1, y1, z - d], [x0, y0, z - d], [x0, y0 + t, z - d], [x1, y1 + t, z - d], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    p.quad(IRON, [x0, y0 + t, z + d], [x1, y1 + t, z + d], [x1, y1 + t, z - d], [x0, y0 + t, z - d], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], 1.25);
+  };
+  bar(h - 0.16, 0.045, 0.022);
+  bar(0.1, 0.04, 0.018);
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (w * i) / n, y = at(x);
+    p.box(IRON, x - 0.028, x + 0.028, y - 0.02, y + h + 0.04, z - 0.028, z + 0.028, F | LF | RT | BK | TP);
+    if (finial) p.city.small(() => p.turn(IRON, x, z, [[0.02, y + h + 0.03], [0.05, y + h + 0.08], [0.045, y + h + 0.13], [0.0001, y + h + 0.2]], 6));
+  }
+  if (!HI) return;
+  p.city.small(() => {
+    const m = Math.round(w / 0.125), d = 0.011;
+    for (let i = 1; i < m; i++) {
+      const x = x0 + (w * i) / m, y = at(x), t = y + h - 0.02;
+      // two crossed blades read as a round bar and cost four triangles
+      p.quad(IRON, [x - d, y + 0.02, z], [x + d, y + 0.02, z], [x + d, t, z], [x - d, t, z], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      p.quad(IRON, [x + d, y + 0.02, z], [x - d, y + 0.02, z], [x - d, t, z], [x + d, t, z], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      p.quad(IRON, [x, y + 0.02, z + d], [x, y + 0.02, z - d], [x, t, z - d], [x, t, z + d], [1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      p.quad(IRON, [x, y + 0.02, z - d], [x, y + 0.02, z + d], [x, t, z + d], [x, t, z - d], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
+  });
+}
+
 export function balcony(p: Pen, x0: number, x1: number, y: number, z = 0, out = 0.62) {
   const st = LEAD;
   p.box(st, x0, x1, y - 0.16, y - 0.02, z, z + out, F | LF | RT | TP | UN, 0.8);

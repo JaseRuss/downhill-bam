@@ -895,28 +895,36 @@ export function holyrood() {
 // =====================================================================
 // generic scatter of bins, posts, signs etc. along the street
 // =====================================================================
-export function scatter(exclude: [number, number][]) {
-  const shut = (s: number) => exclude.some(([a, b]) => s > a && s < b);
-  const free = (s: number, side = 0, pad = 1.5) => !shut(s) && (!side || !inMouth(s, side, pad));
-  /** Against the wall, or just in from the kerb. */
+export interface Furnish {
+  /** Stretches kept clear. */
+  shut?: [number, number][];
+  only?: (s: number, side: number) => boolean;
+  gulls?: boolean;
+}
+/** Where a lamp post stands: at the kerb if the pavement's broad, against the wall if it isn't. */
+export const lampU = (s: number, side: number) => side * (edge(s, side) - halfRoad(s) > 4.4 ? halfRoad(s) + 0.95 : edge(s, side) - 0.7);
+
+export function furnish(from: number, to: number, o: Furnish = {}) {
+  const open = (s: number, side = 0, pad = 1.5) => !o.shut?.some(([a, b]) => s > a && s < b) && (o.only?.(s, side) ?? true) && (!side || !inMouth(s, side, pad));
+  /** Against the wall, or not far in from the kerb. */
   const back = (s: number, side: number, d: number) => side * Math.min(edge(s, side) - d, halfRoad(s) + 3), kerb = (s: number, side: number, d = 0.35) => side * (halfRoad(s) + d);
   let k = 0;
-  for (let s = 10; s < 570; s += 23) {
+  for (let s = from; s < to; s += 23) {
     for (const side of [-1, 1]) {
       // the nearest spot that isn't in the mouth of a street
-      const at = [0, 2, -2, 4, -4, 6, -6].map((d) => s + side * 3 + d).find((q) => free(q, side, 1.2));
-      if (at !== undefined) lampPost(at, back(at, side, 0.7));
+      const at = [0, 2, -2, 4, -4, 6, -6].map((d) => s + side * 3 + d).find((q) => open(q, side, 1.2));
+      if (at !== undefined) lampPost(at, lampU(at, side));
     }
   }
-  for (let s = 12; s < 570; s += 7 + Math.random() * 6) {
+  for (let s = from + 2; s < to; s += 7 + Math.random() * 6) {
     const side = Math.random() < 0.5 ? -1 : 1;
     const r = Math.random();
-    if (!free(s, side)) continue;
+    if (!open(s, side)) continue;
     k++;
     if (r < 0.22) {
       // a pair of bollards at the kerb
       bollard(s, kerb(s, side));
-      if (free(s + 1.4, side)) bollard(s + 1.4, kerb(s + 1.4, side));
+      if (open(s + 1.4, side)) bollard(s + 1.4, kerb(s + 1.4, side));
     } else if (r < 0.36) communalBin(s, back(s, side, 1));
     else if (r < 0.55) aBoard(s, back(s, side, 1.3), k);
     else if (r < 0.65) bench(s, back(s, side, 0.8));
@@ -924,7 +932,7 @@ export function scatter(exclude: [number, number][]) {
     else if (r < 0.92) G.crowd.group(s, side * (halfRoad(s) + 0.8 + Math.random() * 1.4), 1 + Math.floor(Math.random() * 3), 1.2);
     else G.crowd.tourist(s, (Math.random() - 0.5) * 6);
   }
-  for (let s = 20; s < 570; s += 34 + Math.random() * 20) if (free(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5));
+  for (let s = from + 10; s < to; s += 34 + Math.random() * 20) if (open(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5), o.gulls);
 }
 
 export { START_S };

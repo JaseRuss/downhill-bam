@@ -15,6 +15,7 @@ import { cityMaterial } from './Skin';
 import { closeStreets } from './Barriers';
 import { Edge, land, LandInfo, LandSpec } from './Land';
 import { STYLES } from './Styles';
+import { boundary, WallSpec } from './Walls';
 
 /**
  * Lines the streets: works out a plot of ground for every building along the route, at the corners
@@ -41,6 +42,10 @@ export interface TownOpts {
   named?: (Reserved & Special)[];
   /** Particular buildings on a corner: `STREET NAME|lo` stands before its mouth, `|hi` after. */
   corners?: Record<string, Special>;
+  /** A level walk over a row of shops, with the buildings behind it set back (Victoria Terrace). */
+  terraces?: (Reserved & { depth: number; look: Look; names?: readonly string[] })[];
+  /** Walls and railings where nothing's built. */
+  walls?: WallSpec[];
 }
 export interface Special {
   name?: string;
@@ -291,6 +296,28 @@ export function buildTown(o: TownOpts) {
     put(edges, look, (q.s0 + q.s1) / 2, { ...special(q), stacks: [true, false] });
   }
 
+  // a row of shops with a walk along the top, and the lands that open off it
+  const decks: { side: number; s0: number; s1: number; y: number }[] = [];
+  for (const q of o.terraces ?? []) {
+    const n = Math.max(2, Math.round((q.s1 - q.s0) / 6.4)), g = routeGround, top = Math.max(baseH(q.s0), baseH(q.s1)) + KERB + 4.15;
+    const S = (i: number) => q.s0 + ((q.s1 - q.s0) * i) / n;
+    decks.push({ side: q.side, s0: q.s0, s1: q.s1, y: top });
+    for (let i = 0; i < n; i++) {
+      const s0 = S(i), s1 = S(i + 1), { C, E } = straight(s0, s1, q.side), n0 = out(s0, q.side), n1 = out(s1, q.side);
+      const row = (c: P2, e: P2, D: number, gr: (x: number, z: number) => number, lo: Edge['side'], hi: Edge['side']) => {
+        const cb = add(c, n0, D), eb = add(e, n1, D);
+        return q.side > 0
+          ? [edgeOf(e, c, 'front', gr), edgeOf(c, cb, lo, gr), edgeOf(cb, eb, 'back', gr), edgeOf(eb, e, hi, gr)]
+          : [edgeOf(c, e, 'front', gr), edgeOf(e, eb, hi, gr), edgeOf(eb, cb, 'back', gr), edgeOf(cb, c, lo, gr)];
+      };
+      const nm = q.names ? [q.names[i % q.names.length]] : undefined;
+      put(row(C, E, q.depth, g, i ? 'party' : 'plain', i < n - 1 ? 'party' : 'plain'), q.look, (s0 + s1) / 2, { deck: top, kind: i % 3 === 1 ? 'arches' : 'shops', noAwning: false, ...(nm ? { names: nm } : {}) });
+      // the lands behind stand on the walk
+      const up = () => top;
+      put(row(add(C, n0, q.depth), add(E, n1, q.depth), 9, up, i ? 'party' : 'plain', i < n - 1 ? 'party' : 'plain'), q.look, (s0 + s1) / 2, { kind: i % 2 ? 'house' : 'shops', noAwning: true, floors: 2 + ((i * 7) % 3 === 0 ? 1 : 0), stacks: [true, i === 0] });
+    }
+  }
+
   for (const side of [1, -1] as const) {
     // stretches between the mouths and whatever's been kept clear
     const blocks: { a: number; b: number; lo?: Street; hi?: Street }[] = [];
@@ -299,7 +326,7 @@ export function buildTown(o: TownOpts) {
       const first = g.streets.reduce((p, q) => (q.mA < p.mA ? q : p)), last = g.streets.reduce((p, q) => (q.mB > p.mB ? q : p));
       blocks.push({ a: g.a, b: g.b, lo: first, hi: last });
     }
-    for (const q of [...o.reserved, ...(o.named ?? [])]) if (q.side === side) blocks.push({ a: q.s0, b: q.s1 });
+    for (const q of [...o.reserved, ...(o.named ?? []), ...(o.terraces ?? [])]) if (q.side === side) blocks.push({ a: q.s0, b: q.s1 });
     blocks.sort((p, q) => p.a - q.a);
     const named = (at: number) => (o.named ?? []).some((q) => q.side === side && (Math.abs(q.s0 - at) < 0.3 || Math.abs(q.s1 - at) < 0.3));
     let s = o.from, prev: (typeof blocks)[number] | null = null;
@@ -331,7 +358,7 @@ export function buildTown(o: TownOpts) {
 
   // ---------------------------------------------------------------- where two streets leave together, the wedge between them
   for (const g of gaps()) {
-    if (g.streets.length < 2) continue;
+    if (g.streets.length < 2 || g.a > o.to) continue;
     const l = [...g.streets].sort((a, b) => a.mA - b.mA);
     for (let i = 0; i < l.length - 1; i++) wedge(l[i], l[i + 1]);
   }
@@ -367,6 +394,7 @@ export function buildTown(o: TownOpts) {
 
   // ---------------------------------------------------------------- up the side streets
   for (const st of STREETS) {
+    if (st.mA > o.to) continue;
     const look = st.look ?? 'oldtown', sty = STYLES[look], g = streetGnd(st);
     for (const vs of [-1, 1] as const) {
       const r = rng(Math.round(st.s * 11) + vs * 5 + 77);
@@ -425,9 +453,10 @@ export function buildTown(o: TownOpts) {
     if (XMAS) festoon(info, spec, s);
   }
   closeStreets(city, o.from, o.to);
+  for (const w of o.walls ?? []) boundary(city, w);
   const { meshes, tris } = city.build(cityMaterial);
   addBaked(meshes);
-  return { lands: infos.length, tris, meshes: meshes.length };
+  return { lands: infos.length, tris, meshes: meshes.length, decks };
 }
 
 /** Greenery and lights on the shops, light from their windows on the pavement, smoke from the odd chimney. */

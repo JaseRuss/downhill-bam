@@ -26,9 +26,9 @@ import { bulb, FESTIVE, ICE, WARM } from '../season/Bulbs';
 /** Gardens start this far along Princes Street (before that, Lothian Road is too close). */
 export const GARDEN_START = 14;
 /** The Mound crosses the valley here (offsets along Princes Street). */
-const MOUND: [number, number] = [150, 170];
+const MOUND: [number, number] = [227, 247];
 /** Waverley Station's roof from here to the East End. */
-const WAVERLEY = 238;
+const WAVERLEY = 344;
 
 const DROP = 7; // the lawns sit this far below the street
 const add = <T extends THREE.Object3D>(o: T) => addStatic(o);

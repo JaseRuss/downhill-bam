@@ -1,6 +1,6 @@
 import { City, F, LF, P2, P3, Pen, RT, Stuff, TP, BK } from './Mesher';
 import {
-  aerial, board, cantedBay, cornice, dormer, downpipe, flip, gablet, groundFloor, gutter, HI, Hood, Levels, Opening, paneCode, quoins, sash, ShopSpot, skew, Skin, stack, stringCourse, turret, units, upper, UpperOpts, wall, dress,
+  aerial, board, cantedBay, cornice, dormer, downpipe, flip, gablet, groundFloor, gutter, HI, Hood, Levels, Opening, paneCode, quoins, railings, sash, ShopSpot, skew, Skin, stack, stringCourse, turret, units, upper, UpperOpts, wall, dress,
 } from './Front';
 import { INK } from './Signs';
 import { HARLS, LEAD, mul, paint, pick, Rng, STONES, Style, tint, WHITE, weigh, within } from './Styles';
@@ -38,7 +38,9 @@ export interface LandSpec {
   noAwning?: boolean;
   /** One shop the whole way across. */
   single?: boolean;
-  roof?: 'along' | 'gablets' | 'gable' | 'mansard' | 'flat' | 'modern';
+  roof?: 'along' | 'gablets' | 'gable' | 'mansard' | 'flat' | 'modern' | 'terrace';
+  /** The height its roof has to come to: a walk along the top of a row of shops. */
+  deck?: number;
   /** Street name plates: on which wall, and at which end of it. */
   plates?: { edge: number; left: boolean; text: string }[];
 }
@@ -103,9 +105,15 @@ export function land(city: City, spec: LandSpec): LandInfo {
       gmin = Math.min(gmin, e.ground(x));
     }
   });
-  const nf = spec.floors ?? Math.round(within(r, st.floors)), gf = within(r, st.gf), fh = within(r, st.fh);
-  const main = edges[0].ground(0), main2 = edges[0].ground(W[0]);
-  const y1 = Math.max(main, main2, gmax - 0.9) + gf;
+  const gf = within(r, st.gf), foot = Math.max(edges[0].ground(0), edges[0].ground(W[0]), gmax - 0.9);
+  let nf = spec.floors ?? Math.round(within(r, st.floors)), fh = within(r, st.fh), y1 = foot + gf;
+  if (spec.deck !== undefined) {
+    // as many floors as fit under the walk, and a taller shop if none does
+    const room = spec.deck - 0.24 - y1;
+    nf = room > 2.3 ? Math.round(room / 3) || 1 : 0;
+    if (nf) fh = room / nf;
+    else y1 = spec.deck - 0.24;
+  }
   const yf: number[] = [];
   let y = y1 + 0.06;
   for (let i = 0; i < nf; i++) {
@@ -117,6 +125,7 @@ export function land(city: City, spec: LandSpec): LandInfo {
   let roof: NonNullable<LandSpec['roof']> = weigh(r, st.roof);
   if (spec.roof) roof = spec.roof;
   const quad = n === 4 && edges[1].side !== 'front' && edges[3].side !== 'front';
+  if (spec.deck !== undefined) roof = 'terrace';
   if (!quad && (roof === 'along' || roof === 'gable' || roof === 'gablets')) roof = 'mansard';
   if (roof === 'gable' && (W[0] > 8.6 || W[0] < 4.5)) roof = W[0] > 6 ? 'gablets' : 'along';
   if (roof === 'gablets' && W[0] < 4.5) roof = 'along';
@@ -155,8 +164,8 @@ export function land(city: City, spec: LandSpec): LandInfo {
           quoins(p, k, w, -1, y1 + 0.1, lv.top);
         }
       }
-      if (!modern && !(roof === 'gable' && i === 0)) ov = Math.max(ov, cornice(p, k, corn, 0, w, lv.top));
-      if (i === 0 && !modern) downpipe(p, r() < 0.5 ? 0.14 : w - 0.14, Math.min(e.ground(0), e.ground(w)) - 0.1, lv.top - 0.2);
+      if (!modern && roof !== 'terrace' && !(roof === 'gable' && i === 0)) ov = Math.max(ov, cornice(p, k, corn, 0, w, lv.top));
+      if (i === 0 && !modern && roof !== 'terrace') downpipe(p, r() < 0.5 ? 0.14 : w - 0.14, Math.min(e.ground(0), e.ground(w)) - 0.1, lv.top - 0.2);
     } else if (e.side === 'back') {
       const yb = Math.min(e.ground(0), e.ground(w)) - 1;
       upper(p, { ...k, wall: k.low }, st, w, { ...lv, yf: [y1 - gf + 0.6, ...yf] }, { code, seed: seed * 11 + i, winH: Math.min(winH, 1.6), winW: Math.min(winW, 1.05), bare: true, y0: yb, blind: 0.3, bays: Math.max(1, Math.round(w / 3.2)), shade: 0.9 });
@@ -176,7 +185,18 @@ export function land(city: City, spec: LandSpec): LandInfo {
     board(p, x, x + w, yp, yp + h, 0.035, paint('#0c0d0e'), INK.white, q.text, 'condensed', 0.66, 0.9);
   }
 
-  if (quad && (roof === 'along' || roof === 'gablets' || roof === 'gable')) gabled(pens, k, st, edges, W, lv, r, { roof, ov, code, winH, seed, info, stacks: spec.stacks ?? [true, false] });
+  if (roof === 'terrace') {
+    // flagged, with a railing along the edge
+    const w = new Pen(city).face(0, 0, 1, 0);
+    w.poly({ m: 'ashlar', t: mul(tint('ashlar', STONES.grey), 1.0) }, poly.map(([x, z]) => [x, lv.top, z] as P3), 0.96);
+    edges.forEach((e, i) => {
+      if (e.side !== 'front' && e.side !== 'plain') return;
+      const p = pens[i];
+      p.run(k.trim, [[0, lv.top - 0.2], [0.07, lv.top - 0.14], [0.1, lv.top - 0.12], [0.1, lv.top], [0.04, lv.top + 0.05], [-0.3, lv.top + 0.05], [-0.3, lv.top]], 0, W[i], LF | RT, [0.7, 0.9, 0.95, 1, 1.05, 1.05, 0.9]);
+      railings(p, 0.05, W[i] - 0.02, lv.top + 0.05, lv.top + 0.05, -0.12, 1.05);
+    });
+    info.top = lv.top;
+  } else if (quad && (roof === 'along' || roof === 'gablets' || roof === 'gable')) gabled(pens, k, st, edges, W, lv, r, { roof, ov, code, winH, seed, info, stacks: spec.stacks ?? [true, false] });
   else ringed(city, pens, k, st, edges, W, lv, r, { roof, ov, code, seed, info });
 
   if (spec.turret) {
