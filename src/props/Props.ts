@@ -61,7 +61,7 @@ export function lampPostModel() {
     for (const z of [-0.36, 0.36]) p.add(ball(0.03, 6), iron, [0, 1.75, z]);
     // the lantern: four panes that widen upwards, bars on the corners, a pitched cap and a finial
     p.add(rbox(0.3, 0.03, 0.3, 0.01, 1), iron, [0, 2.285, 0]);
-    p.add(lathe([[0.17, 2.3], [0.26, 2.74]], 4, { cap: 'none' }), M.emissive(0xffcf7a, 1.6), null, [0, Math.PI / 4, 0]);
+    p.add(lathe([[0.17, 2.3], [0.26, 2.74]], 4, { cap: 'none' }), XMAS ? M.emissive(0xffcf7a, 1.6) : color(0xc6cbc6, 0.12), null, [0, Math.PI / 4, 0]); // lit, or the sky in old glass
     for (let k = 0; k < 4; k++) {
       const c = Math.cos(k * 1.5708 + 0.7854), s = Math.sin(k * 1.5708 + 0.7854);
       p.add(pipe([[c * 0.172, 2.3, s * 0.172], [c * 0.264, 2.74, s * 0.264]], 0.012, { seg: 4 }), iron);

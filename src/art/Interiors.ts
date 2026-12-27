@@ -698,7 +698,7 @@ ${ROOMS.map((_, i) => `    ${i ? 'else ' : ''}if (${i < KINDS ? `abs(kind - ${i}
     float bay = texture2D(uNoise, vec2((R.x / max(0.2, abs(dot(R, N))) + vWorld.x + vWorld.z) * 0.05, R.y * 0.8)).r;
     vec3 mirror = mix(sl.yzw * (0.7 + 0.9 * bay) * (R.y < 0.0 ? 0.8 : 1.0), skyRaw(R), seenSky);
     float fr = 0.085 + 0.915 * pow(1.0 - abs(dot(V, N)), 5.0);
-    c = mix(c * ${XMAS ? '1.7' : '0.62'}, mirror, fr);
+    c = mix(c * ${XMAS ? '1.7' : '0.4'}, mirror, fr);
     // glazing bars between the rooms and a transom across the top
     float lx = abs(vUv.x - tile * W - W * 0.5);
     if (mod(tile, 8.0) < 3.5 && (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03)) c = vec3(0.02) + sl.yzw * 0.04;

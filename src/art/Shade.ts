@@ -166,6 +166,13 @@ C.lights_fragment_begin = C.lights_fragment_begin.replace(
 		#endif`,
 );
 
+// slate, stone and harling don't turn to mirrors seen edge-on (the street does, a little, with the sun on it)
+C.lights_physical_fragment = `${C.lights_physical_fragment}
+#if defined(SHADE) && !defined(GROUND)
+  material.specularF90 = mix(material.specularF90, 0.22, smoothstep(0.42, 0.72, roughnessFactor) * (1.0 - metalnessFactor));
+#endif
+`;
+
 // what the sky gives comes from the light probe, for every kind of material: reflections only from the map
 C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');
 
@@ -388,7 +395,7 @@ const MAPS = /* glsl */ `
       float zig = route && cd < 26.0 ? 1.0 : 0.0;
       if (((kind & 4) != 0 && left) || ((kind & 8) != 0 && !left)) yel = (ln(gd + 0.30, 0.03) + ln(gd + 0.42, 0.03)) * (1.0 - zig);
       float off = route ? smoothstep(3.76, 3.8, cd) : 1.0, dash = clamp((1.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0);
-      if ((kind & 1) != 0) whi = max(whi, ln(gx, 0.05) * mix(dash, clamp((2.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0), step(cd, 30.0)) * off);
+      if ((kind & 1) != 0) whi = max(whi, ln(gx, 0.05) * mix(dash, clamp((2.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0), step(cd, 30.0)) * off * (zig > 0.0 ? smoothstep(21.0, 21.1, cd) + step(cd, 5.0) : 1.0));
       if ((kind & 2) != 0) whi = max(whi, ln(abs(gx) - hw * 0.5, 0.05) * dash * off);
       if ((kind & 16) != 0 && left) {
         // parking down the left: a broken line, and a bar across at each end of a car's length
@@ -416,9 +423,12 @@ const MAPS = /* glsl */ `
       }
       if (zig > 0.0) {
         // up to the crossing: zigzags, a line to stop at, and two rows of studs
-        float w = abs(mod(gy, 4.0) - 2.0) - 1.0, kd = abs(gx) - hw, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
+        float t = fract(gy * 0.5), back = step(0.84, t), kd = abs(gx) - hw, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
+        float w = mix(t / 0.84, (1.0 - t) / 0.16, back) * 0.36 - 0.18, lean = mix(0.21, 1.12, back), sq = sqrt(1.0 + lean * lean);
+        float zf = fwidth(kd) + lean * along;
+        whi = max(whi, ln2((gx + w) / sq, 0.05, zf / sq) * run * ((kind & 128) == 0 ? 1.0 : 0.0));
         run *= 1.0 - smoothstep(0.08, 0.2, abs(gd - kd)); // not across the mouth of a side street
-        if ((kind & 64) == 0 || !left) whi = max(whi, ln2(kd + 0.48 + w * 0.19, 0.055, fwidth(kd) + 0.19 * along) * run);
+        if ((kind & 64) == 0 || !left) whi = max(whi, ln2((kd + 0.52 + w) / sq, 0.05, zf / sq) * run);
         if (vMark.z > 0.5 ? left : !left) whi = max(whi, ln2(cd - 3.6, 0.11, along) * step(gd, -0.12));
         whi = max(whi, ln2(cd - 1.5, 0.05, along) * smoothstep(0.0, 0.1, 0.2 - abs(fract(gx * 2.0) - 0.5)) * step(gd, -0.1));
       }
