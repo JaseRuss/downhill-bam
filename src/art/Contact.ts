@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
-import { H, toRoad } from '../world/Road';
+import { H, theta, toRoad } from '../world/Road';
 import { canvas } from './Textures';
 
 /**
@@ -73,9 +73,16 @@ export class Contacts {
     // lie along the slope
     const e = Math.max(0.3, s.hx), f = Math.max(0.3, s.hz);
     const h = (dx: number, dz: number) => { const w = toRoad(p.x + dx, p.z + dz); return H(w.s, w.u); };
-    const flat = s.hx < 0.5;
-    _x.y = flat ? 0 : Math.max(-0.4, Math.min(0.4, (h(_x.x * e, _x.z * e) - h(-_x.x * e, -_x.z * e)) / (2 * e)));
-    _z.y = flat ? 0 : Math.max(-0.4, Math.min(0.4, (h(_z.x * f, _z.z * f) - h(-_z.x * f, -_z.z * f)) / (2 * f)));
+    if (s.hx < 0.5) {
+      // small things, and there are a lot of them: the lie of the ground right here will do
+      const th = theta(r.s), ds = (H(r.s + 0.3, r.u) - H(r.s - 0.3, r.u)) / 0.6, du = (H(r.s, r.u + 0.25) - H(r.s, r.u - 0.25)) / 0.5;
+      const gx = ds * Math.sin(th) - du * Math.cos(th), gz = ds * Math.cos(th) + du * Math.sin(th);
+      _x.y = Math.max(-0.3, Math.min(0.3, gx * _x.x + gz * _x.z));
+      _z.y = Math.max(-0.3, Math.min(0.3, gx * _z.x + gz * _z.z));
+    } else {
+      _x.y = Math.max(-0.4, Math.min(0.4, (h(_x.x * e, _x.z * e) - h(-_x.x * e, -_x.z * e)) / (2 * e)));
+      _z.y = Math.max(-0.4, Math.min(0.4, (h(_z.x * f, _z.z * f) - h(-_z.x * f, -_z.z * f)) / (2 * f)));
+    }
     _n.crossVectors(_z, _x).normalize();
     // the patch reaches half as far again as the thing itself
     _x.multiplyScalar(s.hx + 0.16 + s.hx * 0.22);

@@ -77,16 +77,18 @@ for g in 'mf':
     al_ = np.ones(len(y[1].F), bool); p.add(y, al_, 'shirt', dye, 'mono', 300); z_ = inflate(x, lambda q, n: .010 * sm(.7, .95, q[:, 1])); p.add(z_, small, 'leather', dye, 'mono', 300); p.add(z_, white, 'white', T + 'male_elegantsuit01.jpg', 'full', 420); skin(p, g, x[1].dele, lambda m: hands(m))
 
 # ---- below the waist
+# bare legs draw in a little where a sock goes over them, or the skin shows through its top in spikes
+ankle = lambda q, n: -.012 * sm(.262, .222, q[:, 1])
 def leg(x): return legs(x) & (cen(x)[:, 1] < .9)
 x = fit('outfit_male_casualsuit02', 'm'); c = comp(x[1]); part('jeans_m', 'bottom', tris=(1300, 150), **{'with': ['long_m']}).add(x, c == 0, 'legs', T + 'male_casualsuit02_dye.jpg', 'mono', 330)
 x = fit('outfit_female_casualsuit01', 'f'); c = comp(x[1]); part('jeans_f', 'bottom', tris=(1300, 150), **{'with': ['long_f']}).add(inflate(x, lambda q, n: .008 * sm(.42, .12, q[:, 1])), c == 1, 'legs', T + 'female_casualsuit01_dye.jpg', 'mono', 330)
 x = fit('outfit_male_elegantsuit01', 'm'); c = comp(x[1]); part('suitlegs_m', 'bottom', tris=(1100, 140), **{'with': ['suit_m']}).add(inflate(x, lambda q, n: .005 * sm(.4, .12, q[:, 1])), c == 0, 'legs', T + 'male_elegantsuit01_dye.jpg', 'mono', 260)
 x = fit('outfit_female_sportsuit01', 'f'); c = comp(x[1]); part('leggings_f', 'bottom', tris=(1100, 140), **{'with': ['long_f']}).add(inflate(x, lambda q, n: .007 * sm(.42, .12, q[:, 1])), c == 1, 'legs', T + 'female_sportsuit01_dye.jpg', 'mono', 260)
-x = fit('outfit_female_elegantsuit01', 'f'); c = comp(x[1]); p = part('skirt_f', 'bottom', tris=(1300, 170), **{'with': ['long_f']}); p.add(inflate(x, lambda q, n: .006 * np.ones(len(q))), c == 0, 'legs', T + 'female_elegantsuit01_dye.jpg', 'mono', 300); skin(p, 'f', None, lambda m: leg(m) & (cen(m)[:, 1] < .66) & (cen(m)[:, 1] > .185), 'bare')
-x = fit('outfit_female_casualsuit02', 'f'); c = comp(x[1]); p = part('shorts_f', 'bottom', tris=(1700, 170), **{'with': ['long_f']}); p.add(x, c == 0, 'legs', T + 'female_casualsuit02_dye.jpg', 'mono', 330); skin(p, 'f', None, lambda m: leg(m) & (cen(m)[:, 1] < .80) & (cen(m)[:, 1] > .185), 'bare')
+x = fit('outfit_female_elegantsuit01', 'f'); c = comp(x[1]); p = part('skirt_f', 'bottom', tris=(1300, 170), **{'with': ['long_f']}); p.add(inflate(x, lambda q, n: .006 * np.ones(len(q))), c == 0, 'legs', T + 'female_elegantsuit01_dye.jpg', 'mono', 300); skin(p, 'f', None, lambda m: leg(m) & (cen(m)[:, 1] < .66) & (cen(m)[:, 1] > .15), 'bare', thin=ankle)
+x = fit('outfit_female_casualsuit02', 'f'); c = comp(x[1]); p = part('shorts_f', 'bottom', tris=(1700, 170), **{'with': ['long_f']}); p.add(x, c == 0, 'legs', T + 'female_casualsuit02_dye.jpg', 'mono', 330); skin(p, 'f', None, lambda m: leg(m) & (cen(m)[:, 1] < .80) & (cen(m)[:, 1] > .15), 'bare', thin=ankle)
 # shorts cut from the jeans, let out at the knee
 x = fit('outfit_male_casualsuit02', 'm'); c = comp(x[1]); w_ = inflate(x, lambda q, n: .004 + .022 * sm(.86, .60, q[:, 1])); p = part('shorts_m', 'bottom', tris=(1600, 170), **{'with': ['long_m']}); p.add(w_, (c == 0) & (x[1].pv[x[1].F][:, :, 1].max(1) > .545), 'legs', T + 'male_casualsuit02_dye.jpg', 'mono', 330, lambda q, k_: np.stack([q[:, 0], np.maximum(q[:, 1], .545), q[:, 2]], 1))
-skin(p, 'm', None, lambda m: leg(m) & (cen(m)[:, 1] < .68) & (cen(m)[:, 1] > .185), 'bare')
+skin(p, 'm', None, lambda m: leg(m) & (cen(m)[:, 1] < .68) & (cen(m)[:, 1] > .15), 'bare', thin=ankle)
 # bare knees and thick hose, for a kilt
 hose = lambda q, n: .0035 + .009 * sm(.395, .405, q[:, 1]) * sm(.455, .445, q[:, 1])
 b_ = [f.mesh(base_mesh(v)) for f, v in zip(FIT['m'], MALE)]; y_ = cen(b_[1])[:, 1]; p = part('kilted_m', 'bottom', tris=(1300, 160), **{'with': ['long_m']}); skin(p, 'm', None, lambda m: legs(m) & (cen(m)[:, 1] < .93) & (cen(m)[:, 1] > .40), 'bare')

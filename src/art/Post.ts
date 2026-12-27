@@ -123,6 +123,14 @@ export class Post {
     uniform sampler2D tC, tA, tG, tBase; uniform vec2 uPx; uniform float uAo, uGlow, uTime;
     ${UNSQUEEZE}
     ${FILM_GLSL}
+    // the wee blurred copy, read back along smooth curves: plain interpolation leaves its pixels showing as a faint plaid
+    float baseAt(vec2 uv) {
+      vec2 n = vec2(textureSize(tBase, 0)), p = uv * n - 0.5, i = floor(p), f = p - i, g = 1.0 - f;
+      vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3;
+      vec2 a = w0 + w1, b = w2 + w3, s = (i - 0.5 + w1 / a) / n, t = (i + 1.5 + w3 / b) / n;
+      vec3 c = (texture(tBase, s).rgb * a.x + texture(tBase, vec2(t.x, s.y)).rgb * b.x) * a.y + (texture(tBase, vec2(s.x, t.y)).rgb * a.x + texture(tBase, t).rgb * b.x) * b.y;
+      return dot(c, vec3(0.2126, 0.7152, 0.0722));
+    }
     float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec3 c = texture(tC, vUv).rgb;
@@ -141,7 +149,7 @@ export class Post {
       if (uGlow > 0.0) {
         c = mix(c, texture(tG, vUv).rgb, uGlow);
         // open up the dark parts of the picture and hold back the bright ones, the way an eye does
-        float base = dot(texture(tBase, vUv).rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.01;
+        float base = baseAt(vUv) + 0.01;
         c *= clamp(pow(${XMAS ? '0.30' : '0.55'} / base, ${XMAS ? '0.16' : '0.30'}), 0.6, 1.9);
       }
       vec2 v = vUv - 0.5;

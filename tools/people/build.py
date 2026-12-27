@@ -119,10 +119,10 @@ def part(name, group, **o): p = PARTS[name] = Part(name, group); p.opt = o; retu
 def allf(x): return np.ones(len(x.F), bool)
 def uvbox(x, x0, y0, x1, y1): c = x.uv[x.U].mean(1); return (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
 SKIN = {'m': 'skin_young_caucasian_male.jpg', 'f': 'skin_young_caucasian_female.jpg'}
-def skin(p, g, hide, sel, slot='skin', density=300, move=None):
+def skin(p, g, hide, sel, slot='skin', density=300, move=None, thin=None):
     """What a garment leaves bare (the head is its own part)."""
     x = [f.mesh(base_mesh(v, hide)) for f, v in zip(FIT[g], SHAPE[g])]; h = headmask(g); m = ~h[x[1].F].any(1) & sel(x[1])
-    return p.add(x, m, slot, SKIN[g], 'skin', density, move)
+    return p.add(inflate(x, thin) if thin else x, m, slot, SKIN[g], 'skin', density, move)
 cen = lambda x: x.pv[x.F].mean(1)
 arms = lambda x: np.isin(np.argmax(x.g, 1), (3, 4, 5, 6))[x.F].any(1)
 hands = lambda x: arms(x) & (cen(x)[:, 1] < J0[EL_L][1] - D['forearm'] + .02)
