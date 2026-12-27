@@ -4,7 +4,7 @@ import { PLATFORM } from '../core/Platform';
 import { XMAS } from '../season/Season';
 import { shade, shadeKey } from '../art/Shade';
 import { surf } from '../art/Surfaces';
-import { COURSE, S_MAX, S_MIN, edgeL, edgeR, flat } from './Road';
+import { COURSE, MARKS, S_MAX, S_MIN, SEA_S0, SEA_Y, edgeL, edgeR, flat, toRoad } from './Road';
 
 /**
  * The real Edinburgh the streets run through: the castle's rock, the valley the gardens lie in, the
@@ -19,6 +19,8 @@ export interface Land {
   /** z, x of each; how tall it really is in eighths of a metre, odd if it keeps its needles. */
   trees: Float32Array; tall: Uint8Array;
   cover: THREE.Texture | null;
+  /** The coast's been cut back to the end of the road. */
+  bay?: boolean;
 }
 const lands = new Map<string, Land>();
 
@@ -69,7 +71,43 @@ let ready: Promise<void> | null = null;
 export function loadLand() {
   return (ready ??= Promise.all(['royalmile', 'diversion'].map((n) => fetchLand(n).catch((e) => console.warn('land', n, e)))).then(() => {}));
 }
-export const land = () => lands.get(COURSE) ?? null;
+export const land = () => {
+  const L = lands.get(COURSE) ?? null;
+  if (L && !L.bay && COURSE === 'diversion' && S_MAX >= MARKS.end) bay(L);
+  return L;
+};
+
+/**
+ * Starbank Road really runs on along the shore to Granton. Here it stops at a slipway, so the coast
+ * turns away to the left of it: open water ahead, a bluff to one side, and the sea right up to the
+ * foot of the wall.
+ */
+function bay(L: Land) {
+  L.bay = true;
+  const e = flat(MARKS.end, 0), b = flat(MARKS.end - 2, 0), dx = (e.x - b.x) / 2, dz = (e.z - b.z) / 2, hl = edgeL(MARKS.end) + 2.2;
+  /** How far inland a spot is of the new coast. */
+  const inland = (x: number, z: number) => {
+    const X = x - e.x, Z = z - e.z, a = X * dx + Z * dz, u = X * -dz + Z * dx;
+    if (a > 700) return 99;
+    if (a > 0) return (-hl - 0.52 * a - 4 * Math.sin(a * 0.055) - 2.2 * Math.sin(a * 0.143 + 1) - u) * 0.87;
+    if (a < -170 || u < 0 || u > 700) return 99;
+    const r = toRoad(x, z);
+    return r.s < SEA_S0 + 2 || r.s > MARKS.end ? (a > -20 ? -1 : 99) : edgeR(r.s) + 0.9 - r.u;
+  };
+  const floor = SEA_Y - 3, lower = (h: number, x: number, z: number) => {
+    const d = inland(x, z);
+    return d > 40 ? h : Math.min(h, d <= 0 ? floor : floor + d * 1.75);
+  };
+  for (let i = 0; i < L.n; i++) for (let j = 0; j < L.n; j++) {
+    const x = L.x0 + j * L.step, z = L.z0 + i * L.step;
+    if (Math.abs(x - e.x) < 900 && Math.abs(z - e.z) < 900 && L.h[i * L.n + j] > floor) L.h[i * L.n + j] = lower(L.h[i * L.n + j], x, z);
+  }
+  const [R, A] = L.rings;
+  for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) {
+    const t = (a / A) * Math.PI * 2, z = L.mid[0] + Math.cos(t) * L.rad[r], x = L.mid[1] + Math.sin(t) * L.rad[r];
+    if (Math.abs(x - e.x) < 900 && Math.abs(z - e.z) < 900) L.ring[r * A + a] = lower(L.ring[r * A + a], x, z);
+  }
+}
 
 /** Height of the natural ground at a spot (well below the road itself, wherever there is one). */
 export function landAt(x: number, z: number) {

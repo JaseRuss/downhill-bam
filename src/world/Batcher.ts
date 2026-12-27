@@ -60,7 +60,9 @@ function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, pa
     const a = geo.getAttribute(name);
     if (a) g.setAttribute(name, a.clone());
   }
-  if (!painted && !g.getAttribute('uv')) {
+  // a missing attribute reads as nought, which would turn it black
+  if (both && !g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
+  if ((!painted || both) && !g.getAttribute('uv')) {
     const n = g.getAttribute('position').count;
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   }
@@ -92,7 +94,7 @@ export function bake(scene: THREE.Scene, chunk = 90) {
       for (const gr of groups) {
         const mat = mats[gr.materialIndex ?? 0];
         if (!mat) continue;
-        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'), !!mat.userData.both);
+        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'), !!mat.userData.both || (!!(mat as THREE.MeshStandardMaterial).vertexColors && !!(mat as THREE.MeshStandardMaterial).map));
         const rep = repeatOf(mat);
         if (rep) {
           const uv = sub.getAttribute('uv') as THREE.BufferAttribute;

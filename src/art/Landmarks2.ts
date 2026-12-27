@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { M, color, mapMat } from './Materials';
-import { ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3, Ring } from './Model';
+import { ball, crease, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3, Ring } from './Model';
 import {
   FINE, OCTA, UNIT, archFrame, archSlab, band, battlements, corbels, dressed, drum, gable, moulding, pinnacle, planar, ringBattlements, roof, sbox, spire,
 } from './Architecture';
@@ -571,28 +571,61 @@ export function lighthouseModel() {
       for (const k of [-0.34, 0, 0.34]) c.add(torus(0.225, 0.014, q(12, 7), 4, Math.PI), rope, [k, 0.03, 0], [0, HALF, 0]);
       p.sub(c, [x, y, z], [0, a, 0]);
     };
-    for (let i = 0; i < 9; i++) creel(8.2 + (i % 3) * 0.78 + (i > 5 ? 0.3 : 0), 5.16 + Math.floor(i / 3) * 0.265, 1.35 - 0.06 * Math.floor(i / 3), 0.05 * Math.sin(i * 4.1));
-    for (let i = 0; i < 5; i++) creel(8.5 + i * 0.82, 5.16, 0.72, 0.12 * Math.sin(i * 2.7));
-    for (const [x, z, k] of [[3.4, -1.3, 1], [11.6, -1.2, 0.8]]) for (let i = 0; i < 4; i++) p.add(torus(0.3 * k - i * 0.02, 0.035, q(18, 9), 5), rope, [x, 5.2 + i * 0.06, z], [HALF, 0, 0]);
-    for (let x = -2; x <= 13; x += 3) for (const z of [-2.2, 2.2]) p.add(lathe([[0.16, 5.16], [0.13, 5.5], [0.2, 5.56], [0.2, 5.7], [0.0001, 5.74]], 8, { cap: 'none' }), iron, [x + 1.5, 0, z]);
-    const t = new Parts();
-    t.add(lathe([[1.95, 5], [1.95, 5.5], [1.62, 5.9], [1.3, 13.9]], q(20, 10), { cap: 'none' }), white);
-    t.add(lathe([[1.62, 5.9], [1.56, 7.4]], q(20, 10), { cap: 'none' }), red, null, null, [1.01, 1, 1.01]);
-    t.add(archSlab(0.8, 1.5, 0.1, 0.5), color(0x1b4f9c, 0.6), [0, 5.5, 1.78]);
-    for (const [y, a] of [[9, 0.4], [11.6, -0.5]]) t.add(UNIT, GLASS(), [Math.sin(a) * 1.46, y, Math.cos(a) * 1.46], [0, a, 0], [0.36, 0.6, 0.1]);
-    // the gallery and its rail, the lantern, a domed red cap and a vane
-    t.add(lathe([[1.3, 13.6], [1.75, 13.9], [1.75, 14.1], [1.0, 14.1]], q(20, 10), { cap: 'none' }), iron);
+    for (let i = 0; i < 9; i++) creel(4.2 + (i % 3) * 0.78 + (i > 5 ? 0.3 : 0), 5.16 + Math.floor(i / 3) * 0.265, 1.35 - 0.06 * Math.floor(i / 3), 0.05 * Math.sin(i * 4.1));
+    for (let i = 0; i < 5; i++) creel(4.0 + i * 0.82, 5.16, 0.72, 0.12 * Math.sin(i * 2.7));
+    for (const [x, z, k] of [[2.4, -1.3, 1], [8.6, 1.1, 0.8]]) for (let i = 0; i < 4; i++) p.add(torus(0.3 * k - i * 0.02, 0.035, q(18, 9), 5), rope, [x, 5.2 + i * 0.06, z], [HALF, 0, 0]);
+    for (let x = -3; x <= 13; x += 5) for (const z of [-2.02, 2.02]) p.add(lathe([[0.16, 5.16], [0.13, 5.5], [0.2, 5.56], [0.2, 5.7], [0.0001, 5.74]], 8, { cap: 'none' }), iron, [x + 1.5, 0, z]);
+    // the tide's mark: weed and slime up to where it reaches
+    p.add(sbox(18.06, 1.0, 5.06), color(0x23261a, 0.75), [5, 0.1, 0]);
+    // the real one's white from the plinth up: six-sided, a belt two thirds of the way, an iron lantern
+    const t = new Parts(), hex = (pr: [number, number][]) => crease(lathe(pr, 6, { cap: 'none' }).rotateY(Math.PI / 6), 25), base = M.surface('dressed', { uv: 1.8 }), ink = color(0x20262b, 0.25, 0.4);
+    t.add(hex([[1.78, 5.1], [1.78, 5.5], [1.68, 5.62], [1.66, 6.6], [1.6, 6.68]]), base);
+    t.add(hex([[1.5, 6.6], [1.2, 12.0]]), white);
+    t.add(hex([[1.2, 11.9], [1.42, 12.1], [1.42, 12.24], [1.18, 12.5]]), white);
+    t.add(hex([[1.12, 12.4], [1.04, 14.3]]), white);
+    t.add(hex([[1.04, 14.2], [1.5, 14.62], [1.56, 14.7], [1.56, 14.86], [0.6, 14.88]]), white);
+    for (let i = 0; i < 6; i++) {
+      // the ribs down its corners, and the panels of the gallery's parapet
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6, b = a + Math.PI / 6;
+      t.add(cyl(0.05, 0.07, 5.4, 6), white, [Math.sin(a) * 1.35, 9.3, Math.cos(a) * 1.35], [Math.cos(a) * -0.055, 0, Math.sin(a) * 0.055]);
+      t.add(sbox(1.5, 0.62, 0.07, 1), white, [Math.sin(b) * 1.3, 15.16, Math.cos(b) * 1.3], [0, b, 0]);
+      t.add(sbox(1.6, 0.08, 0.13, 1), white, [Math.sin(b) * 1.3, 15.5, Math.cos(b) * 1.3], [0, b, 0]);
+      t.add(sbox(0.15, 0.8, 0.15, 1), white, [Math.sin(a) * 1.48, 15.24, Math.cos(a) * 1.48], [0, a, 0]);
+    }
+    // a door up a few steps, and slits up the shaft
+    t.add(archSlab(0.74, 1.35, 0.12, 0.4), color(0x7a1a1a, 0.6), [0, 5.72, 1.42]);
+    for (let i = 0; i < 3; i++) t.add(sbox(1.1, 0.2, 0.32 * (3 - i), 1), base, [0, 5.22 + i * 0.2, 1.7 + 0.16 * (2 - i)]);
+    for (const [y, a] of [[8.8, 0], [10.9, 0], [9.9, 2.094], [13.4, 0]]) {
+      const r = 1.5 - (y - 6.6) * 0.056;
+      t.add(UNIT, ink, [Math.sin(a) * r * 0.87, y, Math.cos(a) * r * 0.87], [0, a, 0], [0.2, 0.62, 0.07]);
+      t.add(UNIT, white, [Math.sin(a) * r * 0.875, y - 0.36, Math.cos(a) * r * 0.875], [0, a, 0], [0.36, 0.08, 0.16]);
+    }
+    // the lantern: glass in crossed bars, and a white dome with a ball on it
+    t.add(cyl(0.72, 0.76, 1.15, 12, true), color(0x2a3540, 0.15, 0.5), [0, 15.95, 0]);
+    t.add(cyl(0.22, 0.22, 0.6, 8), M.emissive(0xfff2c0, 1.6), [0, 15.95, 0]);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      t.add(UNIT, iron, [Math.cos(a) * 1.68, 14.55, Math.sin(a) * 1.68], null, [0.04, 0.9, 0.04]);
-      if (i % 2 === 0) t.add(UNIT, iron, [Math.cos(a) * 1.0, 14.8, Math.sin(a) * 1.0], [0, -a, 0], [0.05, 1.4, 0.05]);
+      t.add(UNIT, white, [Math.sin(a) * 0.76, 15.95, Math.cos(a) * 0.76], [0, a, i % 2 ? 0.32 : -0.32], [0.035, 1.2, 0.035]);
     }
-    t.add(torus(1.68, 0.03, q(20, 10), 4), iron, [0, 15.0, 0], [HALF, 0, 0]);
-    t.add(cyl(0.98, 0.98, 1.4, q(12, 8), true), color(0x2a3540, 0.2, 0.6), [0, 14.8, 0]);
-    t.add(cyl(0.3, 0.3, 0.8, 8), M.emissive(0xfff2c0, 1.6), [0, 14.8, 0]);
-    t.add(lathe([[1.2, 15.5], [1.15, 15.7], [0.8, 16.3], [0.25, 16.7], [0.2, 16.9], [0.0001, 17]], q(16, 8), { cap: 'none' }), red);
-    t.add(ball(0.14, 6), iron, [0, 17.1, 0]);
-    t.add(cyl(0.02, 0.02, 0.9, 4), iron, [0, 17.6, 0]);
+    t.add(lathe([[0.78, 15.32], [0.84, 15.38], [0.8, 15.46]], q(16, 10), { cap: 'none' }), white);
+    t.add(lathe([[0.8, 16.5], [0.94, 16.54], [0.94, 16.64], [0.72, 16.92], [0.34, 17.16], [0.14, 17.24], [0.12, 17.36], [0.0001, 17.37]], q(16, 10), { cap: 'none' }), white);
+    t.add(ball(0.16, 8), white, [0, 17.48, 0]);
+    t.add(cyl(0.015, 0.015, 0.9, 4), iron, [0, 17.95, 0]);
+    // the watch house along the pier from it: a wee round tower under a gilded-looking dome
+    const w = new Parts(), g = q(24, 14);
+    w.add(lathe([[1.12, 5.1], [1.12, 5.3], [1.02, 5.36], [1.02, 7.5]], g, { cap: 'none', uv: [2, 0.75] }), M.surface('ashlar'));
+    w.add(lathe([[1.02, 7.44], [1.16, 7.52], [1.16, 7.62], [1.04, 7.66]], g, { cap: 'none' }), base);
+    w.add(lathe([[1.05, 7.64], [1.05, 7.92]], g, { cap: 'none' }), color(0x1c1d1f, 0.6));
+    w.add(lathe([[1.05, 7.9], [1.17, 7.96], [1.17, 8.04], [1.04, 8.08]], g, { cap: 'none' }), white);
+    w.add(lathe([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => [Math.max(0.0001, 1.04 * Math.cos((k / 9) * HALF)), 8.06 + 1.07 * Math.sin((k / 9) * HALF)] as [number, number]), g, { cap: 'none' }), color(0x94733c, 0.85));
+    w.add(cyl(0.02, 0.05, 0.3, 6), iron, [0, 9.24, 0]);
+    w.add(sbox(0.62, 1.7, 0.2, 1), ink, [0, 5.98, 0.96]);
+    p.sub(w, [11.4, 0, -1.0]);
+    // rails along both edges
+    for (const z of [-2.3, 2.3]) {
+      for (const y of [5.62, 6.05]) p.add(cyl(0.022, 0.022, 13.6, 6), iron, [7.0, y, z], [0, 0, HALF]);
+      for (let x = 0.2; x < 13.9; x += 1.51) p.add(cyl(0.026, 0.03, 0.9, 6), iron, [x, 5.62, z]);
+    }
     p.sub(t, [-2, 0, 0]);
     return p.build();
   });

@@ -73,7 +73,11 @@ C.fog_pars_fragment = /* glsl */ `
   ${AIR_GLSL}
   vec3 throughAir(vec3 c) {
     vec3 d = vAir * mat3(viewMatrix);
-    return mix(c, airColor(d), airAmount(d, cameraPosition.y, fogDensity));
+    float lost = airAmount(d, cameraPosition.y, fogDensity);
+    #ifdef HORIZON
+      lost = min(lost, 0.80); // the hills across the Firth never quite go
+    #endif
+    return mix(c, airColor(d), lost);
   }
 #endif
 `;

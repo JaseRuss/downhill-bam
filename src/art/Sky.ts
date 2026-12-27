@@ -18,9 +18,11 @@ export const skyUniforms = {
   uSky: { value: blank() },
   /** How clear it is, for whatever's beyond the cloud. */
   uClear: { value: blank() },
+  /** The same, out of focus: what rough water makes of it. */
+  uSkySoft: { value: blank() },
 };
 
-async function picture(name: string, most: number, data = false) {
+async function picture(name: string, most: number, soft?: (t: THREE.Texture) => void) {
   const res = await fetch(`${import.meta.env.BASE_URL}tex/${name}.webp`);
   const blob = await res.blob();
   let bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', imageOrientation: 'flipY' });
@@ -29,13 +31,46 @@ async function picture(name: string, most: number, data = false) {
     bmp.close();
     bmp = small;
   }
-  const t = new THREE.Texture(bmp);
-  t.flipY = false;
-  t.colorSpace = THREE.NoColorSpace;
+  const wrap = (b: ImageBitmap) => {
+    const t = new THREE.Texture(b);
+    t.flipY = false;
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.generateMipmaps = false;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  soft?.(blurred(bmp));
+  return wrap(bmp);
+}
+
+/** The sky out of focus, averaged as light rather than as the squeezed-up numbers it's kept in. */
+function blurred(bmp: ImageBitmap) {
+  const K = 6, W = 96, H = Math.max(8, Math.round((bmp.height * W) / bmp.width)), cv = document.createElement('canvas');
+  cv.width = W * K;
+  cv.height = H * K;
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(bmp, 0, 0, W * K, H * K);
+  const p = g.getImageData(0, 0, W * K, H * K).data, lin = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2), a = new Float32Array(W * H * 3), out = new Uint16Array(W * H * 4);
+  for (let y = 0; y < H * K; y++) for (let x = 0; x < W * K; x++) {
+    const i = (y * W * K + x) * 4, r = lin[p[i]], gg = lin[p[i + 1]], b = lin[p[i + 2]], k = 1 / (1 - Math.min(0.4, Math.max(r, gg, b))) / (K * K), o = (Math.floor(y / K) * W + Math.floor(x / K)) * 3;
+    a[o] += r * k; a[o + 1] += gg * k; a[o + 2] += b * k;
+  }
+  // and once more, over the neighbours
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) {
+    let s = 0, n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) {
+      const w = (2 - Math.abs(j)) * (3 - Math.abs(i));
+      s += w * a[(Math.max(0, Math.min(H - 1, y + j)) * W + ((x + i + W) % W)) * 3 + c];
+      n += w;
+    }
+    out[(y * W + x) * 4 + c] = THREE.DataUtils.toHalfFloat(s / n);
+    out[(y * W + x) * 4 + 3] = THREE.DataUtils.toHalfFloat(1);
+  }
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
   t.wrapS = THREE.RepeatWrapping;
-  t.generateMipmaps = false;
   t.minFilter = t.magFilter = THREE.LinearFilter;
-  if (data) t.format = THREE.RGBAFormat;
   t.needsUpdate = true;
   return t;
 }
@@ -44,7 +79,7 @@ async function picture(name: string, most: number, data = false) {
 export async function loadSky() {
   const most = PLATFORM.mobile ? 3072 : 6144;
   try {
-    const [a, b] = await Promise.all([picture(XMAS ? 'sky_dusk' : 'sky_day', most), XMAS ? picture('sky_dusk_clear', most) : null]);
+    const [a, b] = await Promise.all([picture(XMAS ? 'sky_dusk' : 'sky_day', most, (t) => (skyUniforms.uSkySoft.value = t)), XMAS ? picture('sky_dusk_clear', most) : null]);
     skyUniforms.uSky.value = a;
     if (b) skyUniforms.uClear.value = b;
   } catch (e) {

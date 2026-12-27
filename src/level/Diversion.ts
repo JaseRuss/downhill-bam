@@ -13,12 +13,14 @@ import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
 import { buildSea } from '../art/Water';
+import { AIR } from '../art/Shade';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
 import { diggerModel, tramModel } from '../art/Motors';
 import { car as carModel, carLength, carWidth, CarKind } from '../art/Cars';
-import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox, torus, V3 } from '../art/Model';
+import { ball, crease, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox, torus, V3 } from '../art/Model';
 import * as Road from '../world/Road';
 import { LONG } from '../world/StreetMap';
 import { QUALITY } from '../core/Platform';
@@ -45,7 +47,7 @@ import * as LM2 from '../art/Landmarks2';
 import * as F from '../art/Fixtures';
 import { gardens } from './Gardens';
 import { Parts as MParts } from '../art/Model';
-import { battlements, cast, sbox, statue as figure } from '../art/Architecture';
+import { battlements, cast, planar, sbox, statue as figure } from '../art/Architecture';
 import { poseStand, reach } from '../art/Humanoid';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
@@ -1083,6 +1085,7 @@ function shore() {
   // the sea wall along Starbank: low enough to hop, and it hides the drop to the water
   const sA = Road.SEA_S0, sB = MARKS.end + 0.5;
   const body = G.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const ribbon: [THREE.Vector3, number][] = [];
   for (let s = sA; s < sB; s += 2) {
     const s2 = Math.min(sB, s + 2);
     const A = toWorld(s, edgeR(s) + 0.25, 0), B = toWorld(s2, edgeR(s2) + 0.25, 0);
@@ -1091,13 +1094,13 @@ function shore() {
     const yaw = Math.atan2(d.x, d.z);
     const c = A.clone().add(B).multiplyScalar(0.5);
     const top = (A.y + B.y) / 2 + 0.55;
-    const h = top - (Road.SEA_Y - 3.5);
     // coursed stone up to a run of rounded copes
-    const cope = 0.15, m = new THREE.Group(), face = new THREE.Mesh(sbox(0.5, h - cope, len + 0.04), M.stone(30, 44, 92));
-    face.position.y = -cope - (h - cope) / 2;
+    const cope = 0.15, m = new THREE.Group();
+    if (!ribbon.length) ribbon.push([A, A.y + 0.55 - cope]);
+    ribbon.push([B, B.y + 0.55 - cope]);
     const top_ = F.copingModel(len + 0.02, 0.66, cope, 0x9a9184, 2);
     top_.position.y = -cope;
-    m.add(face, top_);
+    m.add(top_);
     m.position.set(c.x, top, c.z);
     m.rotation.y = yaw;
     add(m);
@@ -1106,6 +1109,29 @@ function shore() {
       RAPIER.ColliderDesc.cuboid(0.25, 0.4, len / 2 + 0.03).setTranslation(c.x, top - 0.4, c.z).setRotation({ x: qq.x, y: qq.y, z: qq.z, w: qq.w }).setFriction(0.1),
       body,
     );
+  }
+  // the face of it, all in one: towards the road, and down into the sea
+  for (const side of [-1, 1]) {
+    const pos: number[] = [], uv: number[] = [], ix: number[] = [];
+    let run = 0;
+    ribbon.forEach(([p, top], i) => {
+      const a = ribbon[Math.max(0, i - 1)][0], b = ribbon[Math.min(ribbon.length - 1, i + 1)][0], l = Math.hypot(b.x - a.x, b.z - a.z), nx = (-(b.z - a.z) / l) * 0.25 * side, nz = ((b.x - a.x) / l) * 0.25 * side;
+      if (i) run += Math.hypot(p.x - ribbon[i - 1][0].x, p.z - ribbon[i - 1][0].z);
+      const foot = side > 0 ? Road.SEA_Y - 3.5 : top - 1.2;
+      pos.push(p.x + nx, foot, p.z + nz, p.x + nx, top, p.z + nz);
+      uv.push(run / 3.2, foot / 3.2, run / 3.2, top / 3.2);
+      const k = i * 2;
+      if (i) ix.push(...(side > 0 ? [k - 2, k - 1, k, k, k - 1, k + 1] : [k - 2, k, k - 1, k, k + 1, k - 1]));
+    });
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(ix);
+    geo.computeVertexNormals();
+    // whichever way round the road runs, out is out
+    const nn = geo.getAttribute('normal'), r = right(sA);
+    if ((nn.getX(0) * r.x + nn.getZ(0) * r.z) * side < 0) { geo.setIndex(ix.map((_, i) => ix[i - (i % 3) + [0, 2, 1][i % 3]])); geo.computeVertexNormals(); }
+    const m = new THREE.Mesh(geo, M.surface('ashlar'));
+    m.castShadow = m.receiveShadow = true;
+    add(new THREE.Group().add(m));
   }
   for (let s = sA + 6; s < sB - 10; s += 22) G.crowd.pigeons(s, edgeR(s) - 1.0, 6, true);
   for (let s = sA + 12; s < sB - 14; s += 26) bench(s, edgeR(s) - 1.0);
@@ -1146,7 +1172,7 @@ function shore() {
   add(sg);
   for (let u = -4; u <= 4; u += 2.3) barrier(sEnd - 12, u);
   // a harbour wall on the left of the slipway
-  for (let s = Road.WALL_S1 - 1; s < MARKS.end + 6; s += 4) {
+  for (let s = Road.WALL_S1 - 1; s < MARKS.end - 0.5; s += 4) {
     const g = roadGroup(s + 2, -(edgeL(s) + 0.6), 0);
     const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.surface('ashlar', { uv: 3.2 }));
     hw.position.y = 0.75;
@@ -1156,17 +1182,112 @@ function shore() {
     add(g);
     staticBox(s + 2, -(edgeL(s) + 0.6), baseH(s) + 0.9, 0.6, 1.6, 2.05);
   }
+  endOfRoad();
   // banner over the end of the road
   const bg = roadGroup(sEnd - 4, 0, 0);
   bg.add(F.gantryModel(-6.6, 6.6, 6.35, signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), { by: 5.4, bw: 12.4, bh: 1.28 }));
   add(bg);
 }
 
-/** A chop on the Forth: a tiling normal map, from a dozen waves going different ways. */
+/** What holds the end of the road up out of the sea, the boulders heaped against it, and the Forth Bridge away in the distance. */
+function endOfRoad() {
+  const s = MARKS.end + 0.42, l = edgeL(MARKS.end) + 1.3, r = edgeR(MARKS.end) + 0.5, y = baseH(MARKS.end), deep = Road.SEA_Y - 3.5, g = roadGroup(s, 0, 0), p = new MParts();
+  g.position.y = 0;
+  const wall = M.surface('ashlar', { uv: 3.2 }), cope = M.surface('dressed', { uv: 1.6 }), iron = color(0x3a2a20, 0.8, 0.3), wood = M.surface('timber', { uv: 1.2 }), weed = color(0x23261a, 0.75);
+  p.add(sbox(l + r, y + 0.02 - deep, 0.7), wall, [(l - r) / 2, (y + 0.02 + deep) / 2, 0.1]);
+  p.add(sbox(l + r + 0.04, 1.1, 0.76), weed, [(l - r) / 2, Road.SEA_Y + 0.1, 0.1]);
+  for (let x = -r, i = 0; x < l - 0.1; i++) {
+    const w = Math.min(l - x, 1.3 + 0.4 * Math.abs(Math.sin(i * 2.1)));
+    p.add(sbox(w - 0.02, 0.3, 0.95, 1), cope, [x + w / 2, y - 0.08, 0.1]);
+    x += w;
+  }
+  for (let x = -r + 1.2; x < l; x += 3.1) p.add(sbox(0.28, y - Road.SEA_Y + 0.6, 0.26, 1), wood, [x, (y + Road.SEA_Y) / 2 - 0.4, 0.55]);
+  for (let x = -r + 2.7; x < l; x += 3.1) p.add(torus(0.16, 0.025, 12, 5), iron, [x, y - 1.1, 0.5], [0.25, 0, 0]);
+  p.build(g);
+  add(g);
+
+  // boulders tipped against the foot of the wall and the corner of the bluff
+  const rr = rng(1914), at: [number, number, number][] = [];
+  for (let k = Road.SEA_S0 + 22; k < MARKS.end; k += 0.62) at.push([k, edgeR(k) + 1.0 + rr() ** 1.6 * 2.6, 0.42 + rr() * 0.6]);
+  for (let k = 0; k < 26; k++) at.push([MARKS.end + 1.4 + rr() * 5, -(l + 1.5 - rr() * 5.5), 0.45 + rr() * 0.75]);
+  const rock = M.surface('crag', { uv: 2.6, vertexColors: true }), shape = [0, 1, 2, 3].map((k) => {
+    const b = new THREE.IcosahedronGeometry(1, 3), v = b.getAttribute('position');
+    for (let i = 0; i < v.count; i++) {
+      // knock flats off a ball until it's a block
+      let d = 1;
+      for (let q = 0; q < 11; q++) {
+        const a = Math.sin(q * 12.9 + k * 7.7) * 3.1, e = Math.sin(q * 4.1 + k * 3.3), c = Math.sqrt(1 - e * e), t = v.getX(i) * Math.cos(a) * c + v.getY(i) * e + v.getZ(i) * Math.sin(a) * c, f = 0.66 + 0.2 * Math.abs(Math.sin(q * 8.3 + k));
+        if (t * d > f) d = f / t;
+      }
+      v.setXYZ(i, v.getX(i) * d * 1.25, v.getY(i) * d * 0.85, v.getZ(i) * d);
+    }
+    return crease(b, 24);
+  });
+  for (let n = 0; n < at.length; n += 40) {
+    const bits = at.slice(n, n + 40).map(([k, u, size]) => {
+      const a = rr() * 6.28, b = shape[Math.floor(rr() * 4)].clone(), w = toWorld(k, u, 0), tone = 2.5 + rr() * 1.3;
+      b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(w.x, Road.SEA_Y - 0.25 + rr() * 0.55 - (u - edgeR(k) - 1) * 0.12, w.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr() - 0.5, a, rr() - 0.5)), new THREE.Vector3(size, size, size)));
+      const v = b.getAttribute('position'), c = new Float32Array(v.count * 3);
+      for (let i = 0; i < v.count; i++) {
+        const wet = Math.min(1, Math.max(0, (v.getY(i) - Road.SEA_Y - 0.05) / 0.35)), m = tone * (0.32 + 0.68 * wet);
+        c.set([m * (0.92 + 0.08 * wet), m, m * (0.72 + 0.28 * wet)], i * 3);
+      }
+      b.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      return planar(b, 1);
+    });
+    const m = new THREE.Mesh(mergeGeometries(bits.map((b) => (b.index ? b.toNonIndexed() : b)))!, rock);
+    m.castShadow = m.receiveShadow = true;
+    add(new THREE.Group().add(m));
+  }
+
+  // three red cantilevers, eight miles up the Firth
+  const e = toWorld(MARKS.end, 0, 0), h = theta(MARKS.end) + 0.2, D = 640, cz = e.z + Math.cos(h) * D, cx = e.x + Math.sin(h) * D, bridge = new THREE.Group(), parts: THREE.BufferGeometry[] = [];
+  const bar = (x0: number, y0: number, x1: number, y1: number, w: number) => parts.push(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + w * 0.6, w, w).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
+  bar(-235, 14, 235, 14, 1.5);
+  for (const c of [-116, 0, 116]) {
+    for (const q of [-9, 9]) bar(c + q, -2, c + q * 0.8, 33, 1.7);
+    bar(c - 8, 33, c + 8, 33, 1.3);
+    bar(c - 8, 2, c + 8, 32, 0.8);
+    bar(c + 8, 2, c - 8, 32, 0.8);
+    for (const q of [-1, 1]) {
+      const T = (t: number): [number, number] => [c + q * (8 + 41 * t), 33 - 16 * t ** 0.9], B = (t: number): [number, number] => [c + q * (9 + 40 * t), 1 + 11 * t ** 0.55];
+      for (let k = 0; k < 5; k++) {
+        bar(...T(k / 5), ...T((k + 1) / 5), 1.2);
+        bar(...B(k / 5), ...B((k + 1) / 5), 1.6);
+        bar(...B(k / 5), ...T((k + 1) / 5), 0.7);
+        bar(...T(k / 5), ...B((k + 1) / 5), 0.7);
+      }
+    }
+  }
+  for (const q of [-1, 1]) for (let x = 172; x < 236; x += 9) bar(q * x, -2, q * x, 14, 1.5);
+  const dir = new THREE.Vector2(cx - e.x, cz - e.z).normalize(), air = AIR.haze.clone().lerp(AIR.glow, Math.max(0, dir.dot(AIR.dir)) ** AIR.power);
+  const far = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(XMAS ? 0x3a1f35 : 0x7a3a34).lerp(air, XMAS ? 0.3 : 0.34), fog: false }));
+  far.frustumCulled = false;
+  bridge.add(far);
+  if (XMAS) {
+    const pt: number[] = [];
+    for (const c of [-116, 0, 116]) for (const [x, yy] of [[0, 34], [-49, 17], [49, 17]]) pt.push(c + x, yy, 0);
+    bridge.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pt, 3)), new THREE.PointsMaterial({ color: new THREE.Color(3, 0.35, 0.25), size: 2.2 * Math.min(2, devicePixelRatio), sizeAttenuation: false, fog: false })));
+  }
+  bridge.position.set(cx, Road.SEA_Y, cz);
+  bridge.scale.setScalar(0.44);
+  // seen from well round to one side
+  bridge.rotation.y = h + 0.75;
+  G.scene.add(bridge);
+}
+
 /** The Firth of Forth, beyond the Starbank sea wall and past the end of the road. */
 function sea(scene: THREE.Scene) {
-  const s0 = Road.SEA_S0 + 30;
-  buildSea(scene, Road.SEA_Y, new THREE.Vector3(), { at: toWorld(s0, edgeR(s0) + 0.45, 0), out: right(s0), r: 260 });
+  const s0 = Road.SEA_S0 + 60, lh = Road.SEA_S0 + 12, pc = toWorld(lh, 22, 0), pr = right(lh);
+  const dry = (x: number, z: number) => {
+    // the pier's not part of the ground, nor is the road's own bank
+    const dx = x - pc.x, dz = z - pc.z, u = dx * pr.x + dz * pr.z, a = dx * pr.z - dz * pr.x;
+    if (Math.abs(a) < 2.7 && u > -14.2 && u < 4.2) return true;
+    if (landAt(x, z) > Road.SEA_Y - 0.4) return true;
+    const r = Road.toRoad(x, z);
+    return r.s > Road.SEA_S0 - 4 && r.s < MARKS.end + 0.4 && r.u < edgeR(r.s) + (r.s > Road.SEA_S0 + 21 ? 1.9 : 0.6) && r.u > -14;
+  };
+  buildSea(scene, Road.SEA_Y, new THREE.Vector3(), { at: toWorld(s0, edgeR(s0), 0), dry, r: 260 });
 }
 
 // =====================================================================

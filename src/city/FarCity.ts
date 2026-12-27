@@ -4,7 +4,8 @@ import { PLATFORM } from '../core/Platform';
 import { XMAS } from '../season/Season';
 import { shade, shadeKey } from '../art/Shade';
 import { surf } from '../art/Surfaces';
-import { COURSE, toRoad } from '../world/Road';
+import { COURSE, MARKS, SEA_Y, flat, toRoad } from '../world/Road';
+import { landAt } from '../world/Country';
 
 /**
  * The rest of Edinburgh, off the streets that are driven down: a few thousand real buildings, where
@@ -391,23 +392,34 @@ export function buildFar(scene: THREE.Scene, top: (x: number, z: number, wide?: 
   if (!F) return null;
   const M = new FarMesh(), group = new THREE.Group(), C = F.v.length / 2, N = F.count;
   byHand?.(M);
+  // what's left out: something's been built there already, or it's gone in the sea
+  const end = SEA_Y > -500 ? flat(MARKS.end, 0) : null; // nothing but trees on the bluff over the slipway
+  const gone: P2[][] = [], stay: [number, number, P2[], number, number][] = [];
   let at = 0;
   for (let i = 0; i < N; i++) {
     const n = F.n[i], a = at;
     at += n;
     if (only && !only(i)) continue;
-    const v: P2[] = [], h = (c: number) => F.h[c * N + i] * 0.02, b = (c: number) => F.b[c * N + i];
+    const v: P2[] = [], h = (c: number) => F.h[c * N + i] * 0.02, y = h(1);
     let mz = 0, mx = 0;
     for (let j = 0; j < n; j++) {
       v.push([F.v[a + j] * 0.05, F.v[C + a + j] * 0.05]);
       mz += v[j][0] / n;
       mx += v[j][1] / n;
     }
-    // something's been built there already
-    const y = h(1);
-    if (top(mx, mz, 1.5) > y + 1 || v.some((p) => top(p[1], p[0]) > y + 1)) continue;
-    const r = toRoad(mx, mz);
-    putUp(M, v, F.k.subarray(a, a + n), { base: h(0), y, eave: h(2), ridge: h(3), pitch: b(0) / 100, ks: b(1) / 200, look: b(2), seed: b(3) / 255, floors: b(4), pots: !PLATFORM.mobile && Math.abs(r.u) < 170, id: i });
+    if (top(mx, mz, 1.5) > y + 1 || v.some((p) => top(p[1], p[0]) > y + 1) || (SEA_Y > -500 && y > SEA_Y && v.some((p) => landAt(p[1], p[0]) < SEA_Y + 1.5)) || (end && Math.hypot(mx - end.x, mz - end.z) < 150 && toRoad(mx, mz).s > MARKS.end - 1)) gone.push(v);
+    else stay.push([i, a, v, mz, mx]);
+  }
+  const within = (p: P2[], z: number, x: number) => p.every((q, j) => { const w = p[(j + 1) % p.length]; return (w[1] - q[1]) * (z - q[0]) - (w[0] - q[0]) * (x - q[1]) < 0.02; });
+  for (const [i, a, v, mz, mx] of stay) {
+    const n = v.length, h = (c: number) => F.h[c * N + i] * 0.02, b = (c: number) => F.b[c * N + i], y = h(1), r = toRoad(mx, mz);
+    // a wall that was shared with something that isn't there any more has to go down to the ground
+    const kinds = F.k.slice(a, a + n);
+    for (let j = 0; j < n; j++) if (kinds[j] > 1) {
+      const p = v[j], q = v[(j + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, z = (p[0] + q[0]) / 2 + ((q[1] - p[1]) / l) * 0.6, x = (p[1] + q[1]) / 2 - ((q[0] - p[0]) / l) * 0.6;
+      if (gone.some((g) => Math.abs(g[0][0] - z) < 60 && Math.abs(g[0][1] - x) < 60 && within(g, z, x))) kinds[j] = kinds[j] === 4 ? 0 : 1;
+    }
+    putUp(M, v, kinds, { base: h(0), y, eave: h(2), ridge: h(3), pitch: b(0) / 100, ks: b(1) / 200, look: b(2), seed: b(3) / 255, floors: b(4), pots: !PLATFORM.mobile && Math.abs(r.u) < 170, id: i });
   }
   for (const m of M.build(farMaterial())) group.add(m);
   scene.add(group);
