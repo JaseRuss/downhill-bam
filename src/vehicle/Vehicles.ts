@@ -21,6 +21,10 @@ export interface VehicleSpec {
   riderCol: [number, number];
   /** Where Hamish's seated model goes (local x, y) and how far he leans back. */
   seat: [number, number, number];
+  /** Sat to one side (behind a wheel that isn't in the middle). */
+  seatZ?: number;
+  /** What there is to hold on to, left hand then right. */
+  hold: [V3, V3];
   wheels: [number, number][];
   wheelR: number;
   wheelY: number;
@@ -226,6 +230,7 @@ const trolley: VehicleSpec = {
   ballast: [0.3, 0.06, 0.22, 0.12, 2300],
   riderCol: [-0.06, 1.06],
   seat: [0, 0, 0.25],
+  hold: [[0.0, 0.775, 0.29], [0.0, 0.775, -0.29]],
   wheels: TROLLEY_WHEELS,
   wheelR: 0.09,
   wheelY: 0.06,
@@ -312,6 +317,7 @@ const scooter: VehicleSpec = {
   ballast: [0.4, 0.07, 0.25, 0.13, 3000],
   riderCol: [-0.15, 1.0],
   seat: [-0.2, 0.32, 0.1],
+  hold: [[0.4, 1.125, 0.25], [0.4, 1.125, -0.25]],
   wheels: SCOOTER_WHEELS,
   wheelR: 0.13,
   wheelY: 0.12,
@@ -406,6 +412,8 @@ const buggy: VehicleSpec = {
   ballast: [0.6, 0.08, 0.4, 0.22, 3000],
   riderCol: [-0.05, 1.12],
   seat: [-0.18, 0.39, 0.12],
+  seatZ: 0.27,
+  hold: [[0.33, 1.04, 0.41], [0.33, 1.04, 0.13]],
   wheels: BUGGY_WHEELS,
   wheelR: 0.2,
   wheelY: 0.2,
@@ -496,6 +504,8 @@ const gritter: VehicleSpec = {
   ballast: [1.1, 0.1, 0.66, 0.14, 4200],
   riderCol: [0.55, 1.6],
   seat: [0.72, 0.72, 0.18],
+  seatZ: 0.42,
+  hold: [[1.17, 1.16, 0.61], [1.17, 1.16, 0.23]],
   wheels: GRIT_WHEELS,
   wheelR: 0.42,
   wheelY: 0.36,
@@ -535,8 +545,10 @@ const gritter: VehicleSpec = {
     p.add(rbox(0.16, 0.36, 1.84, 0.03), dark, [1.36, 0.86, 0]);
     p.add(torus(0.2, 0.025, q(16, 8), 5), dark, [1.18, 1.14, 0.42], [0, Math.PI / 2, -0.6]);
     p.add(pipe([[1.36, 0.95, 0.42], [1.2, 1.12, 0.42]], 0.025, { seg: 5 }), dark);
-    p.add(rbox(0.46, 0.12, 0.62, 0.04), dark, [0.6, 0.9, 0]);
-    p.add(rbox(0.12, 0.62, 0.62, 0.04), dark, [0.32, 1.2, 0], [0, 0, 0.18]);
+    for (const z of [0.42, -0.42]) {
+      p.add(rbox(0.46, 0.12, 0.56, 0.04), dark, [0.6, 0.9, z]);
+      p.add(rbox(0.12, 0.62, 0.56, 0.04), dark, [0.32, 1.2, z], [0, 0, 0.18]);
+    }
     // the front: grille, lamps, a big bumper and the orange beacons on the windscreen header
     p.add(rbox(0.04, 0.42, 1.1, 0.02), dark, [1.77, 0.78, 0]);
     for (let i = 0; i < 5; i++) p.add(rbox(0.02, 0.03, 1.0, 0.01, 1), steel, [1.79, 0.62 + i * 0.08, 0]);

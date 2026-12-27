@@ -10,7 +10,6 @@ import { buildSea } from '../art/Water';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
 import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
-import { hiVis } from '../art/Accessories';
 import { carModel, diggerModel, tramModel } from '../art/Motors';
 import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
 import * as Road from '../world/Road';
@@ -64,11 +63,6 @@ function trigger(s: number, fn: () => void) {
       fn();
     }
   });
-}
-
-/** Hi-vis and a cap for traffic wardens and workies. */
-function dressUp(t: { rig: any }, vest: number, cap: number) {
-  hiVis(t.rig, vest, cap);
 }
 
 // =====================================================================
@@ -490,8 +484,7 @@ function kingsStables() {
   // the warden, ticketing the lot
   const ws = MARKS.ksrbend + 16;
   if (on(ws)) {
-    const w = G.crowd.tourist(ws, -(edgeL(ws) - 1.4), 'tourist', 0, 'Traffic Warden', 2500);
-    dressUp(w, 0xd8f020, 0x1c1c1c);
+    const w = G.crowd.tourist(ws, -(edgeL(ws) - 1.4), 'warden', 0, 'Traffic Warden', 2500);
     const say = once(() => G.commentary.say('warden', true));
     const orig = w.onForce?.bind(w);
     w.onForce = (f: number, o: any) => {
@@ -507,8 +500,7 @@ function kingsStables() {
 function caledonian() {
   const s = MARKS.westend - 9;
   if (!on(s)) return;
-  const d = G.crowd.tourist(s, -(edgeL(s) - 1.4), 'tourist', 0, 'Hotel Doorman', 500);
-  dressUp(d, 0x5a1420, 0x111111);
+  G.crowd.tourist(s, -(edgeL(s) - 1.4), 'doorman', 0, 'Hotel Doorman', 500);
   trigger(MARKS.lothian + 26, () => G.commentary.say('caley', true));
 }
 
@@ -953,8 +945,7 @@ function matchDay() {
   taper(w0 + 48, 1);
   taper(w0 + 70, -1);
   for (const [s, side] of [[w0 + 33, -1], [w0 + 55, 1], [w0 + 77, -1]] as const) {
-    const st = G.crowd.tourist(s, side * 4.2, 'tourist', 0, 'Steward', 300);
-    dressUp(st, 0xd8ff2a, 0x161616);
+    G.crowd.tourist(s, side * 4.2, 'warden', 0, 'Steward', 300);
   }
   // a sack of footballs, burst across the road, and the fan zone's giant inflatables
   for (let k = 0; k < 10; k++) football(w0 + 60 + r() * 14, (r() - 0.5) * 9);

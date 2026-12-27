@@ -15,6 +15,7 @@ export function installDebug(game: any) {
   w.landAt = landAt;
   w.landData = land;
   w.PLAN = PLAN;
+  w.G = G;
   /** Step n frames by hand (pauses the live loop); only the last one is drawn. */
   const F = (n = 1) => {
     w.__paused = true;

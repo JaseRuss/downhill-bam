@@ -294,8 +294,8 @@ export function statue(o: Outfit, pose: (r: Rig) => void) {
   const rig = buildHuman(o);
   pose(rig);
   rig.root.updateMatrixWorld(true);
-  const { geos, mat } = bakeFigure(rig, new THREE.Matrix4(), QUALITY.detail);
-  const m = new THREE.Mesh(mergeGeometries(geos, false)!, mat);
+  const { geo, mat } = bakeFigure(rig, new THREE.Matrix4(), 0);
+  const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
   return m;
 }

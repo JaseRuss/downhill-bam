@@ -7,13 +7,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { color } from '../art/Materials';
 import { ball, cyl, loft, model, Parts, q, rbox } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
-import { bakeFigure, buildHuman, carollerOutfit, cyclistOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
-import { bagpipes, bicycle, bumbag, camera, helmet, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
+import { bakeFigure, buildHuman, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
+import { bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
-export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller';
+export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman';
 
 /** How a wee marcher behaves: walking back and forth across the street, blocking, or floating down. */
 export type MarchRole = 'walker' | 'blocker' | 'floater';
+
+const grip = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
 export class Tourist implements Entity {
   kind = 'tourist';
@@ -29,7 +31,10 @@ export class Tourist implements Entity {
   bob = Math.random() * 10;
   seed = Math.random() * 10;
   half: number;
-  photographer = Math.random() < 0.35;
+  photographer = Math.random() < 0.2;
+  /** How they stand about, and on which leg. */
+  idle: Idle = IDLES[Math.floor(Math.random() * IDLES.length)];
+  private lefty = Math.random() < 0.5;
   /** Influencers: the phone screen that flashes. */
   private flash: THREE.Mesh | null = null;
   private flashT = 1 + Math.random() * 4;
@@ -52,7 +57,7 @@ export class Tourist implements Entity {
 
   constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0) {
     const fan = type === 'hearts' || type === 'hibs';
-    const outfit = type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
+    const outfit = type === 'workie' ? workerOutfit(0xd6e420, Math.random) : type === 'warden' ? workerOutfit(0xd8e82a, Math.random) : type === 'doorman' ? doormanOutfit(Math.random) : type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
     this.rig = buildHuman(outfit);
     this.half = this.rig.height / 2;
     const p = toWorld(s, u, this.half + yOff + 0.03);
@@ -75,7 +80,14 @@ export class Tourist implements Entity {
     this.rig.root.position.y = -this.half;
     this.mesh.add(this.rig.root);
     this.props();
+    if (this.type === 'doorman') this.idle = 'behind';
+    if (this.stands) poseIdle(this.rig, this.idle, this.seed, this.lefty);
     G.scene.add(this.mesh);
+  }
+
+  /** Just standing about, rather than performing. */
+  private get stands() {
+    return this.type === 'tourist' || this.type === 'workie' || this.type === 'warden' || this.type === 'doorman';
   }
 
   /** Bits and bobs: bagpipes, a lantern, a camera. */
@@ -91,6 +103,8 @@ export class Tourist implements Entity {
       const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#f4f1ea', '#b3121c']][Math.floor(Math.random() * 3)];
       scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
     }
+    else if (this.type === 'workie') hiVis(r, 0xf2c21a, true);
+    else if (this.type === 'warden') hiVis(r, 0x1c1c22);
     else if (this.type === 'ghost') lantern(r);
     else if (this.type === 'wizard') {
       specs(r);
@@ -100,8 +114,7 @@ export class Tourist implements Entity {
       scarf(r, a, b, -1);
       wand(r);
       // a pointy hat on some
-      if (Math.random() < 0.4) {
-        if (r.hat) r.hat.visible = false;
+      if (r.outfit.covered) {
         pointyHat(r, Math.random() < 0.5);
       }
     } else if (this.type === 'influencer') {
@@ -112,9 +125,10 @@ export class Tourist implements Entity {
       // a two-colour bar scarf round the neck
       scarf(r, this.type === 'hearts' ? '#7a1f3d' : '#0b6b3a', '#f2f2f2', 1);
     } else if (this.type === 'tourist') {
-      camera(r, this.photographer);
-      if (Math.random() < 0.4) bumbag(r);
-      if (XMAS && Math.random() < 0.55) {
+      if (this.idle === 'phone' && !this.photographer) (this.lefty = false), phone(r, false);
+      else if (this.photographer || Math.random() < 0.3) camera(r, this.photographer);
+      if (Math.random() < 0.12 && r.outfit.top !== 'coat') bumbag(r, [0x31508a, 0x1c1c20, 0x8a2f3a][Math.floor(Math.random() * 3)]);
+      if (XMAS && (Math.random() < 0.5 || (r.outfit.top === 'coat' && r.outfit.sex === 'f'))) {
         const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#1b3f7a', '#f4f1ea'], ['#5a2a6a', '#d8c2e8']][Math.floor(Math.random() * 4)];
         scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
       }
@@ -333,21 +347,20 @@ export class Tourist implements Entity {
       if (this.lod) this.lod.visible = false;
       rig.root.visible = true;
     }
-    poseStand(rig, this.bob + this.seed);
+    if (this.stands) poseIdle(rig, this.idle, this.bob * 0.7 + this.seed, this.lefty);
+    else poseStand(rig, this.bob + this.seed);
     if (this.type === 'piper') {
-      rig.shoulderL.rotation.set(-0.3, 0, 0.9);
-      rig.shoulderR.rotation.set(0.3, 0, 1.0);
-      rig.elbowL.rotation.z = 1.5;
-      rig.elbowR.rotation.z = 1.4 + Math.sin(this.bob * 8) * 0.08;
+      // both hands on the chanter, the left one uppermost, fingers going
+      const k = rig.height / 1.75, f = Math.sin(this.bob * 8) * 0.004;
+      reach(rig, true, [0.262 * k, (-0.05 + f) * k, 0.03 * k], [-0.1, -0.5, 1], 0.085);
+      reach(rig, false, [0.275 * k, (-0.14 - f) * k, -0.02 * k], [-0.2, -0.6, -1], 0.085);
+      rig.head.rotation.set(0, 0.06, -0.06);
       rig.chest.rotation.z = Math.sin(this.bob * 3) * 0.05; // swaying to the tune
       rig.kneeL.rotation.z = -Math.max(0, Math.sin(this.bob * 3)) * 0.3; // tapping a foot
     } else if (this.type === 'caroller') {
       // book up in both hands, swaying to the tune, chin up on the high notes
       const ph = this.bob * 1.9;
-      rig.shoulderL.rotation.set(-0.12, 0.35, 0.62);
-      rig.shoulderR.rotation.set(0.12, -0.35, 0.62);
-      rig.elbowL.rotation.z = 1.05;
-      rig.elbowR.rotation.z = 1.05;
+      for (const z of [1, -1]) reach(rig, z > 0, [0.36, 0.11, z * 0.12], [-0.5, -1, z * 0.7], 0.08);
       rig.chest.rotation.x = Math.sin(ph) * 0.05;
       rig.head.rotation.set(-Math.sin(ph) * 0.06, 0, 0.06 + Math.max(0, Math.sin(ph * 0.5 + this.seed)) * 0.22);
     } else if (this.type === 'mime') {
@@ -407,10 +420,6 @@ export class Tourist implements Entity {
       rig.pelvis.rotation.z = -0.32;
       rig.chest.rotation.z = -0.25;
       rig.head.rotation.z = 0.35;
-      rig.shoulderL.rotation.set(-0.12, 0, 1.15);
-      rig.shoulderR.rotation.set(0.12, 0, 1.15);
-      rig.elbowL.rotation.z = 0.25;
-      rig.elbowR.rotation.z = 0.25;
       rig.hipL.rotation.set(0, 0, 1.0 + Math.sin(ph) * 0.42);
       rig.hipR.rotation.set(0, 0, 1.0 - Math.sin(ph) * 0.42);
       rig.kneeL.rotation.set(0, 0, -1.35 - Math.cos(ph) * 0.4);
@@ -418,9 +427,18 @@ export class Tourist implements Entity {
       const crank = this.bike?.getObjectByName('crank');
       if (crank) crank.rotation.z = -ph;
       rig.root.position.y = -this.half + 0.06 * (rig.height / 1.75);
+      // hands on the grips, wherever that leaves the arms
+      if (this.bike) for (const z of [1, -1]) {
+        grip.set(0.36, 1.02, z * 0.24).applyMatrix4(this.bike.matrix);
+        grip.sub(rig.pelvis.position).applyAxisAngle(Z, 0.32).sub(rig.chest.position).applyAxisAngle(Z, 0.25);
+        reach(rig, z > 0, [grip.x, grip.y, grip.z], [-0.4, -1, z * 0.6], 0.07);
+      }
     } else if (this.photographer) {
-      rig.shoulderR.rotation.set(0.1, 0, 1.55);
-      rig.elbowR.rotation.z = 1.9;
+      // the camera up to one eye, the other hand under the lens
+      const k = rig.height / 1.75;
+      reach(rig, false, [0.17 * k, 0.46 * k, -0.07 * k], [0.1, -1, -0.55], 0.08);
+      reach(rig, true, [0.2 * k, 0.4 * k, 0.03 * k], [0.1, -1, 0.5], 0.08);
+      rig.head.rotation.set(0, 0, 0.02);
     }
   }
 
@@ -457,9 +475,9 @@ export class Tourist implements Entity {
       if (!l) byMat.set(mat, (l = []));
       l.push(g);
     };
-    // the body and head, posed as they stand, at a fraction of the detail
+    // the figure, posed as it stands, at a fraction of the detail
     const fig = bakeFigure(this.rig, inv);
-    for (const g of fig.geos) push(fig.mat, g);
+    push(fig.mat, fig.geo);
     // and whatever they're wearing or carrying
     root.traverseVisible((o: any) => {
       if (!o.isMesh || o.userData.fig || Array.isArray(o.material)) return;

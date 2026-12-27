@@ -5,6 +5,7 @@ import * as Road from '../world/Road';
 import { theta, toWorld, toRoad, forward, right, edgeL, edgeR } from '../world/Road';
 import { buildSeatedRider, Ragdoll, Runner, SeatedRider, seatKilt } from './Rider';
 import { VEHICLES, VehicleId, VehicleParts, VehicleSpec } from './Vehicles';
+import { reach, Rig } from '../art/Humanoid';
 import { LOOK } from '../game/Cosmetics';
 import { color } from '../art/Materials';
 import { bird } from '../props/Crowd';
@@ -137,7 +138,7 @@ export class Trolley implements Entity {
       this.rider.rig.body.geometry.dispose();
     }
     this.rider = buildSeatedRider();
-    this.rider.group.position.set(spec.seat[0], spec.seat[1], 0);
+    this.rider.group.position.set(spec.seat[0], spec.seat[1], spec.seatZ ?? 0);
     this.rider.rig.pelvis.rotation.z = spec.seat[2];
     if (!this.ejected) this.mesh.add(this.rider.group);
     if (this.siren) {
@@ -690,12 +691,12 @@ export class Trolley implements Entity {
       const tt = G.time;
       const flail = Math.min(1, sp / 12);
       const rig = this.rider.rig;
-      // arms up, waving wildly the faster he goes
-      rig.shoulderL.rotation.set(-0.45 - Math.sin(tt * 9) * 0.35 * flail, 0, 2.6 + Math.sin(tt * 7) * 0.4 * flail);
-      rig.shoulderR.rotation.set(0.45 + Math.sin(tt * 8 + 1) * 0.35 * flail, 0, 2.6 + Math.cos(tt * 7) * 0.4 * flail);
-      rig.elbowL.rotation.z = 0.3 + Math.sin(tt * 11) * 0.4 * flail;
-      rig.elbowR.rotation.z = 0.3 + Math.cos(tt * 10) * 0.4 * flail;
-      rig.head.rotation.z = -0.1 - flail * 0.15 + Math.sin(tt * 13) * 0.05 * flail;
+      // leaning into the bends and looking where he's going
+      const lat = Math.max(-1, Math.min(1, this.steer * Math.min(1, sp / 5) * 2.4));
+      this.lean += (lat - this.lean) * Math.min(1, dt * 5);
+      rig.chest.rotation.set(this.lean * 0.2, -this.lean * 0.12, -0.06 * flail + Math.sin(tt * 6.3) * 0.02 * flail);
+      rig.head.rotation.set(this.lean * -0.12, -this.lean * 0.5, -0.1 - flail * 0.15 + Math.sin(tt * 13) * 0.05 * flail);
+      this.ride(rig, dt, flail, tt);
       const air = this.grounded ? 0 : Math.min(1, this.airTime * 2);
       seatKilt(rig, air, Math.sin(tt * 20) * 0.04 * flail);
       // legs kick in the air
@@ -707,9 +708,44 @@ export class Trolley implements Entity {
     this.runner?.sync();
   }
 
+  private lean = 0;
+  private grab: [number, number] = [1, 1];
+  /**
+   * What his arms are doing. In a trolley there's nothing to steer with, so once it's rolling they go
+   * up like it's a rollercoaster; with handlebars or a wheel he hangs on, waving one arm when he's
+   * going well and both when he leaves the ground.
+   */
+  private ride(rig: Rig, dt: number, flail: number, tt: number) {
+    const bars = !!this.spec.engine && this.spec.id !== 'blower', up = !this.grounded && this.airTime > 0.18;
+    const want = bars ? [up ? 0 : 1, up || (flail > 0.75 && Math.sin(tt * 0.7) > 0.1) ? 0 : 1] : [flail > 0.3 || up ? 0 : 1, flail > 0.3 || up ? 0 : 1];
+    // where the seat has got to, so a grip on the vehicle can be found from his chest
+    rig.root.updateMatrix();
+    rig.pelvis.updateMatrix();
+    rig.chest.updateMatrix();
+    this.rider.group.updateMatrix();
+    HOLD.multiplyMatrices(this.rider.group.matrix, rig.root.matrix).multiply(rig.pelvis.matrix).multiply(rig.chest.matrix).invert();
+    for (const i of [0, 1] as const) {
+      const g = (this.grab[i] += (want[i] - this.grab[i]) * Math.min(1, dt * 9)), left = i === 0, m = left ? 1 : -1;
+      const sh = left ? rig.shoulderL : rig.shoulderR, el = left ? rig.elbowL : rig.elbowR;
+      // up and out in a big daft V
+      sh.rotation.set(m * (0.34 + Math.sin(tt * (9 - i) + i) * 0.22 * flail), 0, 2.62 + Math.sin(tt * 7 + i * 1.6) * 0.34 * flail);
+      el.rotation.set(0, 0, 0.32 + Math.sin(tt * (11 - i)) * 0.28 * flail);
+      if (g < 0.01) continue;
+      WAVE.copy(sh.quaternion);
+      const bend = el.rotation.z;
+      at.set(...this.spec.hold[i]).applyMatrix4(HOLD);
+      reach(rig, left, [at.x, at.y, at.z], [-0.5, -0.9, m * 0.55], 0.07);
+      const k = g * g * (3 - 2 * g);
+      sh.quaternion.slerpQuaternions(WAVE, sh.quaternion.clone(), k);
+      el.rotation.z = bend + (el.rotation.z - bend) * k;
+    }
+  }
+
   get focus() {
     return this.position;
   }
 }
+
+const HOLD = new THREE.Matrix4(), WAVE = new THREE.Quaternion(), at = new THREE.Vector3();
 
 export { STEP };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { M, color } from './Materials';
 import { aim, ball, cyl, lathe, loft, model as shared, Parts, pipe, q, rbox, torus, V3 } from './Model';
-import { D, HEAD_K, hatMesh, Rig, seatHat } from './Humanoid';
+import { D, faceOf, girthOf, hatMesh, Rig, seatHat, Shape, shapeOf } from './Humanoid';
 import { dry, dryOf } from '../season/Winter';
 
 /**
@@ -12,19 +12,85 @@ const R = D.headR; // head space is in head radii, like the head itself
 /** People keep the snow off themselves. */
 const model = (key: string, make: () => THREE.Object3D) => shared(key, () => dry(make));
 const scaleOf = (r: Rig) => r.height / 1.75;
-const hefty = (r: Rig) => ((r.outfit.build ?? 1) > 1.1 ? 0.07 : 0);
 
-/** Fit to the head: same scale as the face. */
+/** Fit to the head. */
 function onHead(r: Rig, g: THREE.Object3D) {
-  g.scale.setScalar(scaleOf(r) * HEAD_K);
+  g.scale.setScalar(scaleOf(r));
   r.head.add(g);
   return g;
 }
-/** Fit to the trunk: wider people wear wider things. */
-function onTrunk(r: Rig, bone: THREE.Object3D, g: THREE.Object3D) {
-  const s = scaleOf(r), b = r.outfit.build ?? 1;
-  g.scale.set(s * b, s, s * b);
+/** Fit to the trunk, over the clothes: modelled from the ground up like the clothes themselves. */
+function onTrunk(r: Rig, bone: THREE.Object3D, g: THREE.Object3D, from = 0) {
+  const s = scaleOf(r), k = girthOf(r);
+  g.scale.set(s * k, s, s * k);
+  g.position.y = -from * s;
   bone.add(g);
+  return g;
+}
+const CHEST_Y = D.pelvisY + D.abdomen;
+
+/** A strip of cloth lying on somebody: `path` runs over their clothes as [height, way round], and it stands `off` proud. */
+function strip(sh: Shape, path: [number, number][], wide: number, off: number, thick: number, rep: number) {
+  const pos: number[] = [], uv: number[] = [], ix: number[] = [], n = path.length;
+  let run = 0;
+  const mid = path.map(([y, a]) => new THREE.Vector3(...sh.on(y, a, off)));
+  // cross-section: up over the front and round the edges
+  const cs: [number, number][] = [[-0.5, 0], [-0.5, 0.6], [-0.4, 1], [0.4, 1], [0.5, 0.6], [0.5, 0]];
+  for (let i = 0; i < n; i++) {
+    const p = mid[i], d = mid[Math.min(n - 1, i + 1)].clone().sub(mid[Math.max(0, i - 1)]).normalize();
+    const out = new THREE.Vector3(p.x, 0, p.z).normalize();
+    out.addScaledVector(d, -out.dot(d)).normalize();
+    const side = new THREE.Vector3().crossVectors(d, out);
+    if (i) run += p.distanceTo(mid[i - 1]);
+    cs.forEach(([w, t], k) => {
+      const v = p.clone().addScaledVector(side, w * wide), a = Math.atan2(v.z, v.x), r0 = Math.max(Math.hypot(v.x, v.z), sh.at(v.y, a) + off);
+      v.set(Math.cos(a) * r0, v.y, Math.sin(a) * r0).addScaledVector(out, t * thick);
+      pos.push(v.x, v.y, v.z);
+      uv.push(run * rep, k / (cs.length - 1));
+      if (i && k) { const b = i * cs.length + k; ix.push(b - 1 - cs.length, b - 1, b, b - 1 - cs.length, b, b - cs.length); }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
+}
+/** A closed roll of striped wool. */
+function roll(at: V3[], r: number, rep: number, seg = q(12, 5)) {
+  const n = at.length, pos: number[] = [], uv: number[] = [], ix: number[] = [], P = at.map((a) => new THREE.Vector3(...a)), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i <= n; i++) {
+    const p = P[i % n], d = P[(i + 1) % n].clone().sub(P[(i - 1 + n) % n]).normalize(), out = new THREE.Vector3().crossVectors(d, up).normalize(), v = new THREE.Vector3().crossVectors(out, d);
+    for (let j = 0; j <= seg; j++) {
+      const a = (j / seg) * Math.PI * 2, k = r * (1 + 0.07 * Math.sin(a * 3 + i * 0.7) + 0.05 * Math.sin(i * 1.3));
+      const q3 = p.clone().addScaledVector(out, Math.cos(a) * k).addScaledVector(v, Math.sin(a) * k * 1.12);
+      pos.push(q3.x, q3.y, q3.z);
+      uv.push((i / n) * rep / 4, j / seg);
+      if (i && j) { const b = i * (seg + 1) + j; ix.push(b - seg - 2, b - 1, b, b - seg - 2, b, b - seg - 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
+}
+/** The same all the way round, between two heights. */
+function band(sh: Shape, y0: number, y1: number, off: number, rep = 0, tilt = 0, seg = q(36, 14)) {
+  const pos: number[] = [], uv: number[] = [], ix: number[] = [], rows: [number, number][] = [[0, -0.004], [0.12, 0.7], [0.5, 1], [0.88, 0.7], [1, -0.004]];
+  for (let j = 0; j < rows.length; j++) for (let i = 0; i <= seg; i++) {
+    const a = (i / seg) * Math.PI * 2, y = y0 + (y1 - y0) * rows[j][0] + tilt * Math.cos(a);
+    pos.push(...sh.on(y, a, off * rows[j][1] + 0.002));
+    uv.push((i / seg) * rep, rows[j][0]);
+    if (i && j) { const b = j * (seg + 1) + i; ix.push(b - 1 - (seg + 1), b - 1, b, b - 1 - (seg + 1), b, b - (seg + 1)); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
   return g;
 }
 function inHand(r: Rig, g: THREE.Object3D) {
@@ -35,54 +101,66 @@ function inHand(r: Rig, g: THREE.Object3D) {
 const hr = (x: number, y: number, z: number): V3 => [x * R, y * R, z * R];
 
 /** The arms of a pair of glasses, back over the ears. */
-function temples(p: Parts, mat: THREE.Material, y: number) {
-  for (const z of [-1, 1]) p.add(pipe([hr(0.98, y, z * 0.6), hr(0.1, y + 0.03, z * 0.95), hr(-0.2, y - 0.12, z * 0.94)], 0.02 * R, { seg: 4 }), mat);
+function temples(p: Parts, mat: THREE.Material, f: ReturnType<typeof faceOf>, x: number, half: number) {
+  const [ex, ey, ez] = f.ear;
+  for (const z of [-1, 1]) p.add(pipe([[x - 0.004, ey + 0.004, z * half], [x - 0.03, ey + 0.004, z * Math.max(half, ez - 0.004)], [ex + 0.004, ey + 0.004, z * (ez - 0.001)], [ex - 0.014, ey - 0.018, z * (ez - 0.004)]], 0.0015, { seg: 4 }), mat);
 }
 
 /** Round wire-rimmed specs. */
 export function specs(r: Rig) {
-  return onHead(r, model('specs', () => {
-    const p = new Parts();
-    const wire = color(0x15120f, 0.4, 0.6);
-    for (const z of [-1, 1]) p.add(torus(0.21 * R, 0.026 * R, q(16, 8), 5), wire, hr(1.0, 0.2, z * 0.36), [0, Math.PI / 2, 0]);
-    p.add(cyl(0.02 * R, 0.02 * R, 0.32 * R, 5), wire, hr(1.0, 0.25, 0), [Math.PI / 2, 0, 0]);
-    temples(p, wire, 0.2);
+  const f = faceOf(r);
+  return onHead(r, model(`specs|${f.bridge}|${f.eye[2]}|${f.ear[2]}`, () => {
+    const p = new Parts(), wire = color(0x15120f, 0.4, 0.6), x = f.bridge + 0.004;
+    for (const z of [-1, 1]) p.add(torus(0.0215, 0.0016, q(24, 10), 5), wire, [x - 0.006, f.eye[1] - 0.003, z * (f.eye[2] + 0.001)], [0, Math.PI / 2 + z * 0.14, 0]);
+    p.add(pipe([[x - 0.005, f.eye[1] + 0.002, -0.011], [x + 0.002, f.eye[1] + 0.006, 0], [x - 0.005, f.eye[1] + 0.002, 0.011]], 0.0014, { seg: 4, curve: true }), wire);
+    temples(p, wire, f, x - 0.008, f.eye[2] + 0.0225);
     return p.build();
   }));
 }
 
 /** Big dark sunglasses. */
 export function shades(r: Rig) {
-  return onHead(r, model('shades', () => {
-    const p = new Parts();
-    const lens = color(0x0a0a0a, 0.15, 0.6), frame = color(0x111111, 0.4);
-    for (const z of [-1, 1]) p.add(rbox(0.06 * R, 0.32 * R, 0.46 * R, 0.028 * R, 1), lens, hr(0.99, 0.19, z * 0.31), [0, -z * 0.12, 0]);
-    p.add(rbox(0.07 * R, 0.07 * R, 1.16 * R, 0.03 * R, 1), frame, hr(0.985, 0.34, 0));
-    temples(p, frame, 0.3);
+  const f = faceOf(r);
+  return onHead(r, model(`shades|${f.bridge}|${f.eye[2]}|${f.ear[2]}`, () => {
+    const p = new Parts(), lens = color(0x0a0a0a, 0.12, 0.6), frame = color(0x111111, 0.4), x = f.bridge + 0.003;
+    // lenses bowed round the face
+    for (const z of [-1, 1]) p.add(ball(0.0265, q(16, 8), 0.84, 0.2, 1.04), lens, [x - 0.006, f.eye[1] - 0.004, z * (f.eye[2] + 0.002)], [0, -z * 0.2, 0]);
+    p.add(pipe([[x - 0.012, f.eye[1] + 0.017, -(f.eye[2] + 0.027)], [x + 0.002, f.eye[1] + 0.016, -0.02], [x + 0.002, f.eye[1] + 0.013, 0], [x + 0.002, f.eye[1] + 0.016, 0.02], [x - 0.012, f.eye[1] + 0.017, f.eye[2] + 0.027]], 0.0026, { seg: 5, curve: true }), frame);
+    temples(p, frame, f, x - 0.009, f.eye[2] + 0.027);
     return p.build();
   }));
 }
 
-/** A striped scarf: once round the neck, one end down the front. */
+/** A striped scarf: a couple of loose turns round the neck, one end down the front. */
 export function scarf(r: Rig, a: string, b: string, side = 1) {
-  const mat = dryOf(M.stripes(a, b));
-  const g = model(`scarf|${a}|${b}|${side}|${hefty(r)}`, () => {
+  const mat = dryOf(M.stripes(a, b)), sh = shapeOf(r);
+  const g = model(`scarf|${a}|${b}|${side}|${sh.id}`, () => {
     const p = new Parts();
-    p.add(loft([
-      { t: 0.285, w: 0.084, d: [0.088, 0.09] },
-      { t: 0.325, w: 0.094, d: [0.098, 0.1] },
-      { t: 0.362, w: 0.082, d: [0.086, 0.088] },
-    ], { seg: q(16, 8), sub: 1, uv: [3, 1] }), mat);
-    // the loose end, lying on the chest
-    p.add(loft([
-      { t: -0.1, w: 0.044, d: 0.012 },
-      { t: 0.05, w: 0.046, d: 0.014 },
-      { t: 0.2, w: 0.044, d: 0.016 },
-      { t: 0.31, w: 0.04, d: 0.02 },
-    ], { seg: 8, n: 4, uv: [0.5, 1.6], swap: true }), mat, [0.142 + hefty(r) * 0.7, 0, side * 0.07], [0, 0, 0.07 - hefty(r) * 0.5]);
+    // two rolls of wool, snug to the neck at the top and lying on the collar below
+    const turn = (y: number, thick: number, tilt: number, ph: number, lean: number) => {
+      const N = q(30, 12), at: V3[] = [];
+      for (let i = 0; i < N; i++) {
+        const t = (i / N) * Math.PI * 2, yy = y + tilt * Math.cos(t) + 0.006 * Math.sin(t * 3 + ph);
+        const k = Math.min(0.112, Math.max(0.066, sh.at(yy, t) * 0.92)) + lean;
+        at.push([Math.cos(t) * k - 0.004, yy, Math.sin(t) * k * 0.98]);
+      }
+      p.add(roll(at, thick, 11), mat);
+    };
+    turn(1.452, 0.031, -0.03, side, 0.008);
+    turn(1.492, 0.027, -0.022, side + 2, 0.0);
+    // the loose end
+    const path: [number, number][] = [];
+    const M0 = q(14, 5);
+    for (let i = 0; i <= M0; i++) { const t = i / M0; path.push([1.43 - t * 0.38, side * (0.42 - 0.02 * t + 0.025 * Math.sin(t * 5))]); }
+    p.add(strip(sh, path, 0.105, 0.012, 0.013, 3.2), mat);
+    const wool = color(b, 0.95), [ey, ea] = path[path.length - 1];
+    for (let i = -3; i <= 3; i++) {
+      const c = new THREE.Vector3(...sh.on(ey - 0.024, ea + i * 0.075, 0.017));
+      p.add(cyl(0.004, 0.0055, 0.055, 4), wool, [c.x, c.y, c.z], [0, 0, 0.06]);
+    }
     return p.build();
   });
-  return onTrunk(r, r.chest, g);
+  return onTrunk(r, r.chest, g, CHEST_Y);
 }
 
 /** A wand, held out in front. */
@@ -189,38 +267,56 @@ export function lantern(r: Rig) {
 }
 
 /** A tourist's camera: round the neck, or up in one hand. */
+function cameraParts(p: Parts) {
+  const body = color(0x18181a, 0.5), chrome = color(0xb9bec4, 0.3, 0.8), glass = color(0x0c1420, 0.1, 0.6);
+  p.add(rbox(0.044, 0.078, 0.13, 0.01, 1), body);
+  p.add(rbox(0.036, 0.022, 0.046, 0.007, 1), body, [0, 0.046, 0]);
+  p.add(rbox(0.046, 0.012, 0.126, 0.004, 1), chrome, [0, 0.036, 0]);
+  p.add(cyl(0.033, 0.036, 0.05, q(20, 8)), body, [0.045, -0.006, 0], [0, 0, -Math.PI / 2]);
+  p.add(cyl(0.037, 0.037, 0.014, q(20, 8)), color(0x26262a, 0.8), [0.05, -0.006, 0], [0, 0, -Math.PI / 2]);
+  p.add(cyl(0.027, 0.027, 0.006, q(20, 8)), glass, [0.07, -0.006, 0], [0, 0, -Math.PI / 2]);
+  p.add(cyl(0.008, 0.008, 0.01, 8), chrome, [0, 0.046, 0.045]);
+}
 export function camera(r: Rig, held: boolean) {
-  const g = model(`camera|${held}`, () => {
-    const p = new Parts();
-    const body = color(0x18181a, 0.5), chrome = color(0xb9bec4, 0.3, 0.8), glass = color(0x0c1420, 0.1, 0.6);
-    p.add(rbox(0.06, 0.082, 0.13, 0.012, 1), body);
-    p.add(rbox(0.05, 0.022, 0.06, 0.008, 1), chrome, [0, 0.048, 0]);
-    p.add(cyl(0.036, 0.04, 0.05, q(14, 8)), body, [0.05, -0.004, 0], [0, 0, -Math.PI / 2]);
-    p.add(cyl(0.03, 0.03, 0.006, q(14, 8)), glass, [0.076, -0.004, 0], [0, 0, -Math.PI / 2]);
-    p.add(cyl(0.008, 0.008, 0.01, 6), chrome, [0, 0.046, 0.045]);
-    if (!held) p.add(pipe([[0, 0.04, 0.062], [-0.08, 0.2, 0.1], [-0.25, 0.22, 0], [-0.08, 0.2, -0.1], [0, 0.04, -0.062]], 0.006, { seg: 4, curve: true, steps: 3 }), body);
-    return p.build();
-  });
   if (held) {
-    g.position.set(0.05, -0.31, 0);
+    const g = model('camera|held', () => {
+      const p = new Parts();
+      cameraParts(p);
+      return p.build();
+    });
+    g.position.set(0.05, -0.33, 0);
     return inHand(r, g);
   }
-  g.position.set(0.19 + hefty(r) * 0.6, 0.1, 0);
-  return onTrunk(r, r.chest, g);
+  const sh = shapeOf(r);
+  const g = model(`camera|${sh.id}`, () => {
+    const p = new Parts(), c = new Parts(), y = 1.2, x = sh.at(y, 0);
+    cameraParts(c);
+    p.sub(c, [x + 0.026, y, 0], [0, 0, -0.08]);
+    // the strap, over the clothes and round the back of the neck
+    const web = color(0x202024, 0.8);
+    for (const z of [1, -1]) {
+      const path: V3[] = [[x + 0.02, y + 0.03, z * 0.064]];
+      for (const [yy, a] of [[1.29, 0.42], [1.36, 0.62], [1.42, 0.95]] as [number, number][]) path.push(sh.on(yy, z * a, 0.006));
+      path.push([0.02, 1.475, z * 0.082], [-0.045, 1.488, z * 0.062], [-0.075, 1.486, 0]);
+      p.add(pipe(path, 0.0055, { seg: 4, curve: true, steps: q(3, 2) }), web);
+    }
+    return p.build();
+  });
+  return onTrunk(r, r.chest, g, CHEST_Y);
 }
 
 /** A bum bag, worn at the front like a pro. */
-export function bumbag(r: Rig, hex = 0x3a86ff) {
-  const bf = hefty(r);
-  const g = model(`bumbag|${hex}|${bf}`, () => {
-    const p = new Parts();
-    const nylon = color(hex, 0.7);
-    p.add(loft([{ t: 0.035, w: 0.172, d: [0.124 + bf, 0.124] }, { t: 0.068, w: 0.168, d: [0.122 + bf, 0.12] }], { seg: q(18, 8), n: 2.4 }), color(0x16161a, 0.7));
-    p.add(ball(0.07, q(12, 6), 0.72, 0.6, 1.5), nylon, [0.14 + bf, 0.04, 0.02]);
-    p.add(rbox(0.01, 0.012, 0.13, 0.004, 1), color(0x16161a, 0.5), [0.176 + bf, 0.058, 0.02]);
+export function bumbag(r: Rig, hex = 0x31508a) {
+  const sh = shapeOf(r);
+  const g = model(`bumbag|${hex}|${sh.id}`, () => {
+    const p = new Parts(), nylon = color(hex, 0.75), y = 1.0, x = sh.at(y, 0.1);
+    p.add(band(sh, y - 0.015, y + 0.015, 0.005), color(0x16161a, 0.7));
+    p.add(ball(0.066, q(16, 8), 0.62, 0.75, 1.75), nylon, [x + 0.008, y - 0.012, 0.03]);
+    p.add(ball(0.05, q(14, 6), 0.55, 0.62, 1.6), nylon, [x + 0.032, y - 0.026, 0.03]);
+    p.add(rbox(0.004, 0.005, 0.15, 0.002, 1), color(0x16161a, 0.5), [x + 0.047, y + 0.012, 0.03], [0, 0, 0.3]);
     return p.build();
   });
-  return onTrunk(r, r.pelvis, g);
+  return onTrunk(r, r.pelvis, g, D.pelvisY);
 }
 
 /** A phone at arm's length (on a stick, if `len` says so). Returns the screen, which can flash. */
@@ -366,31 +462,34 @@ export function bicycle(r: Rig, hex: number, basket: boolean) {
   return g;
 }
 
-/** Hi-vis and a cap, for traffic wardens and workies. */
-export function hiVis(r: Rig, vest: number, cap: number) {
-  const bf = hefty(r);
-  const g = model(`hivis|${vest}|${bf}`, () => {
-    const p = new Parts();
-    const cloth = color(vest, 0.6), tape = color(0xe8e8e8, 0.2, 0.6);
-    const body = [
-      { t: -0.1, w: 0.17, d: [0.128 + bf * 1.05, 0.118] },
-      { t: 0.01, w: 0.168, d: [0.124 + bf, 0.11] },
-      { t: 0.11, w: 0.194, d: [0.146 + bf * 0.5, 0.126] },
-      { t: 0.19, w: 0.214, d: [0.154 + bf * 0.2, 0.138] },
-      { t: 0.245, w: 0.236, d: [0.136, 0.132] },
-      { t: 0.283, w: 0.232, d: [0.114, 0.118] },
-      { t: 0.308, w: 0.168, d: [0.093, 0.099] },
-      { t: 0.322, w: 0.094, d: [0.072, 0.078] },
-    ] as { t: number; w: number; d: [number, number] }[];
-    p.add(loft(body, { seg: q(20, 8), n: 2.4 }), cloth);
-    const band = (t: number, w: number, df: number, db: number) =>
-      p.add(loft([{ t, w: w + 0.004, d: [df + 0.004, db + 0.004] }, { t: t + 0.036, w: w + 0.004, d: [df + 0.004, db + 0.004] }], { seg: q(20, 8), n: 2.4 }), tape);
-    band(-0.06, 0.169, 0.126 + bf * 1.02, 0.114);
-    band(0.07, 0.185, 0.14 + bf * 0.7, 0.12);
+/** Reflective tape round a hi-vis jacket (see workerOutfit), and a hard hat or a cap. */
+export function hiVis(r: Rig, cap: number, hard = false) {
+  const sh = shapeOf(r);
+  const g = model(`hivis|${sh.id}`, () => {
+    const p = new Parts(), tape = color(0xdfe3e6, 0.25, 0.35);
+    p.add(band(sh, 1.0, 1.05, 0.004), tape);
+    p.add(band(sh, 1.13, 1.18, 0.004), tape);
+    for (const z of [1, -1]) {
+      const path: [number, number][] = [];
+      for (let i = 0; i <= 8; i++) path.push([1.18 + i * 0.027, z * (0.62 + i * 0.012)]);
+      p.add(strip(sh, path, 0.05, 0.002, 0.003, 1), tape);
+      p.add(strip(sh, path.map(([y, a]) => [y, Math.PI - a] as [number, number]).reverse(), 0.05, 0.002, 0.003, 1), tape);
+    }
     return p.build();
   });
-  onTrunk(r, r.chest, g);
+  onTrunk(r, r.chest, g, CHEST_Y);
   if (r.hat) r.hat.visible = false;
+  if (hard) {
+    const h = seatHat(model(`hardhat|${cap}`, () => {
+      const p = new Parts(), shell = color(cap, 0.35);
+      p.add(lathe([[1.12, -0.5], [1.14, -0.42], [1.1, -0.15], [0.94, 0.12], [0.62, 0.34], [0.0001, 0.44]].map(([x, y]) => [x * R, y * R] as [number, number]), q(26, 12), { cap: 'none' }), shell);
+      p.add(loft([{ t: -0.5 * R, w: 1.16 * R, d: [1.5 * R, 1.2 * R] }, { t: -0.44 * R, w: 1.16 * R, d: [1.48 * R, 1.2 * R] }], { seg: q(26, 12) }), shell);
+      p.add(pipe([hr(1.02, -0.05, 0), hr(0.6, 0.4, 0), hr(0, 0.5, 0), hr(-0.6, 0.4, 0), hr(-1.02, -0.05, 0)], 0.07 * R, { seg: 6, curve: true }), shell);
+      return p.build();
+    }), scaleOf(r));
+    r.head.add(h);
+    return;
+  }
   const h = hatMesh('cap', color(cap, 0.6), scaleOf(r));
   if (h) r.head.add(h);
 }
