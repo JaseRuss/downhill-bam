@@ -3,6 +3,7 @@ import { M, color, envReady, mapMat } from '../art/Materials';
 import { canvas, signTex } from '../art/Textures';
 import { aim, ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3 } from '../art/Model';
 import { dryOf } from '../season/Winter';
+import { gritterBody } from './Gritter';
 
 export type VehicleId = 'trolley' | 'blower' | 'scooter' | 'buggy' | 'gritter';
 
@@ -95,6 +96,31 @@ interface WheelOpts {
   spokes?: number;
   /** Knobbly tread blocks round the tyre. */
   tread?: boolean;
+  /** A pressed steel rim, dished, with hand holes and a ring of nuts. */
+  lorry?: boolean;
+}
+/** Tyre, rim, disc, hub and nuts, the same from either side. */
+function lorryWheel(p: Parts, r: number, h: number, o: WheelOpts) {
+  const R = r * 0.62, seg = q(28, 14), nut = color(0x8b9096, 0.4, 0.8), arrow = color(0xe8c21a, 0.5);
+  p.add(lathe([[R, -h * 0.8], [r * 0.7, -h * 0.97], [r * 0.86, -h], [r * 0.95, -h * 0.9], [r * 0.99, -h * 0.66], [r * 0.99, h * 0.66], [r * 0.95, h * 0.9], [r * 0.86, h], [r * 0.7, h * 0.97], [R, h * 0.8]], seg, { cap: 'none', crease: 34 }), o.tyre, null, AXLE);
+  // three grooves' worth of tread, cut into blocks across the shoulders
+  const m = q(26, 12);
+  for (let i = 0; i < m; i++) for (const k of [-1, 1]) {
+    const a = ((i + (k > 0 ? 0.5 : 0)) / m) * Math.PI * 2;
+    p.add(rbox(r * 0.17, r * 0.05, h * 0.78, r * 0.012, 1), o.tyre, [Math.cos(a) * r * 0.99, Math.sin(a) * r * 0.99, k * h * 0.52], [0, 0, a + Math.PI / 2], null, 0.9);
+  }
+  const ring = (rad: number, n: number, a0 = 0): [number, number][] => Array.from({ length: n }, (_, i) => [Math.cos(a0 + (i / n) * Math.PI * 2) * rad, Math.sin(a0 + (i / n) * Math.PI * 2) * rad]);
+  const holes = ring(R * 0.7, 8).map(([x, y]) => ring(R * 0.115, 8).map(([a, b]) => [x + a, y + b] as [number, number]));
+  p.add(extrude(ring(R + 0.005, seg), h * 1.72, r * 0.012, [ring(R * 0.93, seg)]), o.hub);
+  p.add(extrude(ring(R * 0.94, seg), h * 0.16, 0, holes), o.hub, null, null, null, 0.86);
+  for (const k of [1, -1]) {
+    const turn = k > 0 ? AXLE : ([-Math.PI / 2, 0, 0] as V3);
+    p.add(lathe([[0.0001, h * 0.62], [R * 0.17, h * 0.6], [R * 0.2, h * 0.52], [R * 0.21, h * 0.3], [R * 0.5, h * 0.24], [R * 0.54, h * 0.06]], seg, { cap: 'none', crease: 34 }), o.hub, null, turn);
+    for (const [x, y] of ring(R * 0.37, 8, 0.39)) {
+      p.add(cyl(R * 0.045, R * 0.052, h * 0.24, 6), nut, [x, y, k * h * 0.34], turn);
+      p.add(rbox(R * 0.13, R * 0.035, h * 0.05, 0.001, 1), arrow, [x * 1.13, y * 1.13, k * h * 0.31], [0, 0, Math.atan2(y, x) + 0.5]);
+    }
+  }
 }
 /** A wheel group with a 'spin' child (rotates about local Z). */
 function wheel(r: number, width: number, o: WheelOpts) {
@@ -112,10 +138,11 @@ function wheel(r: number, width: number, o: WheelOpts) {
   }
   const p = new Parts();
   const h = width / 2;
-  p.add(lathe([[r * 0.6, -h * 0.9], [r * 0.9, -h], [r, -h * 0.55], [r, h * 0.55], [r * 0.9, h], [r * 0.6, h * 0.9]], q(20, 10), { cap: 'none', crease: 30 }), o.tyre, null, AXLE);
-  p.add(lathe([[0.0001, -h * 0.72], [r * 0.2, -h * 0.76], [r * 0.3, -h * 0.6], [r * 0.62, -h * 0.66], [r * 0.62, h * 0.66], [r * 0.3, h * 0.6], [r * 0.2, h * 0.76], [0.0001, h * 0.72]], q(16, 8), { cap: 'none' }), o.hub, null, AXLE);
+  if (o.lorry) lorryWheel(p, r, h, o);
+  else p.add(lathe([[r * 0.6, -h * 0.9], [r * 0.9, -h], [r, -h * 0.55], [r, h * 0.55], [r * 0.9, h], [r * 0.6, h * 0.9]], q(20, 10), { cap: 'none', crease: 30 }), o.tyre, null, AXLE);
+  if (!o.lorry) p.add(lathe([[0.0001, -h * 0.72], [r * 0.2, -h * 0.76], [r * 0.3, -h * 0.6], [r * 0.62, -h * 0.66], [r * 0.62, h * 0.66], [r * 0.3, h * 0.6], [r * 0.2, h * 0.76], [0.0001, h * 0.72]], q(16, 8), { cap: 'none' }), o.hub, null, AXLE);
   // spokes, so you can see it turning
-  const n = o.spokes ?? 3;
+  const n = o.lorry ? 0 : o.spokes ?? 3;
   for (let i = 0; i < n; i++) p.add(rbox(r * 0.5, r * 0.13, width * 0.74, r * 0.03, 1), o.hub, aim([0, 0, 0], [0, 0, 1]).multiply(new THREE.Matrix4().makeRotationY((i / n) * Math.PI * 2)).multiply(new THREE.Matrix4().makeTranslation(r * 0.36, 0, 0)), null, null, 0.8);
   if (o.tread) {
     const m = q(18, 9);
@@ -147,7 +174,7 @@ function coil(r: number) {
   });
 }
 
-function wheelsAndSprings(g: THREE.Group, spec: { wheels: [number, number][]; wheelR: number }, width: number, w: WheelOpts, coilR: number, springTop: number): VehicleParts {
+function wheelsAndSprings(g: THREE.Group, spec: { wheels: [number, number][]; wheelR: number }, width: number, w: WheelOpts, coilR: number, springTop: number, inset = 1): VehicleParts {
   const wheels: THREE.Object3D[] = [];
   const springs: THREE.Object3D[] = [];
   const proto = wheel(spec.wheelR, width, w);
@@ -156,7 +183,7 @@ function wheelsAndSprings(g: THREE.Group, spec: { wheels: [number, number][]; wh
     g.add(wh);
     wheels.push(wh);
     const s = coil(coilR);
-    s.position.set(x, springTop, z);
+    s.position.set(x, springTop, z * inset);
     g.add(s);
     springs.push(s);
   }
@@ -518,73 +545,8 @@ const gritter: VehicleSpec = {
   stats: { speed: 5, weight: 5, engine: 5 },
   cockpit: true,
   build(g) {
-    const p = new Parts();
-    const orange = color(0xf07a12, 0.3, 0.2), yellow = color(0xf2c81e, 0.4, 0.2), dark = color(0x1a1b1e, 0.7), steel = color(0x3a3d42, 0.45, 0.7);
-    const chrome = color(0xc4c9cf, 0.28, 0.85), glass = color(0x1c2730, 0.12, 0.5), salt = color(0xd9d2c4, 0.95);
-    const sec = (t: number, w: number, y0: number, y1: number, n = 5) => ({ t, w, x: (y0 + y1) / 2, d: (y1 - y0) / 2, n });
-    // chassis: two rails, the fuel tank, mudguards over all four wheels
-    for (const z of [0.42, -0.42]) p.add(rbox(3.7, 0.16, 0.12, 0.02, 1), dark, [-0.05, 0.22, z]);
-    p.add(cyl(0.2, 0.2, 0.7, q(14, 8)), chrome, [0.1, 0.25, 0.72], [0, 0, Math.PI / 2]);
-    for (const [x, z] of GRIT_WHEELS) p.add(torus(0.5, 0.06, q(14, 8), 5, Math.PI), dark, [x, 0.16, z * 1.03]);
-    // the cab: square-nosed and open-topped, the roof sheared clean off under the Cowgate bridge
-    p.add(loft([sec(0.15, 0.98, 0.36, 0.62, 6), sec(1.76, 0.98, 0.36, 0.62, 6)], { axis: 'x', seg: q(20, 10), cap: 'flat' }), orange);
-    p.add(loft([sec(1.44, 0.98, 0.6, 1.06, 6), sec(1.68, 0.96, 0.6, 1.02, 5), sec(1.77, 0.9, 0.6, 0.96, 4)], { axis: 'x', seg: q(20, 10), cap: 'round', dome: 0.03 }), orange);
-    for (const z of [1, -1]) {
-      p.add(rbox(1.32, 0.46, 0.06, 0.02, 1), orange, [0.8, 0.83, z * 0.95]);
-      p.add(rbox(1.26, 0.34, 0.03, 0.01, 1), glass, [0.82, 1.23, z * 0.95]);
-      // the jagged line where the roof used to be
-      for (let i = 0; i < 8; i++) p.add(rbox(0.17, 0.05 + (i % 3) * 0.035, 0.07, 0.01, 1), orange, [0.24 + i * 0.165, 1.42 + (i % 3) * 0.015, z * 0.95], [i % 2 ? 0.25 : -0.2, 0, 0]);
-      for (const x of [0.2, 1.46]) p.add(rbox(0.08, 0.84, 0.08, 0.02, 1), orange, [x, 1.0, z * 0.95]);
-      p.add(rbox(0.05, 0.03, 0.03, 0.01, 1), chrome, [1.2, 0.98, z * 0.985]);
-    }
-    p.add(rbox(0.06, 0.84, 1.96, 0.02, 1), orange, [0.18, 1.0, 0]);
-    p.add(rbox(0.05, 0.36, 1.86, 0.02, 1), glass, [1.47, 1.24, 0], [0, 0, -0.12]);
-    for (let i = 0; i < 7; i++) p.add(rbox(0.06, 0.05, 0.2, 0.01, 1), orange, [1.47, 1.43 + (i % 2) * 0.02, -0.75 + i * 0.25], [0.2 * (i % 3 - 1), 0, 0]);
-    // inside: floor, dash, wheel, the driver's seat
-    p.add(rbox(1.24, 0.03, 1.84, 0.01, 1), dark, [0.82, 0.63, 0]);
-    p.add(rbox(0.16, 0.36, 1.84, 0.03), dark, [1.36, 0.86, 0]);
-    p.add(torus(0.2, 0.025, q(16, 8), 5), dark, [1.18, 1.14, 0.42], [0, Math.PI / 2, -0.6]);
-    p.add(pipe([[1.36, 0.95, 0.42], [1.2, 1.12, 0.42]], 0.025, { seg: 5 }), dark);
-    for (const z of [0.42, -0.42]) {
-      p.add(rbox(0.46, 0.12, 0.56, 0.04), dark, [0.6, 0.9, z]);
-      p.add(rbox(0.12, 0.62, 0.56, 0.04), dark, [0.32, 1.2, z], [0, 0, 0.18]);
-    }
-    // the front: grille, lamps, a big bumper and the orange beacons on the windscreen header
-    p.add(rbox(0.04, 0.42, 1.1, 0.02), dark, [1.77, 0.78, 0]);
-    for (let i = 0; i < 5; i++) p.add(rbox(0.02, 0.03, 1.0, 0.01, 1), steel, [1.79, 0.62 + i * 0.08, 0]);
-    for (const z of [1, -1]) {
-      p.add(rbox(0.06, 0.16, 0.26, 0.04), M.emissive(0xfff2c0, 1.2), [1.77, 0.58, z * 0.7]);
-      p.add(cyl(0.09, 0.1, 0.14, q(10, 6)), M.emissive(0xff8a1a, 1.4), [0.18, 1.5, z * 0.82]);
-      p.add(cyl(0.025, 0.025, 0.5, 6), chrome, [1.6, 1.3, z * 1.05]);
-      p.add(rbox(0.04, 0.32, 0.2, 0.02), chrome, [1.6, 1.5, z * 1.12]);
-    }
-    p.add(rbox(0.22, 0.24, 2.0, 0.05), dark, [1.86, 0.32, 0]);
-    // the plough: a curved steel blade in chevrons, on two push arms
-    p.add(loft([{ t: -1.18, w: 0.3, d: [0.14, 0.02], x: 0.36 }, { t: 1.18, w: 0.3, d: [0.14, 0.02], x: 0.36 }], { axis: 'z', seg: 10, n: 2.2 }), yellow, [2.12, 0, 0], [0, 0.0, 0]);
-    for (let i = 0; i < 6; i++) p.add(rbox(0.02, 0.36, 0.14, 0.004, 1), dark, [2.27, 0.36, -1.0 + i * 0.4], [i % 2 ? 0.5 : -0.5, 0, 0]);
-    p.add(rbox(0.08, 0.08, 2.36, 0.02), steel, [2.24, 0.06, 0]);
-    for (const z of [0.5, -0.5]) p.add(pipe([[1.86, 0.3, z], [2.1, 0.32, z]], 0.06, { seg: 6 }), dark);
-    // the salt hopper: a V-bottomed bin behind the cab, salt heaped in it, the spreader chute below
-    p.add(loft([sec(-1.86, 0.78, 0.36, 1.35, 6), sec(0.08, 0.86, 0.36, 1.42, 6)], { axis: 'x', seg: q(16, 8), cap: 'flat' }), yellow);
-    for (const x of [-1.72, -1.3, -0.4, 0.0]) p.add(rbox(0.06, 1.0, 1.78, 0.02, 1), orange, [x, 0.9, 0]);
-    p.add(loft([sec(-1.8, 0.7, 1.28, 1.48, 3), sec(-1.0, 0.76, 1.28, 1.6, 3), sec(-0.2, 0.78, 1.28, 1.55, 3), sec(0.02, 0.7, 1.28, 1.42, 3)], { axis: 'x', seg: q(14, 8), cap: 'round', dome: 0.04 }), salt);
-    p.add(rbox(0.36, 0.3, 0.3, 0.04), dark, [-1.9, 0.38, 0]);
-    // exhaust stack up the back of the cab
-    p.add(pipe([[0.1, 0.4, -0.9], [0.1, 1.95, -0.9]], 0.06, { seg: 8 }), chrome);
-    p.add(cyl(0.065, 0.07, 0.08, 8), dark, [0.1, 1.98, -0.9]);
-    p.build(g);
-    // his name, painted on the hopper and the doors, as is council tradition
-    const name = mapMat(signTex(['SIR SALTALOT'], '#f2c81e', '#14284a', 512, 96, 'Arial Black'));
-    for (const z of [1, -1]) {
-      const n = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.16), name);
-      n.position.set(-0.85, 1.0, z * 0.885);
-      if (z < 0) n.rotation.y = Math.PI;
-      g.add(n);
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), mapMat(signTex(['EDINBURGH', 'ROADS DEPT.'], '#f07a12', '#14284a', 256, 80)));
-      d.position.set(0.8, 0.82, z * 0.985);
-      if (z < 0) d.rotation.y = Math.PI;
-      g.add(d);
-    }
+    gritterBody(g, GRIT_WHEELS);
+    const yellow = color(0xe9b51a, 0.45, 0.05), steel = color(0x55595f, 0.5, 0.75);
     // the spreader: a ribbed disc under the tail, spinning flat (the spinner turns about its own X)
     const sp = new Parts();
     sp.add(cyl(0.3, 0.3, 0.03, q(16, 8)), steel, null, [0, 0, Math.PI / 2]);
@@ -596,9 +558,9 @@ const gritter: VehicleSpec = {
     mount.add(spinner);
     g.add(mount);
     const exhaust = new THREE.Object3D();
-    exhaust.position.set(0.1, 2.05, -0.9);
+    exhaust.position.set(0.1, 2.04, -0.85);
     g.add(exhaust);
-    const parts = wheelsAndSprings(g, this, 0.3, { tyre: color(0x141416, 0.85), hub: color(0xe8e4dc, 0.35, 0.3), spokes: 6, tread: true }, 0.08, 0.6);
+    const parts = wheelsAndSprings(g, this, 0.3, { tyre: color(0x141416, 0.85), hub: color(0xd9d5cc, 0.45, 0.2), lorry: true }, 0.07, 0.6, 0.66);
     return { ...parts, spinner, exhaust };
   },
 };
