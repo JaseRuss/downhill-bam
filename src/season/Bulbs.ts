@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../art/Shade';
 
 /**
  * Fairy lights. A bulb is one point: the shader draws it as a bright wee glass bead in a glow, never
@@ -29,9 +30,7 @@ let mat: THREE.ShaderMaterial | null = null;
 function material() {
   return (mat ??= new THREE.ShaderMaterial({
     uniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLOWING,
     vertexShader: /* glsl */ `
       uniform float uTime, uScale, uFog;
       attribute vec4 aLook; // rgb, size

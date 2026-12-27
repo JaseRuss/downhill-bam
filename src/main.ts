@@ -4,10 +4,11 @@ import { installDebug } from './debug';
 import { dressPage } from './season/Page';
 import { loadSurfaces } from './art/Surfaces';
 import { loadSignFonts } from './city/Signs';
+import { loadSky } from './art/Sky';
 
 async function boot() {
   dressPage();
-  const surfaces = Promise.all([loadSurfaces(), loadSignFonts()]);
+  const surfaces = Promise.all([loadSurfaces(), loadSignFonts(), loadSky()]);
   await RAPIER.init();
   // wait for the fonts so canvas signs render with the right typefaces
   try {

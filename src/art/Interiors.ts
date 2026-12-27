@@ -6,7 +6,8 @@ import { UNIT } from './Architecture';
 import { buildHuman, D as BODY, Outfit } from './Humanoid';
 import { QUALITY } from '../core/Platform';
 import { dry } from '../season/Winter';
-import './Shade';
+import { LIGHT_GLSL, lightUniforms } from './Shade';
+import { SKY_GLSL, skyUniforms } from './Sky';
 import { XMAS } from '../season/Season';
 
 /**
@@ -635,11 +636,12 @@ const frag = /* glsl */ `
   uniform samplerCube uRoom1;
   uniform samplerCube uRoom2;
   uniform samplerCube uRoom3;
-  uniform vec3 uGlass;
   varying vec3 vWorld;
   varying vec3 vN;
   varying vec2 vUv;
   #include <fog_pars_fragment>
+  ${LIGHT_GLSL}
+  ${SKY_GLSL}
   void main() {
     const float W = ${ROOM_W.toFixed(2)}, H = ${ROOM_H.toFixed(2)}, D = ${ROOM_D.toFixed(2)};
     vec3 N = normalize(vN);
@@ -659,13 +661,20 @@ const frag = /* glsl */ `
     // which room it is comes in with the UVs
     float kind = floor(vUv.x / (W * 8.0) + 0.001);
     vec3 c = kind < 0.5 ? textureCube(uRoom0, dir).rgb : kind < 1.5 ? textureCube(uRoom1, dir).rgb : kind < 2.5 ? textureCube(uRoom2, dir).rgb : textureCube(uRoom3, dir).rgb;
-    c *= 0.95;
-    // the glass: a little of the sky at glancing angles
-    float fr = pow(1.0 - abs(d.z), 4.0);
-    c = mix(c, uGlass, 0.1 + fr * 0.55);
+    // what the glass mirrors: the sky over the roofs opposite, or the front of them
+    vec3 R = reflect(V, N);
+    // old plate glass ripples a little
+    vec2 wob = texture2D(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.16).gb - 0.5;
+    R = normalize(R + T * wob.x * 0.05 + vec3(0.0, wob.y * 0.04, 0.0));
+    vec4 sl = streetLight(vWorld, normalize(vec3(R.x, 0.0, R.z) + 1e-4));
+    float roofs = 1.0 - sl.x, seenSky = smoothstep(roofs - 0.05, roofs + 0.05, R.y);
+    float bay = texture2D(uNoise, vec2((R.x / max(0.2, abs(dot(R, N))) + vWorld.x + vWorld.z) * 0.05, R.y * 0.8)).r;
+    vec3 mirror = mix(sl.yzw * (0.7 + 0.9 * bay) * (R.y < 0.0 ? 0.8 : 1.0), skyRaw(R), seenSky);
+    float fr = 0.085 + 0.915 * pow(1.0 - abs(dot(V, N)), 5.0);
+    c = mix(c * ${XMAS ? '1.7' : '1.15'}, mirror, fr);
     // glazing bars between the rooms and a transom across the top
     float lx = abs(vUv.x - tile * W - W * 0.5);
-    if (mod(tile, 8.0) < 3.5 && (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03)) c = vec3(0.04);
+    if (mod(tile, 8.0) < 3.5 && (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03)) c = vec3(0.02) + sl.yzw * 0.04;
     ${XMAS ? `// frost creeping in from the corners of each pane, and the snow it stands on
     vec2 q = vec2(W * 0.5 - lx, min(vUv.y, vUv.y > 1.45 ? 9.0 : 1.45 - vUv.y + 0.25));
     float fern = 0.5 + 0.5 * sin(vUv.x * 31.0 + sin(vUv.y * 23.0) * 2.0) * sin(vUv.y * 37.0 + sin(vUv.x * 19.0) * 2.5);
@@ -685,13 +694,14 @@ export function windowMaterial() {
   material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uRoom0: { value: null }, uRoom1: { value: null }, uRoom2: { value: null }, uRoom3: { value: null }, uGlass: { value: new THREE.Color(XMAS ? 0x35426b : 0xb7c4cc) } },
+      { uRoom0: { value: null }, uRoom1: { value: null }, uRoom2: { value: null }, uRoom3: { value: null } },
     ]),
     vertexShader: vert,
     fragmentShader: frag,
     fog: true,
   });
   for (let i = 0; i < KINDS; i++) material.uniforms[`uRoom${i}`].value = cubes[i] ?? fallback;
+  Object.assign(material.uniforms, lightUniforms, { uSky: skyUniforms.uSky });
   return material;
 }
 

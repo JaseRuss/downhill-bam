@@ -7,11 +7,7 @@ import { Sleigh } from './Sleigh';
 import { acrossStreet, bigTree, lightPole, lightsAlong, nutcracker, presents, scatterCheer } from './Dressing';
 import { alongside } from './Rides';
 import { Choir, ringCarol } from './Carols';
-import { Bloom } from './Bloom';
-import { PLATFORM } from '../core/Platform';
 import { edgeL, edgeR, MARKS, S_MAX, SEA_S0, toWorld } from '../world/Road';
-
-let glow: Bloom | null = null;
 
 /** Everything that's only there at Christmas, for one course. Rebuilt with the world. */
 export class Festive {
@@ -20,8 +16,6 @@ export class Festive {
   private tracks: Tracks;
   readonly fireworks: Fireworks;
   readonly sleigh: Sleigh;
-  /** One for the whole session: it outlives any one course. */
-  readonly bloom = PLATFORM.mobile ? null : (glow ??= new Bloom());
   private choirs: Choir[] = [];
   private encore = 0;
   private sprayT = 0;

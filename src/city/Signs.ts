@@ -43,7 +43,8 @@ export async function loadSignFonts() {
 const K = PLATFORM.mobile ? 0.5 : 1;
 const W = 2048, H = 4096, ROW = 84, PAD = 14;
 let cv: HTMLCanvasElement | null = null, g: CanvasRenderingContext2D;
-let x = PAD, y = 0;
+/** How far along each row of the sheet has been filled. */
+const rows = new Float32Array(Math.floor(H / ROW)).fill(PAD);
 const done = new Map<string, Lettering>();
 let tex: THREE.CanvasTexture | null = null;
 
@@ -60,8 +61,6 @@ function sheet() {
   g.scale(K, K);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  x = PAD;
-  y = 0;
 }
 
 /** Letter some words, and say where on the sheet they are. */
@@ -81,15 +80,17 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
     sq = (W - PAD * 2) / w;
     w = W - PAD * 2;
   }
-  if (x + w > W - PAD) {
-    x = PAD;
-    y += ROW;
-  }
-  if (y + ROW > H) {
-    // the sheet's full: go back over it rather than leave a sign blank
+  // the row it leaves the least room in
+  let row = -1;
+  for (let i = 0; i < rows.length; i++) if (rows[i] + w <= W - PAD / 2 && (row < 0 || rows[i] > rows[row])) row = i;
+  if (row < 0) {
+    // the sheet's full: give it somebody else's name rather than a garbled one
     console.warn('sign sheet full', text);
-    y = 0;
+    const near = [...done.entries()].filter(([k]) => k.startsWith(`${face}|${plate}|`)).sort((p, q) => Math.abs(p[1].aspect - w / (ROW - 4)) - Math.abs(q[1].aspect - w / (ROW - 4)))[0];
+    if (near) return near[1];
+    row = 0;
   }
+  const x = rows[row], y = row * ROW;
   const cx = x + w / 2, cy = y + ROW / 2 + 3;
   g.save();
   g.beginPath();
@@ -114,11 +115,14 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
   }
   g.restore();
   const l: Lettering = { uv: [x / W, 1 - (y + ROW - 2) / H, (x + w) / W, 1 - (y + 2) / H], aspect: w / (ROW - 4) };
-  x += w + PAD;
+  rows[row] += w + PAD;
   done.set(key, l);
   if (tex) tex.needsUpdate = true;
   return l;
 }
+
+/** Debug: how full the sheet is, 0..1. */
+export const signRoom = () => rows.reduce((n, x) => n + x, 0) / rows.length / W;
 
 export function signSheet() {
   sheet();

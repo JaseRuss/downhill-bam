@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
 import { XMAS } from '../season/Season';
-import { DUSK, DUSK_DIR, winterize, winterKey } from '../season/Winter';
+import { winterize, winterKey } from '../season/Winter';
 import { noiseTex } from './Noise';
+import { SKY_DATA } from './skydata';
 
 /**
  * How everything in the world is lit, on top of three.js's own materials:
@@ -21,10 +22,18 @@ import { noiseTex } from './Noise';
 /** Direction to the sun (or, at Christmas, to the moon that lights the street). */
 export const SUN_DIR = XMAS ? new THREE.Vector3(0.16, 0.62, 1).normalize() : new THREE.Vector3(-0.3, 0.6, -0.78).normalize();
 
-const lin = (hex: number) => new THREE.Color(hex);
-export const AIR = XMAS
-  ? { haze: DUSK.haze, glow: DUSK.glow, dir: DUSK_DIR, density: 0.0042, fall: 60, base: 0, power: 2 }
-  : { haze: lin(0xb9cbdc), glow: lin(0xf3e6cf), dir: new THREE.Vector2(SUN_DIR.x, SUN_DIR.z).normalize(), density: 0.0011, fall: 70, base: 0, power: 3 };
+const SKY = SKY_DATA[XMAS ? 'dusk' : 'day'];
+const col = (c: readonly number[]) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
+/** What the sun (or the moon) gives, square on. The sky is in the same units: see tools/sky. */
+export const SUN_LIGHT = XMAS ? col([0.5, 0.62, 1.0]) : col([7.1, 6.2, 4.9]);
+/** How far the lens is opened. */
+export const EXPOSURE = XMAS ? 1.4 : 1.35;
+/** Where the haze glows: under the sun, or where it's just gone down. */
+const LOW_SUN = XMAS ? new THREE.Vector2(-0.42, -0.9) : new THREE.Vector2(SUN_DIR.x, SUN_DIR.z);
+export const AIR = {
+  haze: col(SKY.haze), glow: col(SKY.glow), power: SKY.power, dir: LOW_SUN.normalize(),
+  density: XMAS ? 0.0021 : 0.0011, fall: 70, base: 0,
+};
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${+x.toFixed(6)}`);
 const v3 = (c: THREE.Color) => `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
@@ -33,7 +42,7 @@ const v3 = (c: THREE.Color) => `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
 export const AIR_GLSL = /* glsl */ `
   vec3 airColor(vec3 dir) {
     float k = max(0.0, dot(normalize(dir.xz + 1e-5), vec2(${f(AIR.dir.x)}, ${f(AIR.dir.y)})));
-    return mix(${v3(AIR.haze)}, ${v3(AIR.glow)}, pow(k, ${f(AIR.power)}) * 0.85);
+    return mix(${v3(AIR.haze)}, ${v3(AIR.glow)}, pow(k, ${f(AIR.power)}));
   }
   /** How much of what's at \`d\` (from the camera at height \`y0\`) is lost in the air. */
   float airAmount(vec3 d, float y0, float density) {
@@ -82,7 +91,7 @@ C.opaque_fragment = `${C.opaque_fragment}
  */
 export const FILM_GLSL = /* glsl */ `
   vec3 filmCurve(vec3 x) {
-    const float P = 1.0, a = 1.06, m = 0.23, l = 0.36, c = 1.28, b = 0.0;
+    const float P = 1.0, a = 1.06, m = 0.2, l = 0.38, c = 1.14, b = 0.0;
     const float l0 = ((P - m) * l) / a, S0 = m + l0, S1 = m + a * l0, C2 = (a * P) / (P - S1), CP = -C2 / P;
     vec3 w0 = 1.0 - smoothstep(0.0, m, x), w2 = step(m + l0, x), w1 = 1.0 - w0 - w2;
     vec3 T = m * pow(max(x, 1e-6) / m, vec3(c)) + b, S = P - (P - S1) * exp(CP * (x - S0)), L = m + a * (x - m);
@@ -107,6 +116,14 @@ C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(
   }`,
 );
 
+/**
+ * Light laid over the picture: glows, sparks, flakes that shine. In the squeezed picture adding is
+ * done like this, so a hundred fairy lights on top of each other stay fairy lights.
+ */
+export const GLOWING: THREE.MaterialParameters = {
+  transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+};
+
 // ------------------------------------------------------------------ light
 const flat = (px: number[]) => {
   const t = new THREE.DataTexture(new Uint8Array(px), 1, 1, THREE.RGBAFormat);
@@ -114,11 +131,11 @@ const flat = (px: number[]) => {
   return t;
 };
 /** Until a course's light has been worked out: open sky all round. */
-const OPEN = { a: flat([0, 128, 128, 0]), b: flat([60, 58, 54, 0]), s: flat([0, 0, 0, 0]) };
+const OPEN = { a: flat([0, 0, 0, 0]), b: flat([60, 58, 54, 0]), s: flat([0, 0, 0, 0]) };
 
 export const lightUniforms = {
   uNoise: { value: null as THREE.Texture | null },
-  /** Sine of the horizon all round, its lean (x, z), and how tall the surroundings are / 64 m. */
+  /** Sine of the horizon all round, its lean (x, z), and how tall the surroundings are. */
   uGiA: { value: OPEN.a as THREE.Texture },
   /** Light coming off the surroundings, and the height of the ground. */
   uGiB: { value: OPEN.b as THREE.Texture },
@@ -140,10 +157,13 @@ C.lights_fragment_begin = C.lights_fragment_begin.replace(
   /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
 		#ifdef SHADE
 			#if UNROLLED_LOOP_INDEX == 0
-				directLight.color *= farSun( vWinP, vDirectionalShadowCoordNear() );
+				directLight.color *= farSun( vWinP + inverseTransformDirection( geometryNormal, viewMatrix ) * 0.8, vDirectionalShadowCoordNear() );
 			#endif
 		#endif`,
 );
+
+// what the sky gives comes from the light probe, for every kind of material: reflections only from the map
+C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');
 
 const VERT_PARS = /* glsl */ `
 #include <common>
@@ -174,18 +194,13 @@ const VERT = /* glsl */ `
 #include <fog_vertex>
 `;
 
-const FRAG_PARS = /* glsl */ `
-#include <common>
-varying vec3 vWinP;
+/** Reads the maps of the street's light. Needs `lightUniforms`. */
+export const LIGHT_GLSL = /* glsl */ `
 uniform sampler2D uNoise;
 uniform sampler2D uGiA;
 uniform sampler2D uGiB;
 uniform sampler2D uSunH;
 uniform vec4 uGiBox;
-#ifdef GROUND
-  varying vec4 vRoad;
-#endif
-
 float farSun(vec3 p, float near) {
   if (near >= 1.0) return 1.0;
   vec2 uv = (p.xz - uGiBox.xy) * uGiBox.zw;
@@ -196,10 +211,10 @@ float farSun(vec3 p, float near) {
 /** What reaches a surface here: x = share of the sky's light, yzw = light off the surroundings. */
 vec4 streetLight(vec3 p, vec3 n) {
   vec2 uv = (p.xz + n.xz * 1.7 - uGiBox.xy) * uGiBox.zw;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(1.0, ${XMAS ? 'vec3(0.05, 0.055, 0.075)' : 'vec3(0.17, 0.165, 0.15)'});
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(1.0, ${XMAS ? 'vec3(0.05, 0.055, 0.09)' : 'vec3(0.20, 0.19, 0.17)'});
   vec4 a = texture2D(uGiA, uv), b = texture2D(uGiB, uv);
-  vec2 lean = a.yz * 2.0 - 1.004;
-  float up = clamp(1.0 - (p.y - b.w) / max(a.w * 64.0, 1.0), 0.0, 1.0);
+  vec2 lean = a.yz;
+  float up = clamp(1.0 - (p.y - b.w) / max(a.w, 1.0), 0.0, 1.0);
   float hl = length(n.xz);
   float s = clamp(mix(sqrt(a.x * a.x + dot(lean, lean) * 0.5), a.x + dot(lean, n.xz / max(hl, 1e-3)), smoothstep(0.2, 0.75, hl)), 0.0, 0.985);
   float t = s / sqrt(1.0 - s * s) * up;
@@ -211,6 +226,15 @@ vec4 streetLight(vec3 p, vec3 n) {
   seen = mix(seen, 1.0, smoothstep(-0.2, -0.9, n.y));
   return vec4(vis, b.rgb * seen);
 }
+`;
+
+const FRAG_PARS = /* glsl */ `
+#include <common>
+varying vec3 vWinP;
+#ifdef GROUND
+  varying vec4 vRoad;
+#endif
+${LIGHT_GLSL}
 `;
 
 const NR = /* glsl */ `

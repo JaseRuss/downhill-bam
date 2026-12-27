@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { barrelTex, graniteTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
 import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
-import './Shade';
+import { skyReflection } from './Sky';
 
 const cache = new Map<string, THREE.Material>();
 
@@ -32,37 +32,10 @@ export function envReady<T extends THREE.MeshStandardMaterial>(mat: T, strength 
   return mat;
 }
 
-/**
- * A wee sky to reflect: haar overhead, warm stone below, a soft sun. There is no scene-wide
- * environment (it would relight the whole street), only reflections on chrome, paint and glass.
- */
+/** What shiny things reflect: the season's sky (the street's own light is added by Shade.ts). */
 export function makeEnv(renderer: THREE.WebGLRenderer) {
   if (envTex) return envTex;
-  const s = new THREE.Scene();
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(20, 24, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 p;
-        void main(){
-          float h = p.y;
-          vec3 top = vec3(0.50, 0.62, 0.80), hor = vec3(0.86, 0.88, 0.90), gnd = vec3(0.20, 0.18, 0.16);
-          vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.55)) : mix(hor * 0.55, gnd, pow(-h, 0.4));
-          float sun = max(0.0, dot(normalize(p), normalize(vec3(0.45, 0.72, 0.35))));
-          c += vec3(1.0, 0.93, 0.80) * (pow(sun, 60.0) * 6.0 + pow(sun, 6.0) * 0.35);
-          // a row of tenement windows along the horizon gives chrome something to catch
-          float band = smoothstep(0.02, 0.06, h) * (1.0 - smoothstep(0.16, 0.22, h));
-          c = mix(c, vec3(0.34, 0.30, 0.26), band * step(0.5, fract(atan(p.z, p.x) * 3.0)) * 0.8);
-          gl_FragColor = vec4(c, 1.0);
-        }`,
-    }),
-  );
-  s.add(sky);
-  const pm = new THREE.PMREMGenerator(renderer);
-  envTex = pm.fromScene(s, 0.03).texture;
-  pm.dispose();
-  sky.geometry.dispose();
+  envTex = skyReflection(renderer);
   for (const [mat, k] of envMats) {
     mat.envMap = envTex;
     mat.envMapIntensity = k;

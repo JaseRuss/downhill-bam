@@ -150,6 +150,10 @@ export class Ground {
   offRoute() {
     return this.coarse;
   }
+  /** Everything there is to see of it. */
+  meshes() {
+    return this.patches.map((p) => p.mesh!).filter(Boolean);
+  }
   relight(i0 = 0, i1 = Infinity) {
     const a = this.t.rowS(i0) - 1, b = this.t.rowS(Math.min(i1, this.t.rows)) + 1;
     for (const p of this.patches) if (p.s1 >= a && p.s0 <= b) p.light(this.t);
