@@ -667,7 +667,8 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
   const glass: [number, number][] = [];
   if (d0 - inner0 > 0.4) glass.push([inner0, d0]);
   if (inner1 - d1 > 0.4) glass.push([d1, inner1]);
-  const ys = gy + sillH, kind = roomFor(o.name) + (r() < 0.12 ? 1 : 0);
+  const ys = gy + sillH, kind = roomFor(o.name);
+  r();
   for (const [i, [a, b]] of glass.entries()) {
     // stall riser down to the slope of the pavement
     p.footed(body, a, b, foot(a), foot(b), ys, 0, [0.62, 0.62, 0.95, 0.95]);

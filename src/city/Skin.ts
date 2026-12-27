@@ -154,8 +154,9 @@ float glass = 0.0;
   // old panes are never quite flat, nor quite in line with each other
   vec2 id = floor(f) + vec2(up * 7.0, seed);
   vec2 tilt = (vec2(wh(id.x * 3.1 + id.y * 17.3 + h1), wh(id.x * 5.7 + id.y * 11.9 + h2)) - 0.5) * 0.030;
-  vec4 wob = texture2D(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y) * 0.21 + h3);
-  tilt += (wob.gb - 0.5) * 0.05;
+  // (only their long slow bend: any finer and what they mirror breaks into blotches. Plate glass bends less)
+  vec4 wob = textureLod(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y) * 0.16 + h3, 5.0);
+  tilt += (wob.gb - 0.5) * (kind > 0.5 && kind < 1.5 ? 0.035 : 0.11);
   vec3 nn = normalize(wn + (wt * tilt.x + vec3(0.0, 1.0, 0.0) * tilt.y));
   normal = normalize(mix(normal, normalize((viewMatrix * vec4(nn, 0.0)).xyz), glass));
   roughnessFactor = mix(0.42, 0.03, glass);
