@@ -17,6 +17,8 @@ const PIPE = P('#24282b');
 // =====================================================================
 const ASH: Stuff = { m: 'ashlar', t: tint('ashlar', '#8b8374') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#968d7c') };
 const OLD: Stuff = { m: 'ashlar', t: tint('ashlar', '#82786a') }, OLDCUT: Stuff = { m: 'dressed', t: tint('dressed', '#8b8070') };
+/** Darkness inside, so no daylight shows at a joint in the stonework. */
+const inside = (p: Pen, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => p.box(DARK, x0, x1, y0, y1, z0, z1, F | LF | RT | BK | TP, 1);
 const string = (p: Pen, s: Stuff, x0: number, x1: number, y: number, z = 0, d = 0.16, ends = LF | RT) => p.run(s, [[z, y - 0.16], [z + d, y - 0.05], [z + d, y + 0.06], [z, y + 0.2]], x0, x1, ends, [0.55, 0.95, 1.08, 1.04]);
 
 /**
@@ -36,6 +38,8 @@ export function stGiles(city: City, s0: number, s1: number, sT: number, uT: numb
     gothic(q, CUT, z, { a: w, sill, lights: i % 2 ? 3 : 4, style: i % 2 ? 'crossing' : 'paired', off: 0.42, seed: i * 3 + 1 });
   };
   const bay = W / 11.2, sides: [number, number][] = [[0, xT - h], [xT + h, W]];
+  inside(p, 1.4, W - 1.4, yb, yA - 0.3, -D + 0.6, -1.0);
+  inside(p, 0.8, W - 0.8, yA - 0.4, yN, -D + aisle + 0.6, -aisle - 0.5);
   let n = 0;
   for (const [a, b] of sides) {
     const m = Math.max(1, Math.round((b - a) / bay)), g = (b - a) / m;
@@ -128,6 +132,7 @@ export function stGiles(city: City, s0: number, s1: number, sT: number, uT: numb
   // ---- the tower
   const t = p.turned(xT - h, U - (uT - h), 0), T = 2 * h, c = 1.1, r = -0.34;
   const y1 = yA + 0.9, y2 = yT - 8.4;
+  inside(t, 1.0, T - 1.0, yb, yT - 0.4, -T + 1.0, -1.0);
   around(t, T, T).forEach((q, side) => {
     const m = T / 2;
     // clasping buttresses at the corners, the wall between them set back
@@ -216,6 +221,7 @@ const obelisk = (p: Pen, s: Stuff, x: number, z: number, y: number, w: number, h
 export function tron(city: City, s0: number, s1: number, u: number): Dial[] {
   const { p, W } = plot(city, 1, s0, s1, u), D = 13, y0 = baseH(s0) + KERB, yb = baseH(s1) - 2, yE = y0 + 9.6, top = yE + 1.28;
   const [, rt, bk, lf] = around(p, W, D), m = W / 2, B = 3.1, dials: Dial[] = [];
+  inside(p, 0.7, W - 0.7, yb, top, -D + 0.7, -0.62);
   // ---- the front: a window either side of the bay with the door in it
   for (const [i, [a, b]] of [[0, m - B], [m + B, W]].entries()) {
     forked(p, TR, TC, a, b, yb, yE, { x: (a + b) / 2, ys: y0 + 5.6, w: 3.3, k: 0.5 }, y0 + 2.3, 0, i * 4 + 1);
@@ -282,6 +288,8 @@ export function tron(city: City, s0: number, s1: number, u: number): Dial[] {
   const h = 2.75, zc = zf - 0.5 - h, y1 = top + 0.2, y2 = y1 + 8.8;
   p.box(TR, m - h - 0.25, m + h + 0.25, yE, y1 + 1.7, zc - h - 0.25, zc + h + 0.25, F | LF | RT | BK | TP, 0.92);
   const t = p.turned(m - h, zc + h, 0), S = 2 * h, h3 = 2.02, y3 = y2 + 7.2;
+  inside(t, 0.62, S - 0.62, y1, y2, -S + 0.62, -0.62);
+  inside(t, S / 2 - h3 + 0.25, S / 2 + h3 - 0.25, y2, y3, -S / 2 - h3 + 0.25, -S / 2 + h3 - 0.25);
   around(t, S, S).forEach((q, side) => {
     const c = S / 2;
     // belfry: a tall pair of louvred lights under one hood

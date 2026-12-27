@@ -247,17 +247,22 @@ export function tolboothModel(top: number) {
 export function tolboothClockModel() {
   const g = model('tolclock', () => {
     const p = new Parts();
-    const gold = M.gold();
-    p.add(rbox(1.3, 1.3, 0.34, 0.08, 2), gold);
-    p.add(extrude([[-0.7, 0], [0.7, 0], [0, 0.34]], 0.36, 0.02), gold, [0, 0.64, 0]);
-    for (const sx of [-1, 1]) p.add(lathe([[0.07, 0.6], [0.1, 0.7], [0.0001, 0.86]], 6, { cap: 'none' }), gold, [sx * 0.56, 0, 0]);
-    p.add(ball(0.12, 8), gold, [0, 1.08, 0]);
-    for (const sz of [-1, 1]) p.add(torus(0.56, 0.035, q(18, 10), 4), M.black(), [0, 0, sz * 0.175]);
+    const gold = M.gold(), iron = color(0x18211e, 0.42, 0.2), lead = color(0x6f7a80, 0.55, 0.3);
+    p.add(rbox(1.16, 1.16, 0.4, 0.03, 1), iron, [0, -0.04, 0]);
+    // gilt fillets round each face, a moulded base and cornice, an ogee lead roof with a finial
+    for (const sz of [-1, 1]) for (const [x, y, w, h] of [[0, 0.5, 1.12, 0.045], [0, -0.58, 1.12, 0.045], [-0.54, -0.04, 0.045, 1.12], [0.54, -0.04, 0.045, 1.12]]) p.add(UNIT, gold, [x, y, sz * 0.205], null, [w, h, 0.03]);
+    p.add(rbox(1.26, 0.09, 0.5, 0.02, 1), iron, [0, -0.66, 0]);
+    p.add(rbox(1.3, 0.1, 0.54, 0.02, 1), iron, [0, 0.58, 0]);
+    p.add(rbox(1.22, 0.04, 0.46, 0.01, 1), gold, [0, 0.52, 0]);
+    p.add(loft([{ t: 0.62, w: 0.26, d: 0.64 }, { t: 0.7, w: 0.22, d: 0.52 }, { t: 0.84, w: 0.19, d: 0.42 }, { t: 0.96, w: 0.13, d: 0.22 }, { t: 1.02, w: 0.06, d: 0.07 }], { seg: 16, cap: 'flat' }), lead);
+    p.add(ball(0.075, 10), gold, [0, 1.09, 0]);
+    p.add(lathe([[0.025, 1.14], [0.012, 1.34], [0.0001, 1.36]], 5, { cap: 'none' }), gold);
+    for (const sz of [-1, 1]) p.add(torus(0.5, 0.03, q(24, 12), 5), gold, [0, -0.04, sz * 0.21]);
     return p.build();
   });
   for (const sz of [-1, 1]) {
-    const f = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), clock());
-    f.position.z = sz * 0.176;
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), clock());
+    f.position.set(0, -0.04, sz * 0.206);
     if (sz < 0) f.rotation.y = Math.PI;
     g.add(f);
   }

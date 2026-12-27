@@ -14,6 +14,7 @@ import type { Part } from '../destruction/Destruction';
 import { buildHuman, poseStand, reach } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
 import { cast, sbox } from '../art/Architecture';
+import { DRUM_H, mercatCapital, mercatDrum, mercatShaft } from '../art/Mercat';
 import { City } from '../city/Mesher';
 import { stGiles as stGilesKirk, tolbooth as tolboothHouse, tron } from '../city/Kirks';
 import * as F from '../art/Fixtures';
@@ -294,9 +295,9 @@ export const TOLBOOTH = [489, 512] as const;
 /** The big old buildings, drawn with the rest of the town. */
 export function kirks(city: City) {
   const dials: { pos: THREE.Vector3; dir: THREE.Vector3; r: number }[] = [];
-  city.floodlit(0xffb469, 1.6, 13, baseH(170), () => stGilesKirk(city, 142, 198, ST_GILES.s, ST_GILES.u, baseH(ST_GILES.s) + 24));
-  city.floodlit(0xffb06a, 1.6, 14, baseH(352), () => dials.push(...tron(city, 340, 364, edgeR(352))));
-  city.floodlit(0xffb874, 1.4, 9, baseH(500), () => tolboothHouse(city, TOLBOOTH[0], TOLBOOTH[1], edgeL(492)));
+  city.floodlit(0xffc48c, 1.35, 12, baseH(170), () => stGilesKirk(city, 142, 198, ST_GILES.s, ST_GILES.u, baseH(ST_GILES.s) + 24));
+  city.floodlit(0xffc084, 1.35, 13, baseH(352), () => dials.push(...tron(city, 340, 364, edgeR(352))));
+  city.floodlit(0xffc88e, 1.25, 8, baseH(500), () => tolboothHouse(city, TOLBOOTH[0], TOLBOOTH[1], edgeL(492)));
   for (const d of dials) {
     const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
     c.position.copy(d.pos);
@@ -463,8 +464,10 @@ export function adamSmith(s: number, u: number) {
 // 4. Mercat Cross with its unicorn
 // =====================================================================
 export function mercatCross(s: number, u: number) {
-  const stone = M.stone(36, 54, 31, 3, 1);
-  const dg = LM2.mercatDrumModel();
+  const dg = mercatDrum(), rock = M.stone(36, 48, 31, 3, 1);
+  dg.position.y = -DRUM_H / 2;
+  const drum = new THREE.Group();
+  drum.add(dg);
   const column: Part[] = [];
   const trigger = once(() => {
     const dir = right(s).multiplyScalar(-Math.sign(u)).add(forward(s).multiplyScalar(0.4)).normalize();
@@ -478,23 +481,23 @@ export function mercatCross(s: number, u: number) {
     G.commentary.say('mercat', true);
     G.sfx.impact(1, 'stone');
   });
-  G.destruction.add(toWorld(s, u, 1.3), 0, [2.0, 1.3, 2.0], {
-    shape: 'cyl', visual: dg, density: 2000, hitLoad: 0.02, sound: 'stone',
+  G.destruction.add(toWorld(s, u, DRUM_H / 2), theta(s), [2.1, DRUM_H / 2, 2.1], {
+    shape: 'cyl', visual: drum, pieceMat: rock, density: 2000, hitLoad: 0.02, sound: 'stone',
     onHit: (_p, _l, other) => {
       if (other?.kind === 'trolley' || other?.kind === 'rider') trigger();
     },
   });
-  let y = 2.6;
-  const colMat = M.stone(36, 60, 32);
-  for (let i = 0; i < 4; i++) {
-    column.push(G.destruction.add(toWorld(s, u, y + 0.85), 0, [0.28, 0.85, 0.28], { shape: 'cyl', visual: LM2.mercatShaftModel(), pieceMat: colMat, density: 900, release: 9999, sound: 'stone', fracture: [1, 2, 1], fractureLoad: 500 }));
+  let y = DRUM_H;
+  const colMat = M.stone(36, 48, 32);
+  for (let i = 0; i < 3; i++) {
+    column.push(G.destruction.add(toWorld(s, u, y + 0.85), 0, [0.28, 0.85, 0.28], { shape: 'cyl', visual: mercatShaft(1.7), pieceMat: colMat, density: 900, release: 9999, sound: 'stone', fracture: [1, 2, 1], fractureLoad: 500 }));
     y += 1.7;
   }
-  column.push(G.destruction.add(toWorld(s, u, y + 0.2), theta(s), [0.45, 0.2, 0.45], { visual: LM2.mercatCapitalModel(), density: 900, release: 9999, sound: 'stone' }));
-  y += 0.4;
+  column.push(G.destruction.add(toWorld(s, u, y + 0.35), theta(s), [0.42, 0.35, 0.42], { visual: mercatCapital(), pieceMat: colMat, density: 900, release: 9999, sound: 'stone' }));
+  y += 0.7;
   // the unicorn, rampant, holding a saltire shield
   const ug = LM2.unicornModel();
-  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, -Math.PI / 2 * Math.sign(u)), [0.3, 0.6, 0.45], {
+  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, Math.PI), [0.3, 0.6, 0.45], {
     visual: ug, density: 400, release: 9999, points: 2500, label: 'Mercat Cross', sound: 'stone',
   });
   column.push(unicorn);
@@ -689,7 +692,7 @@ export function tronKirk() {
   const haggisStall = stall(342, 8.4, 'haggis', 'HAGGIS TO GO · £9', ['#c4161c', '#f4ecd8']);
   stall(350, -5.4, 'scarf', 'CASHMERE (ISH)', ['#1b4f9c', '#f4ecd8']);
   stall(361, 8.4, 'fudge', 'FUDGE · TABLET · REGRET', ['#2b8a3e', '#f4ecd8']);
-  phoneBox(351.5, 9.6);
+  phoneBox(346.4, 9.6);
   barrier(346, -1.4, 0);
   barrier(346, 1.4, 0);
   barrier(347.5, 3.7, 0.3);
