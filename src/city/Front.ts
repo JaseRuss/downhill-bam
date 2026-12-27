@@ -68,10 +68,19 @@ export interface Hole {
  * A wall with holes in it. It's cut into a grid along every edge of every hole, so no corner ever
  * lies part way along another face's edge (which sparkles).
  */
-export function wall(p: Pen, s: Stuff, x0: number, x1: number, y0: number, y1: number, holes: readonly Hole[], shade: (x: number, y: number) => number, z = 0) {
+export function wall(p: Pen, s: Stuff, x0: number, x1: number, y0: number, y1: number, holes: readonly Hole[], shade0: (x: number, y: number) => number, z = 0) {
+  // the soot the rain never reaches: under every sill, and along the top under the eaves
+  const stained = HI && y1 - y0 > 2.2, sills = stained ? holes.filter((h) => h.y0 - y0 > 0.7) : [];
+  const shade = (x: number, y: number) => {
+    let k = shade0(x, y);
+    if (!stained) return k;
+    k *= 1 - 0.22 * sm(y1 - 1.1, y1, y);
+    for (const h of sills) if (x > h.x0 - 1e-3 && x < h.x1 + 1e-3 && y <= h.y0 + 1e-3 && y > h.y0 - 0.02) k *= 0.74;
+    return k;
+  };
   const uniq = (a: number[]) => a.sort((q, w) => q - w).filter((v, i) => !i || v - a[i - 1] > 1e-4);
   const xs = uniq([x0, x1, ...holes.flatMap((h) => [h.x0, h.x1])].filter((v) => v >= x0 && v <= x1));
-  const ys = uniq([y0, y1, ...holes.flatMap((h) => [h.y0, h.y1])].filter((v) => v >= y0 && v <= y1));
+  const ys = uniq([y0, y1, ...(stained ? [y1 - 1.1, ...sills.map((h) => h.y0 - 0.55)] : []), ...holes.flatMap((h) => [h.y0, h.y1])].filter((v) => v >= y0 && v <= y1));
   for (let j = 0; j < ys.length - 1; j++) {
     for (let i = 0; i < xs.length - 1; i++) {
       const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2;

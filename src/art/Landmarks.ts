@@ -296,11 +296,17 @@ export function crownSpireModel() {
 // =====================================================================
 // The Scott Monument
 // =====================================================================
+/** Binny stone, oily enough to have held on to every bit of soot since 1844. */
+const sooted = (m: THREE.MeshStandardMaterial) => {
+  const c = m.clone();
+  c.userData.soot = 0.9;
+  return c;
+};
 /** A 61-metre gothic rocket: four buttressed legs, a vaulted canopy, four dwindling stages and a spire. */
 export function scottMonumentModel() {
   return model('scott', () => {
     const p = new Parts();
-    const body = M.stone(28, 22, 61), trim = dressed(28, 27), deep = dressed(28, 17), dark = color(0x050506, 0.95);
+    const body = sooted(M.stone(33, 15, 61)), trim = dressed(33, 11), deep = dressed(33, 7), dark = color(0x050506, 0.95);
     // the stepped platform
     [[16.4, 0.25], [15.0, 0.75], [13.6, 1.25]].forEach(([w, y]) => p.add(sbox(w, 0.5, w), body, [0, y, 0]));
     const Y0 = 1.5;

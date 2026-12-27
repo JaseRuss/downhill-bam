@@ -32,7 +32,7 @@ function canonical(m: THREE.Material): THREE.Material {
   if (!t) return m;
   const s: any = m;
   const key = [
-    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.normalMap?.source?.uuid, s.userData.win, s.userData.flood?.join(), s.userData.nr, s.userData.weather, s.vertexColors, s.normalScale?.x, s.color?.getHex(), s.emissive?.getHex(),
+    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.normalMap?.source?.uuid, s.userData.win, s.userData.flood?.join(), s.userData.nr, s.userData.weather, s.userData.soot, s.userData.surface, s.vertexColors, s.normalScale?.x, s.color?.getHex(), s.emissive?.getHex(),
     s.emissiveIntensity, s.roughness, s.metalness, m.transparent, m.opacity, m.side,
   ].join('|');
   let c = canon.get(key);

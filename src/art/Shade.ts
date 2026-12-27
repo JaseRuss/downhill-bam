@@ -293,6 +293,18 @@ const MAPS = /* glsl */ `
   diffuseColor.rgb *= 1.0 + vec3(0.05, 0.0, -0.07) * (w1.g - 0.5 + w2.b - 0.5) * 2.0;
 }
 #endif
+#ifdef SOOT
+{
+  // a hundred years of coal fires: the darker blocks took it worst, and it runs down in streaks
+  vec3 gn = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
+  vec2 sq = vec2(vWinP.x * gn.z - vWinP.z * gn.x, vWinP.y);
+  float s1 = texture2D(uNoise, sq * 0.031 + 0.17).r, s2 = texture2D(uNoise, sq * vec2(0.27, 0.035) + 0.4).r;
+  float mean = dot(texture2D(map, vMapUv, 6.0).rgb, vec3(0.3, 0.59, 0.11)), here = dot(texture2D(map, vMapUv, 1.0).rgb, vec3(0.3, 0.59, 0.11));
+  float took = s1 * 0.55 + s2 * 0.45 + (1.0 - here / max(mean, 0.01)) * 0.7 + (SOOT - 0.5) * 0.9;
+  float soot = smoothstep(0.42, 0.92, took) * min(1.0, SOOT * 1.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.33, 0.32, 0.315), soot);
+}
+#endif
 #ifdef BRONZE
 {
   // the shape's own shading, off a base colour of mid grey
@@ -375,7 +387,7 @@ const MAPS = /* glsl */ `
       bool route = (kind & 32) != 0, left = gx < 0.0;
       float zig = route && cd < 26.0 ? 1.0 : 0.0;
       if (((kind & 4) != 0 && left) || ((kind & 8) != 0 && !left)) yel = (ln(gd + 0.30, 0.03) + ln(gd + 0.42, 0.03)) * (1.0 - zig);
-      float off = route ? smoothstep(3.2, 3.4, cd) : 1.0, dash = clamp((1.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0);
+      float off = route ? smoothstep(3.76, 3.8, cd) : 1.0, dash = clamp((1.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0);
       if ((kind & 1) != 0) whi = max(whi, ln(gx, 0.05) * mix(dash, clamp((2.0 - abs(mod(gy, 6.0) - 3.0)) / along + 0.5, 0.0, 1.0), step(cd, 30.0)) * off);
       if ((kind & 2) != 0) whi = max(whi, ln(abs(gx) - hw * 0.5, 0.05) * dash * off);
       if ((kind & 16) != 0 && left) {
@@ -404,8 +416,9 @@ const MAPS = /* glsl */ `
       }
       if (zig > 0.0) {
         // up to the crossing: zigzags, a line to stop at, and two rows of studs
-        float w = abs(mod(gy, 4.0) - 2.0) - 1.0, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
-        whi = max(whi, ln2(gd + ((kind & 64) != 0 && left ? 2.2 : 0.48) + w * 0.19, 0.055, fwidth(gd) + 0.19 * along) * run);
+        float w = abs(mod(gy, 4.0) - 2.0) - 1.0, kd = abs(gx) - hw, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
+        run *= 1.0 - smoothstep(0.08, 0.2, abs(gd - kd)); // not across the mouth of a side street
+        if ((kind & 64) == 0 || !left) whi = max(whi, ln2(kd + 0.48 + w * 0.19, 0.055, fwidth(kd) + 0.19 * along) * run);
         if (vMark.z > 0.5 ? left : !left) whi = max(whi, ln2(cd - 3.6, 0.11, along) * step(gd, -0.12));
         whi = max(whi, ln2(cd - 1.5, 0.05, along) * smoothstep(0.0, 0.1, 0.2 - abs(fract(gx * 2.0) - 0.5)) * step(gd, -0.1));
       }
@@ -475,8 +488,12 @@ const bronzed = (m: any) => m.metalness === BRONZE;
 const ground = (m: any) => m.userData.ground as 'setts' | 'tar' | 'pave' | undefined;
 const weathered = (m: any): number => m.userData.weather ?? (m.userData.surface ? 0.42 : 0);
 
+/** How sooty: 0.5 is any old wall in the town, 1 is the Scott Monument. */
+const SOOTY: Partial<Record<string, number>> = { ashlar: 0.5, rubble: 0.5, dressed: 0.42, harl: 0.2 };
+const sooty = (m: any): number => (m.map ? m.userData.soot ?? SOOTY[m.userData.surface] ?? 0 : 0);
+
 /** What makes one shader different from another. */
-export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}${m.userData.fill ? 'f' : ''}${bronzed(m) ? 'b' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
+export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}${m.userData.fill ? 'f' : ''}${bronzed(m) ? 'b' : ''}|${ground(m) ?? ''}|${weathered(m)}|${sooty(m)}|${winterKey(m)}`;
 
 /** Extend a shader that's about to be compiled for `m`. */
 export function shade(m: THREE.Material, sh: Shader) {
@@ -485,7 +502,7 @@ export function shade(m: THREE.Material, sh: Shader) {
   Object.assign(sh.uniforms, lightUniforms);
   const defs = ['SHADE'];
   if (m.userData.nr && (m as THREE.MeshStandardMaterial).normalMap) defs.push('PACKED_NR');
-  const g = ground(m), w = weathered(m);
+  const g = ground(m), w = weathered(m), so = sooty(m);
   if (m.userData.tinted) defs.push('TINTED');
   if (m.userData.fill) defs.push('FILL');
   if (bronzed(m)) defs.push('BRONZE');
@@ -493,6 +510,7 @@ export function shade(m: THREE.Material, sh: Shader) {
   if (g === 'setts' || g === 'tar') defs.push('GROUND_ROAD');
   if (g === 'tar') defs.push('GROUND_TAR');
   if (w) defs.push(`WEATHERED ${f(w)}`);
+  if (so) defs.push(`SOOT ${f(so)}`);
   const head = defs.map((d) => `#define ${d}\n`).join('');
   sh.vertexShader = head + sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <fog_vertex>', VERT);
   let fs = sh.fragmentShader

@@ -13,9 +13,9 @@ import { INK } from './Signs';
  * court, a domed pavilion on each corner, and the clock tower rising sheer from the middle of the
  * Princes Street front to its open iron crown. About three quarters of full size.
  */
-const WALL: Stuff = { m: 'ashlar', t: tint('ashlar', '#8a785b') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#96846a') };
-const DIM: Stuff = { m: 'dressed', t: mul(tint('dressed', '#8a785b'), 0.55) }, SLATE: Stuff = { m: 'slate', t: tint('slate', '#6c7076') };
-const LEADS = P('#8d959b'), GILT = P('#c89a3c'), DARK = P('#0f0e0d'), FRAME = tint('dressed', '#eeebe1');
+const WALL: Stuff = { m: 'ashlar', t: tint('ashlar', '#837561') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#8e806c') };
+const DIM: Stuff = { m: 'dressed', t: mul(tint('dressed', '#837561'), 0.55) }, SLATE: Stuff = { m: 'slate', t: tint('slate', '#6c7076') };
+const LEADS = P('#8d959b'), GILT = P('#c89a3c'), DARK = P('#0f0e0d'), FRAME = tint('dressed', '#c9c4b6');
 const K: Skin = { wall: WALL, trim: CUT, low: WALL, slates: SLATE, frame: FRAME, joinery: CUT, margin: 0.13 };
 
 /** Floors, from the pavement: five to the wallhead. */

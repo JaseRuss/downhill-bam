@@ -8,6 +8,8 @@ import {
 
 /** Width of a kerbstone. */
 export const STONE = 0.16;
+/** How far the carriageway carries on under the kerb: enough that a corner cut short by the grid leaves no crack. */
+const UNDER = 0.3;
 /** Where the paving starts, just under the back of the kerbstones. */
 const LAP = STONE - 0.015;
 import { PAINT } from './StreetMap';
@@ -242,7 +244,7 @@ export class Ground {
           const trim = far > lim ? lim : 0;
           // seen from above, this winding faces up
           const quad: [number, number][] = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]];
-          if (lo < 0.06) emit(surf ? tar : setts, maps[surf], yR, quad, hi > 0.06 ? (v) => 0.06 - v[D] : null, trim);
+          if (lo < UNDER) emit(surf ? tar : setts, maps[surf], yR, quad, hi > UNDER ? (v) => UNDER - v[D] : null, trim);
           if (hi > LAP) emit(pave, maps[2], yP, quad, lo < LAP ? (v) => v[D] - LAP : null, trim);
         }
       }
@@ -320,7 +322,7 @@ export class Ground {
         });
         for (let a = 2; a < ids.length; a++) pt.idx.push(ids[0], ids[a - 1], ids[a]);
       };
-      emit(road, 'v', (v) => 0.06 - v[D]);
+      emit(road, 'v', (v) => UNDER - v[D]);
       emit(pave, 'vp', (v) => v[D] - LAP);
       // and something to land on
       const b0 = cpos.length / 3;
@@ -360,7 +362,7 @@ export class Ground {
     };
     const atEnd = (x: number, z: number) => STREETS.some((st) => {
       const [t, v] = along(st, x, z);
-      return t > st.len + 0.5 && Math.abs(v) < st.hw + 1.5;
+      return t > st.len + 0.5 && t < st.len + 2 && Math.abs(Math.abs(v) - st.hw) < 1.5;
     });
     /** Follow the line from a point until it's back on a plain stretch of the route (returns where) or runs out up a street. */
     const follow = (k: Kerb, x: number, z: number): { s: number; side: number } | null => {

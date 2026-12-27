@@ -44,7 +44,7 @@ export const IRON = P('#1c1f22'), LEAD = P('#6d747b'), CLAY = P('#a9673f'), CLAY
 
 // ------------------------------------------------------------------ stone
 export const STONES = {
-  blonde: '#b3a284', buff: '#a89a82', grey: '#928b7d', greyer: '#7f7a70', soot: '#6c665c', dark: '#585249', honey: '#bb9c6c', red: '#a0654c', pink: '#b48f78', pale: '#c6bba4',
+  blonde: '#a99c84', buff: '#9f9480', grey: '#8d877b', greyer: '#7c786f', soot: '#6a655c', dark: '#575249', honey: '#b0976f', red: '#9a634c', pink: '#ab8b77', pale: '#bab1a0',
 } as const;
 export type StoneName = keyof typeof STONES;
 export const HARLS = { white: '#e0dacb', cream: '#dccda2', ochre: '#cda362', pink: '#cfa08c', grey: '#aaa69c', buff: '#c9b48c', rust: '#b98262', sage: '#aab09a', lemon: '#e0cb8a' } as const;

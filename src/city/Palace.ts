@@ -11,10 +11,10 @@ import type { WallSpec } from './Walls';
  * copy Charles II put up to match it on the right, a low screen with the door in it between them,
  * and what's left of the abbey behind. About four fifths of full size.
  */
-const OLD: Stuff = { m: 'rubble', t: tint('rubble', '#96805f') }, NEW: Stuff = { m: 'ashlar', t: tint('ashlar', '#93866b') };
-const CUT: Stuff = { m: 'dressed', t: tint('dressed', '#a09074') }, DIM: Stuff = { m: 'dressed', t: mul(tint('dressed', '#a09074'), 0.5) };
+const OLD: Stuff = { m: 'rubble', t: tint('rubble', '#8a7a64') }, NEW: Stuff = { m: 'ashlar', t: tint('ashlar', '#8b8170') };
+const CUT: Stuff = { m: 'dressed', t: tint('dressed', '#978b77') }, DIM: Stuff = { m: 'dressed', t: mul(tint('dressed', '#978b77'), 0.5) };
 const LEADS = P('#8b949b'), SLATE: Stuff = { m: 'slate', t: tint('slate', '#6d7175') }, GILT = P('#c89a3c'), DARK = P('#0e0d0c'), WHITE = P('#e9e6dc');
-const FRAME = tint('dressed', '#efece2'), GREY: Stuff = { m: 'rubble', t: tint('rubble', '#8a8478') };
+const FRAME = tint('dressed', '#d6d1c4'), GREY: Stuff = { m: 'rubble', t: tint('rubble', '#8a8478') };
 
 /** The forecourt's own walls, once you're through the gates. */
 export const FORECOURT: WallSpec[] = [
@@ -179,7 +179,7 @@ export function palace(city: City, s: number, u = 3.2) {
   }
   // ------------------------------------------------ the towers
   tower(p, -L - 5.0, 6.2, g, OLD, 210);
-  tower(p, L + 5.0, 6.2, g, { m: 'ashlar', t: tint('ashlar', '#988a6c') }, 330);
+  tower(p, L + 5.0, 6.2, g, { m: 'ashlar', t: tint('ashlar', '#8f8470') }, 330);
   // ------------------------------------------------ the great square behind
   const range = (x0: number, x1: number, z0: number, z1: number, h: number, up: number, along: 'x' | 'z', seed: number) => {
     p.box(NEW, x0, x1, y0, g + h, z0, z1, F | LF | RT | BK, 1);
