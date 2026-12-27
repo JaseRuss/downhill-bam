@@ -21,6 +21,7 @@ import {
 } from '../world/Road';
 import type { Look } from '../world/StreetMap';
 import { buildTown, rails, Reserved } from '../city/Town';
+import { trafficJam } from '../city/Queue';
 import { academy, gallery } from '../city/Monuments';
 import { ESPLANADE, gatehouse } from '../city/Gatehouse';
 import { balmoral } from '../city/Balmoral';
@@ -1251,6 +1252,7 @@ export function buildDiversion(tier: number): Level {
       if (on(m.princes + 361)) hotel(city);
     },
   });
+  trafficJam(-10, sTo);
   rails(-4, Road.WALL_S1, [-1]);
   rails(-4, Math.min(Road.WALL_S1, Road.SEA_S0), [1]);
 

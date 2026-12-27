@@ -379,7 +379,7 @@ const GI = /* glsl */ `
   vec3 wn = inverseTransformDirection(normal, viewMatrix);
   vec4 sl = streetLight(vWinP, wn);
   float shut = sl.x;
-  irradiance = irradiance * shut + sl.yzw * PI;
+  irradiance = (irradiance * shut + sl.yzw * PI) * ${f(XMAS ? 1.08 : 1.32)};
   #ifdef FILL
     // people catch a bit more than the walls behind them do, or faces are lost in the shade
     irradiance *= 1.35;

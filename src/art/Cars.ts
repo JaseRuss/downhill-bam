@@ -498,7 +498,6 @@ function skinOf(kind: CarKind, livery = '') {
   const sh = SHAPES[kind], k = skin(sh), s = new Sheet();
   ART[kind](s, k.map, sh);
   s.line((g) => k.map.lid.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y - 9))), 2.4, '#08090a', { rough: 0.9 });
-  if (new URLSearchParams(location.search).has('sheet')) (window as any).sheet = s.c.toDataURL('image/png');
   if (livery === 'polis') battenburg(s, k.map, sh);
   grime(s, k.map, sh);
   const tex = (c: HTMLCanvasElement, srgb: boolean) => {
@@ -546,7 +545,7 @@ function battenburg(s: Sheet, m: SheetMap, sh: Shape) {
 }
 
 /** A wheel standing upright with its axle along Z and its good side out (+Z). */
-function wheel(r: number, w: number, kind: Shape['spokes']) {
+export function wheel(r: number, w: number, kind: Shape['spokes']) {
   const p = new Parts(), h = w / 2, tyre = color(0x141517, 0.9), alloy = color(kind === 'steel' ? 0x9da3a8 : 0xb7bcc1, 0.34, 0.75), dark = color(0x1b1d1f, 0.7), disc = color(0x8d9296, 0.35, 0.8);
   const R = r * 0.665, X: V3 = [Math.PI / 2, 0, 0];
   // tyre: beads, bulging walls, squared shoulders, three grooves round the tread

@@ -14,6 +14,7 @@ import * as Hm from './props/Homages';
 import * as Mo from './art/Motors';
 import * as Ca from './art/Cars';
 import { bird } from './props/Crowd';
+import { bus } from './art/Bus';
 import { treeModel } from './season/Decor';
 import * as LM from './art/Landmarks';
 import * as LM2 from './art/Landmarks2';
@@ -287,6 +288,7 @@ const MODELS: Record<string, () => void> = {
     Hm.policeBox(0, 0); Hm.arcadeCabinet(0, 1);
   },
   xtrees: () => { [[1.9, 1, .2, -9], [1.9, 2, .2, -7], [5, 3, .1, -3], [13, 5, .1, 6]].forEach(([h, sd, tr, x]) => { const t = treeModel({ h, seed: sd, trunk: tr }); t.position.x = x; stage.add(t); }); },
+  bus: () => { stage.add(bus(0)); },
   birds: () => { [false, true].forEach((g, i) => { const b = bird(g); b.position.set(0, 0.1, (i - 0.5) * 0.5); stage.add(b); }); },
   cars: () => {
     const kinds = ['hatch', 'suv', 'taxi', 'van'] as const, only = new URLSearchParams(location.search).get('kind');

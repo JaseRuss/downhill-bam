@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { buildTown, rails, Reserved } from '../city/Town';
+import { trafficJam } from '../city/Queue';
 import { closeAt } from '../city/Closes';
 import { ESPLANADE, gatehouse } from '../city/Gatehouse';
 import { FORECOURT, palace } from '../city/Palace';
@@ -67,6 +68,7 @@ export function buildRoyalMile(): Level {
       city.floodlit(0xffc080, 1.9, 10, baseH(SP.PALACE_S), () => void palace(city, SP.PALACE_S));
     },
   });
+  trafficJam(-10, SP.PALACE_S);
   rails(-4, SP.PALACE_S);
 
   SP.castleEsplanade();

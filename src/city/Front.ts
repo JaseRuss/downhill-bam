@@ -681,6 +681,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
   p.right(body, d0, gy, yF0, zd, 0, [0.85, 0.4, 0.4, 0.8]);
   p.left(body, d1, gy, yF0, zd, 0, [0.4, 0.85, 0.8, 0.4]);
   p.under(lo, d0, d1, yF0, zd, 0, 0.35);
+  p.front(body, d0 - 0.02, d1 + 0.02, gy, yF0 + 0.02, zd, 0.42); // the frame, and nothing showing round it
   door(p, d0 + 0.05, d1 - 0.05, gy + 0.03, dt, zd, body, true, o.seed);
   p.sash(d0 + 0.05, d1 - 0.05, dt + 0.06, yF0 - 0.02, zd, col, sash(1, 1, 2), (o.seed * 3 + 11) & 4095, XMAS ? 0.8 : 0.1);
   p.box(body, d0, d1, dt, dt + 0.06, zd, zd + 0.05, F | TP | UN, 0.7);
