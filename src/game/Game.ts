@@ -1,3 +1,5 @@
+import { breathe } from '../art/Trees';
+import { Forest, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { Physics, STEP } from '../core/Physics';
@@ -75,6 +77,7 @@ export class Game {
   boot!: Boot;
   sky!: Sky;
   private country: THREE.Group | null = null;
+  private forest: Forest | null = null;
   /** The finishing passes, on machines that can take them. */
   post: Post | null = null;
   private light: TownLight;
@@ -249,6 +252,7 @@ export class Game {
     G.scoring = new Scoring(this.hud);
     G.crowd = new Crowd();
     resetWanted();
+    planted.length = 0;
     G.terrain = new Terrain(scene, G.physics);
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
@@ -303,9 +307,17 @@ export class Game {
       Road.flat(s, 0, p);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
     }
-    const m = 75;
+    const m = 130, box: [number, number, number, number] = [x0 - m, z0 - m, x1 + m, z1 + m];
     const solid = (o: THREE.Mesh) => !(o.material as THREE.Material).transparent && !o.userData.near;
-    this.light.bake(this.scene, { town: this.fogged.filter(solid), ground: G.terrain.look.meshes(), box: [x0 - m, z0 - m, x1 + m, z1 + m] }, !PLATFORM.mobile);
+    const town = this.fogged.filter(solid);
+    this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, town, box)), ...planted]);
+    const canopy = this.forest.canopy();
+    this.scene.add(this.forest.group, canopy);
+    const ground = [...G.terrain.look.meshes(), ...(this.country?.children.filter((c) => c.userData.land) ?? [])];
+    this.light.bake(this.scene, { town: [...town, canopy], ground, box }, !PLATFORM.mobile);
+    this.scene.remove(canopy);
+    canopy.geometry.dispose();
+    canopy.dispose();
   }
 
   teardown() {
@@ -1058,6 +1070,8 @@ export class Game {
 
     this.cull();
     this.sky.update(dt);
+    breathe(dt);
+    this.forest?.update(this.camera.position);
     this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
     if (!this.skipRender) {
       this.renderer.info.reset();

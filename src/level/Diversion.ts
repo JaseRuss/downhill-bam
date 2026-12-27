@@ -27,7 +27,6 @@ import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } fr
 import { barrier, bench, bollard, lampPost, cone as coneProp, scaffold, yawQ } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { TOUR as RM_TOUR, TourInfo, Level, tourStops } from './RoyalMile';
-import { princesGardens, inGardens } from './Gardens';
 import { skooshCan } from '../props/Pickups';
 import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages';
 import * as LM from '../art/Landmarks';

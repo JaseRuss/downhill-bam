@@ -61,6 +61,47 @@ export class TownLight {
     this.made = [];
   }
 
+  /** How high the town stands at any spot, to the nearest metre and a bit: read back so things can be kept out of its way. */
+  survey(scene: THREE.Scene, town: THREE.Object3D[], box: LightSpec['box'], cell = 1.25) {
+    const r = this.renderer, [x0, z0, x1, z1] = box, w = Math.ceil((x1 - x0) / cell), h = Math.ceil((z1 - z0) / cell);
+    const t = new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    const was = { rt: r.getRenderTarget(), override: scene.overrideMaterial, bg: scene.background, auto: r.shadowMap.autoUpdate, tone: r.toneMapping, c: r.getClearColor(new THREE.Color()), a: r.getClearAlpha() };
+    const mat = plan('vec4(floor((p.y + 100.0) * 100.0 / 256.0) / 255.0, mod(floor((p.y + 100.0) * 100.0), 256.0) / 255.0, 0.0, 1.0)');
+    mat.uniforms.uBox.value = new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0));
+    const cam = new THREE.OrthographicCamera(-9000, 9000, 9000, -9000, -9000, 9000), on: THREE.Object3D[] = [];
+    cam.layers.set(LAYER);
+    for (const root of town) root.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.layers.enable(LAYER); on.push(m); } });
+    r.shadowMap.autoUpdate = false;
+    r.toneMapping = THREE.NoToneMapping;
+    r.setClearColor(0x000000, 0);
+    scene.background = null;
+    scene.overrideMaterial = mat;
+    r.setRenderTarget(t);
+    r.clear();
+    r.render(scene, cam);
+    const px = new Uint8Array(w * h * 4);
+    r.readRenderTargetPixels(t, 0, 0, w, h, px);
+    for (const m of on) m.layers.disable(LAYER);
+    scene.overrideMaterial = was.override;
+    scene.background = was.bg;
+    r.setRenderTarget(was.rt);
+    r.shadowMap.autoUpdate = was.auto;
+    r.toneMapping = was.tone;
+    r.setClearColor(was.c, was.a);
+    t.dispose();
+    mat.dispose();
+    /** The tallest thing within `wide` metres, or -Infinity. */
+    return (x: number, z: number, wide = 0) => {
+      const n = Math.ceil(wide / cell), i0 = Math.floor((x - x0) / cell), j0 = Math.floor((z - z0) / cell);
+      let top = -Infinity;
+      for (let j = Math.max(0, j0 - n); j <= Math.min(h - 1, j0 + n); j++) for (let i = Math.max(0, i0 - n); i <= Math.min(w - 1, i0 + n); i++) {
+        const k = (j * w + i) * 4;
+        if (px[k + 3]) top = Math.max(top, (px[k] * 256 + px[k + 1]) / 100 - 100);
+      }
+      return top;
+    };
+  }
+
   bake(scene: THREE.Scene, o: LightSpec, fine: boolean) {
     const r = this.renderer;
     if (!r.extensions.has('EXT_color_buffer_float') && !r.extensions.has('EXT_color_buffer_half_float')) return false;
@@ -87,7 +128,7 @@ export class TownLight {
     const above = (list: THREE.Object3D[], mat: THREE.ShaderMaterial, W: number, H: number, format: THREE.PixelFormat) => {
       const t = mk(W, H, format, false, 1, true);
       const on: THREE.Object3D[] = [];
-      for (const root of list) root.traverse((m) => ((m as THREE.Mesh).isMesh && m.layers.enable(LAYER), on.push(m)));
+      for (const root of list) root.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.layers.enable(LAYER); on.push(m); } });
       mat.uniforms.uBox.value = box;
       scene.overrideMaterial = mat;
       r.setRenderTarget(t);
