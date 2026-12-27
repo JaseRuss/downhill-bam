@@ -1,3 +1,4 @@
+import { OBSCURA } from '../city/Obscura';
 import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { G } from '../ctx';
@@ -62,7 +63,9 @@ export function buildRoyalMile(): Level {
       { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
       { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
     ],
-    corners: { "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
+    corners: {
+      'RAMSAY LANE|hi': OBSCURA,
+      "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
     plain: [{ side: -1, s0: 286, s1: 303 }],
     plots: [HUB_PLOT],
     walls: [...ESPLANADE, ...FORECOURT, HUB_WALL],

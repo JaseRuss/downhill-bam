@@ -2,6 +2,7 @@
  * Dev-only model viewer: `npm run dev`, then /viewer.html?m=<name>. Same lights and tone mapping
  * as the game, so a model can be judged without driving to it. Not part of the build.
  */
+import { mercatUnicorn } from './art/Mercat';
 import * as THREE from 'three';
 import { makeEnv } from './art/Materials';
 import * as H from './art/Humanoid';
@@ -202,7 +203,7 @@ const MODELS: Record<string, () => void> = {
     put(LM2.mercatDrumModel(), 0, 1.3, 0);
     for (let i = 0; i < 4; i++) put(LM2.mercatShaftModel(), 0, 2.6 + 0.85 + i * 1.7, 0);
     put(LM2.mercatCapitalModel(), 0, 9.6, 0);
-    put(LM2.unicornModel(), 0, 10.4, 0, Math.PI / 2);
+    put(mercatUnicorn(), 0, 10.4, 0, Math.PI / 2);
   },
   tron: () => {
     big(50);

@@ -1,3 +1,4 @@
+import type { Crown } from './Obscura';
 import { City, F, LF, P2, P3, Pen, RT, Stuff, TP, UN, BK } from './Mesher';
 import {
   aerial, board, cantedBay, cornice, dormer, downpipe, flip, gablet, groundFloor, gutter, HI, Hood, Levels, Opening, paneCode, quoins, railings, sash, ShopSpot, skew, Skin, stack, stringCourse, turret, units, upper, UpperOpts, wall, dress,
@@ -39,6 +40,8 @@ export interface LandSpec {
   /** One shop the whole way across. */
   single?: boolean;
   roof?: 'along' | 'gablets' | 'gable' | 'mansard' | 'flat' | 'modern' | 'terrace';
+  /** Something of its own on top instead of a roof; says how high it comes. */
+  crown?: Crown;
   /** The height its roof has to come to: a walk along the top of a row of shops. */
   deck?: number;
   /** Street name plates: on which wall, and at which end of it. */
@@ -125,7 +128,7 @@ export function land(city: City, spec: LandSpec): LandInfo {
   let roof: NonNullable<LandSpec['roof']> = weigh(r, st.roof);
   if (spec.roof) roof = spec.roof;
   const quad = n === 4 && edges[1].side !== 'front' && edges[3].side !== 'front';
-  if (spec.deck !== undefined) roof = 'terrace';
+  if (spec.deck !== undefined || spec.crown) roof = 'terrace';
   if (!quad && (roof === 'along' || roof === 'gable' || roof === 'gablets')) roof = 'mansard';
   if (roof === 'gable' && (W[0] > 8.6 || W[0] < 4.5)) roof = W[0] > 6 ? 'gablets' : 'along';
   if (roof === 'gablets' && W[0] < 4.5) roof = 'along';
@@ -185,7 +188,8 @@ export function land(city: City, spec: LandSpec): LandInfo {
     board(p, x, x + w, yp, yp + h, 0.035, paint('#0c0d0e'), INK.white, q.text, 'condensed', 0.66, 0.9);
   }
 
-  if (roof === 'terrace') {
+  if (spec.crown) info.top = spec.crown(city, pens, k, W, edges.map((e) => e.side !== 'party'), poly, lv.top);
+  else if (roof === 'terrace') {
     // flagged, with a railing along the edge
     const w = new Pen(city).face(0, 0, 1, 0);
     w.poly({ m: 'ashlar', t: mul(tint('ashlar', STONES.grey), 1.0) }, poly.map(([x, z]) => [x, lv.top, z] as P3), 0.96);

@@ -5,6 +5,9 @@ import { outline } from '../city/Gothic';
 import { ring } from '../city/Gatehouse';
 import { blob } from '../city/Monuments';
 import { mul, P, tint } from '../city/Styles';
+import { ball, cyl, lathe, loft, model, Parts, pipe, q } from './Model';
+import { color } from './Materials';
+import { saltireTex } from './Textures';
 
 /** The Mercat Cross, off the photographs: eight sides, a column on every corner, and a gallery to shout from. */
 const WALL: Stuff = { m: 'ashlar', t: tint('ashlar', '#8c7d69') }, CUT: Stuff = { m: 'dressed', t: tint('dressed', '#978771') }, MOSS: Stuff = { m: 'dressed', t: mul(tint('dressed', '#807a65'), 0.95) };
@@ -164,4 +167,62 @@ function armsTex() {
   arms.colorSpace = THREE.SRGBColorSpace;
   arms.anisotropy = 8;
   return arms;
+}
+
+/**
+ * The unicorn, sat up like a dog begging with a lance between its hooves, as it does on the real
+ * one: white, with gilt on its mane, horn, hooves and collar. 1.2 m, centred, looking along +Z.
+ */
+export function mercatUnicorn() {
+  return model('mercatUnicorn', () => {
+    const p = new Parts(), white = color(0xe9e5da, 0.55), gilt = color(0xc8952f, 0.36, 0.75), dark = color(0x1a1712, 0.5), pole = color(0x23262a, 0.5, 0.4), n = q(14, 8);
+    // the back, straight up from the haunches to the withers, with a deep chest
+    p.add(loft([{ t: 0, w: 0.15, d: [0.15, 0.17], z: -0.2 }, { t: 0.12, w: 0.2, d: [0.18, 0.18], z: -0.19 }, { t: 0.32, w: 0.165, d: [0.17, 0.14], z: -0.13 }, { t: 0.5, w: 0.17, d: [0.17, 0.13], z: -0.05 }, { t: 0.66, w: 0.145, d: [0.14, 0.12], z: 0.015 }, { t: 0.78, w: 0.09, d: [0.1, 0.09], z: 0.03 }], { seg: n, sub: 2, cap: 'round' }), white, [0, 0.03, 0]);
+    // neck and head, chin tucked in
+    p.add(pipe([[0, 0.7, 0.0], [0, 0.84, 0.0], [0, 0.96, 0.03], [0, 1.03, 0.09]], [0.115, 0.095, 0.078, 0.06], { seg: n, curve: true, steps: 3 }), white);
+    p.add(loft([{ t: -0.06, w: 0.05, d: [0.055, 0.065] }, { t: 0.03, w: 0.062, d: [0.058, 0.085] }, { t: 0.13, w: 0.046, d: [0.043, 0.062] }, { t: 0.23, w: 0.034, d: [0.034, 0.042] }, { t: 0.29, w: 0.036, d: [0.034, 0.04] }], { axis: 'x', seg: n, sub: 2, cap: 'round' }), white, [0, 1.03, 0.08], [0, -Math.PI / 2, -0.42]);
+    for (const x of [-1, 1]) {
+      p.add(loft([{ t: 0, w: 0.022, d: 0.012 }, { t: 0.05, w: 0.02, d: 0.01 }, { t: 0.11, w: 0.002, d: 0.002 }], { seg: 6 }), white, [x * 0.04, 1.07, 0.045], [-0.25, 0, x * -0.3]);
+      p.add(ball(0.011, 6), dark, [x * 0.052, 1.035, 0.135]);
+      p.add(ball(0.007, 5), dark, [x * 0.022, 0.925, 0.335]);
+      // the haunch, folded, and the foot out in front of it
+      p.add(ball(0.17, n, 1.0, 0.6, 1.12), white, [x * 0.14, 0.19, -0.14]);
+      p.add(pipe([[x * 0.18, 0.2, -0.02], [x * 0.2, 0.17, 0.09], [x * 0.2, 0.07, 0.02], [x * 0.2, 0.045, 0.14], [x * 0.2, 0.05, 0.22]], [0.11, 0.075, 0.046, 0.034, 0.038], { seg: 9, curve: true, steps: 3 }), white);
+      p.add(loft([{ t: 0, w: 0.052, d: 0.062 }, { t: 0.06, w: 0.036, d: 0.042 }], { seg: 10, cap: 'flat' }), gilt, [x * 0.2, 0, 0.245]);
+      // forelegs: down from the shoulder, bent, hooves clasping the lance
+      p.add(pipe([[x * 0.1, 0.6, 0.03], [x * 0.115, 0.5, 0.13], [x * 0.095, 0.4, 0.22], [x * 0.055, 0.47, 0.285], [x * 0.036, 0.55, 0.305]], [0.075, 0.058, 0.04, 0.028, 0.03], { seg: 9, curve: true, steps: 3 }), white);
+      p.add(ball(0.036, 8, 1.2, 0.8, 1), gilt, [x * 0.03, 0.58, 0.31]);
+    }
+    // beard, mane in locks, tail curled round
+    p.add(pipe([[0, 0.955, 0.2], [0, 0.9, 0.2], [0, 0.85, 0.225]], [0.022, 0.018, 0.002], { seg: 6, curve: true, steps: 2 }), gilt);
+    for (let i = 0; i < 8; i++) {
+      const y = 1.08 - i * 0.052, z = 0.03 - 0.05 * Math.sin(i * 0.42) - i * 0.006;
+      for (const x of [-1, 1]) p.add(pipe([[x * 0.012, y, z], [x * 0.055, y - 0.02, z - 0.05], [x * 0.075, y - 0.075, z - 0.035], [x * 0.06, y - 0.12, z - 0.06]], [0.024, 0.026, 0.018, 0.002], { seg: 6, curve: true, steps: 3 }), gilt);
+    }
+    p.add(pipe([[0, 1.08, 0.06], [0, 1.1, 0.12], [0.02, 1.06, 0.18]], [0.022, 0.02, 0.002], { seg: 6, curve: true, steps: 2 }), gilt);
+    p.add(pipe([[0, 0.14, -0.36], [0.06, 0.09, -0.46], [0.2, 0.1, -0.42], [0.31, 0.2, -0.28], [0.3, 0.33, -0.2], [0.33, 0.4, -0.27]], [0.03, 0.034, 0.03, 0.03, 0.045, 0.003], { seg: 8, curve: true, steps: 4 }), white);
+    p.add(pipe([[0.3, 0.27, -0.22], [0.3, 0.34, -0.2], [0.335, 0.41, -0.275]], [0.046, 0.055, 0.003], { seg: 8, curve: true, steps: 3 }), gilt);
+    // the horn, twisted
+    p.add(loft(Array.from({ length: 11 }, (_, i) => ({ t: i * 0.036, w: 0.02 * (1 - i / 10.4) + 0.001, d: 0.02 * (1 - i / 10.4) + 0.001 })), { seg: 10, mod: (a, v) => 1 + 0.2 * Math.cos(a * 2 + v * 60) }), gilt, [0, 1.075, 0.12], [0.72, 0, 0]);
+    // a coronet round its neck, and the chain
+    p.add(lathe([[0.094, 0], [0.103, 0.004], [0.103, 0.034], [0.094, 0.038]], n), gilt, [0, 0.79, 0.0], [0.1, 0, 0]);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; p.add(ball(0.02, 6), gilt, [Math.sin(a) * 0.1, 0.845, Math.cos(a) * 0.1]); }
+    p.add(pipe([[0, 0.79, 0.1], [0.09, 0.62, 0.15], [0.17, 0.42, 0.03], [0.24, 0.18, -0.02], [0.14, 0.02, 0.2]], 0.0095, { seg: 5, curve: true, steps: 5 }), gilt);
+    // the lance, and a saltire on it
+    p.add(cyl(0.013, 0.013, 1.72, 8), pole, [0, 0.86, 0.33]);
+    p.add(loft([{ t: 0, w: 0.022, d: 0.008 }, { t: 0.04, w: 0.026, d: 0.01 }, { t: 0.13, w: 0.001, d: 0.001 }], { seg: 6 }), gilt, [0, 1.71, 0.33]);
+    p.add(vaneFlag(), new THREE.MeshStandardMaterial({ map: saltireTex(), roughness: 0.75, side: THREE.DoubleSide }), [0, 1.5, 0.33]);
+    const g = new THREE.Group(), u = p.build();
+    u.position.y = -0.6;
+    g.add(u);
+    g.userData.tint = 0xe9e5da;
+    return g;
+  });
+}
+/** Tin, cut to look as if it's blowing. */
+function vaneFlag() {
+  const g = new THREE.PlaneGeometry(0.34, 0.23, 8, 1), a = g.getAttribute('position');
+  for (let i = 0; i < a.count; i++) { const x = a.getX(i) + 0.17; a.setXYZ(i, Math.sin(x * 14) * 0.018, a.getY(i) + 0.03, -x - 0.01); }
+  g.computeVertexNormals();
+  return g;
 }

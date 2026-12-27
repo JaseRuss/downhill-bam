@@ -64,6 +64,7 @@ export interface Special {
   single?: boolean;
   noAwning?: boolean;
   roof?: LandSpec['roof'];
+  crown?: LandSpec['crown'];
 }
 
 /** Every footprint built, for checking (see debug.ts). */
@@ -231,7 +232,7 @@ export function buildTown(o: TownOpts) {
     return null;
   };
 
-  const special = (sp?: Special): Partial<LandSpec> => (sp ? { ...(sp.name ? { names: [sp.name] } : {}), kind: sp.kind, floors: sp.floors, wall: sp.wall, tone: sp.tone, single: sp.single, noAwning: sp.noAwning, roof: sp.roof } : {});
+  const special = (sp?: Special): Partial<LandSpec> => (sp ? { ...(sp.name ? { names: [sp.name] } : {}), kind: sp.kind, floors: sp.floors, wall: sp.wall, tone: sp.tone, single: sp.single, noAwning: sp.noAwning, roof: sp.roof, crown: sp.crown } : {});
 
   /** A straight front between two points on the building line, moved back till none of it is in the street. */
   function straight(a: number, b: number, side: 1 | -1) {

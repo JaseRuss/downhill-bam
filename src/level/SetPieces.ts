@@ -14,7 +14,7 @@ import type { Part } from '../destruction/Destruction';
 import { buildHuman, poseStand, reach } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
 import { cast, sbox } from '../art/Architecture';
-import { DRUM_H, mercatCapital, mercatDrum, mercatShaft } from '../art/Mercat';
+import { DRUM_H, mercatCapital, mercatDrum, mercatUnicorn, mercatShaft } from '../art/Mercat';
 import { City } from '../city/Mesher';
 import { hub, HUB } from '../city/Hub';
 import { stGiles as stGilesKirk, tolbooth as tolboothHouse, tron } from '../city/Kirks';
@@ -501,10 +501,8 @@ export function mercatCross(s: number, u: number) {
   }
   column.push(G.destruction.add(toWorld(s, u, y + 0.35), theta(s), [0.42, 0.35, 0.42], { visual: mercatCapital(), pieceMat: colMat, density: 900, release: 9999, sound: 'stone' }));
   y += 0.7;
-  // the unicorn, rampant, holding a saltire shield
-  const ug = LM2.unicornModel();
-  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, Math.PI), [0.3, 0.6, 0.45], {
-    visual: ug, density: 400, release: 9999, points: 2500, label: 'Mercat Cross', sound: 'stone',
+  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, Math.PI / 2 + 0.5), [0.3, 0.6, 0.38], {
+    visual: mercatUnicorn(), density: 400, release: 9999, points: 2500, label: 'Mercat Cross', sound: 'stone',
   });
   column.push(unicorn);
 }
