@@ -138,9 +138,11 @@ export class Trolley implements Entity {
       this.rider.rig.body.skeleton.dispose();
       this.rider.rig.body.geometry.dispose();
     }
-    this.rider = buildSeatedRider();
+    this.rider = buildSeatedRider(spec.flat ? 1 : 3.2);
     this.rider.group.position.set(spec.seat[0], spec.seat[1], spec.seatZ ?? 0);
     this.rider.rig.pelvis.rotation.z = spec.seat[2];
+    // leaning forward to reach the bars is done from the hips: the legs stay put
+    for (const h of [this.rider.rig.hipL, this.rider.rig.hipR]) h.rotation.z += Math.max(0, 0.12 - spec.seat[2]);
     if (!this.ejected) this.mesh.add(this.rider.group);
     if (this.siren) {
       this.mesh.remove(this.siren.group);
@@ -735,7 +737,7 @@ export class Trolley implements Entity {
       WAVE.copy(sh.quaternion);
       BEND.copy(el.quaternion);
       at.set(...this.spec.hold[i]).applyMatrix4(HOLD);
-      grasp(rig, left, [at.x, at.y, at.z], [-0.5, -0.9, m * 0.55], -m * (this.spec.over ?? 0.25));
+      grasp(rig, left, [at.x, at.y, at.z], this.spec.flat ? [-0.3, -0.45, m] : [-0.4, -0.8, m * 0.8], m * (this.spec.over ?? 0.35), this.spec.flat ? 0.024 : 0.033);
       const k = g * g * (3 - 2 * g);
       sh.quaternion.slerpQuaternions(WAVE, sh.quaternion.clone(), k);
       el.quaternion.slerpQuaternions(BEND, el.quaternion.clone(), k);

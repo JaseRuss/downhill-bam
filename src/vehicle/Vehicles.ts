@@ -26,8 +26,9 @@ export interface VehicleSpec {
   seatZ?: number;
   /** What there is to hold on to, left hand then right. */
   hold: [V3, V3];
-  /** How far the hands are turned palm down to do it. */
+  /** How far the hands are turned palm down to do it, and whether they just lie on it. */
   over?: number;
+  flat?: boolean;
   wheels: [number, number][];
   wheelR: number;
   wheelY: number;
@@ -259,8 +260,9 @@ const trolley: VehicleSpec = {
   ballast: [0.3, 0.06, 0.22, 0.12, 2300],
   riderCol: [-0.06, 1.06],
   seat: [0, 0, 0.25],
-  hold: [[0.0, 0.775, 0.29], [0.0, 0.775, -0.29]],
+  hold: [[0.2, 0.745, 0.287], [0.2, 0.745, -0.287]],
   over: 1.5,
+  flat: true,
   wheels: TROLLEY_WHEELS,
   wheelR: 0.09,
   wheelY: 0.06,
@@ -346,8 +348,8 @@ const scooter: VehicleSpec = {
   deck: [0.68, 0.05, 0.3, 0.14, 900],
   ballast: [0.4, 0.07, 0.25, 0.13, 3000],
   riderCol: [-0.15, 1.0],
-  seat: [-0.2, 0.32, 0.1],
-  hold: [[0.4, 1.125, 0.25], [0.4, 1.125, -0.25]],
+  seat: [-0.14, 0.32, -0.1],
+  hold: [[0.405, 1.102, 0.25], [0.405, 1.102, -0.25]],
   over: 1.4,
   wheels: SCOOTER_WHEELS,
   wheelR: 0.13,
@@ -442,7 +444,7 @@ const buggy: VehicleSpec = {
   deck: [1.0, 0.06, 0.55, 0.24, 900],
   ballast: [0.6, 0.08, 0.4, 0.22, 3000],
   riderCol: [-0.05, 1.12],
-  seat: [-0.18, 0.39, 0.12],
+  seat: [-0.17, 0.39, -0.07],
   seatZ: 0.27,
   hold: [[0.33, 1.04, 0.41], [0.33, 1.04, 0.13]],
   wheels: BUGGY_WHEELS,
@@ -534,7 +536,7 @@ const gritter: VehicleSpec = {
   deck: [1.7, 0.08, 0.92, 0.26, 1300],
   ballast: [1.1, 0.1, 0.66, 0.14, 4200],
   riderCol: [0.55, 1.6],
-  seat: [0.72, 0.72, 0.18],
+  seat: [0.75, 0.72, -0.08],
   seatZ: 0.42,
   hold: [[1.17, 1.16, 0.61], [1.17, 1.16, 0.23]],
   wheels: GRIT_WHEELS,

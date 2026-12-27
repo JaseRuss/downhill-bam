@@ -8,7 +8,7 @@ import { color, M } from '../art/Materials';
 import { LOOK } from '../game/Cosmetics';
 
 /** Hamish as currently dressed: whatever costume and hat are equipped. */
-export function hamishRig(withHat = true): Rig {
+export function hamishRig(withHat = true, grip = 1.1): Rig {
   const o = hamishOutfit();
   if (LOOK.costume === 'maroon') o.shirt = color(0x7a1f3d, 0.75);
   else if (LOOK.costume === 'green') o.shirt = color(0x0b6b3a, 0.75);
@@ -27,7 +27,7 @@ export function hamishRig(withHat = true): Rig {
   else if (hat === 'top') (o.hat = 'top'), (o.hatMat = M.black());
   else if (hat === 'bucket') (o.hat = 'bucket'), (o.hatMat = color(0xf4e3b2, 0.85));
   o.covered = hat === 'wizard' || hat === 'helmet';
-  o.grip = [2.1, 2.1]; // holding on
+  o.grip = [grip, grip];
   const rig = buildHuman(o);
   if (hat === 'wizard') rig.hat = pointyHat(rig, false);
   else if (hat === 'helmet') rig.hat = crashHelmet(rig);
@@ -43,8 +43,8 @@ export interface SeatedRider {
 }
 
 /** Seated in the trolley basket (trolley-local: forward = +X), arms up, legs over the front. */
-export function buildSeatedRider(): SeatedRider {
-  const rig = hamishRig();
+export function buildSeatedRider(grip?: number): SeatedRider {
+  const rig = hamishRig(true, grip);
   const s = rig.height / 1.75;
   const group = new THREE.Group();
   group.add(rig.root);

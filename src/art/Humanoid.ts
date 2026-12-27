@@ -890,12 +890,12 @@ export function reach(r: Rig, left: boolean, at: V3, hint: V3 = [-0.3, -1, left 
   if (twist) el.quaternion.multiply(tq.setFromAxisAngle(UPY, twist));
 }
 /** Closes a hand round something that passes through `at`: the inside of the fist goes there, wherever that puts the wrist. */
-export function grasp(r: Rig, left: boolean, at: V3, hint: V3, twist = 0) {
+export function grasp(r: Rig, left: boolean, at: V3, hint: V3, twist = 0, in_ = 0.033) {
   const s = r.height / 1.75, sh = left ? r.shoulderL : r.shoulderR, el = left ? r.elbowL : r.elbowR, to: V3 = [...at];
   for (let k = 0; k < 3; k++) {
     reach(r, left, to, hint, 0.09, twist);
     if (k === 2) break;
-    gp.set(0.004, -0.35, left ? -0.027 : 0.027).multiplyScalar(s).applyQuaternion(el.quaternion);
+    gp.set(0.004, -0.345, left ? -in_ : in_).multiplyScalar(s).applyQuaternion(el.quaternion);
     gp.y -= D.upperArm * s;
     gp.applyQuaternion(sh.quaternion).add(sh.position);
     to[0] += at[0] - gp.x;
@@ -925,7 +925,7 @@ export function poseSelfie(r: Rig, kind: Selfie, t = 0) {
     case 'arm':
     case 'vee':
       reach(r, false, [0.52 * k, (0.47 + sway) * k, -0.2 * k], [0.1, -1, -0.5], 0.08);
-      if (kind === 'vee') reach(r, true, [0.17 * k, 0.4 * k, 0.15 * k], [0.1, -1, 0.6], 0.08, -1.3);
+      if (kind === 'vee') reach(r, true, [0.17 * k, 0.4 * k, 0.15 * k], [0.1, -1, 0.6], 0.08, 1.3);
       else reach(r, true, [0.1 * k, -0.14 * k, 0.16 * k], [-0.6, 0.1, 1], 0.05);
       r.head.rotation.set(0.12 + tilt, 0.3, 0.04);
       break;
@@ -982,7 +982,7 @@ export function poseIdle(r: Rig, kind: Idle, t = 0, left = false) {
       eb.rotation.set(0, 0, 1.52);
       break;
     case 'phone':
-      reach(r, left, [0.27, 0.14, m * 0.06], [-0.4, -1, m * 0.35], 0.07, m * PALM_UP);
+      reach(r, left, [0.27, 0.14, m * 0.06], [-0.4, -1, m * 0.35], 0.07, -m * PALM_UP);
       r.head.rotation.set(0, -m * 0.08, -0.42 + 0.03 * Math.sin(t * 0.5));
       break;
     case 'point': {

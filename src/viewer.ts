@@ -371,6 +371,15 @@ const MODELS: Record<string, () => void> = {
     H.reach(c, true, [0.2 * k, 0.4 * k, 0.03 * k], [0.1, -1, 0.5], 0.08);
     A.camera(c, true);
   },
+  twists: () => {
+    [-1.4, -0.7, 0, 0.7, 1.4].forEach((w, i) => person({ ...H.hamishOutfit(), grip: [2.8, 2.8] }, (i - 2) * 0.9, (rg) => {
+      H.grasp(rg, false, [0.42, 0.1, -0.2], [-0.4, -0.8, -0.8], w);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3), new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+      b.rotation.x = Math.PI / 2; b.position.set(0.42, 0.1, -0.2); rg.chest.add(b);
+      const c = b.clone(); (c as any).material = new THREE.MeshBasicMaterial({ color: 0xff00ff }); c.scale.set(0.6, 0.3, 0.6); c.position.set(0, -0.345, 0.033); rg.elbowR.add(c);
+    }));
+  },
+  grips: () => { [0.7, 1.4, 2.1, 2.8, 3.5].forEach((g, i) => person({ ...H.hamishOutfit(), grip: [g, g] }, (i - 2) * 0.9)); },
   hats: () => {
     const styles: H.HatStyle[] = ['tam', 'bucket', 'cap', 'feather', 'top', 'beret', 'santa', 'bobble'];
     styles.forEach((st, i) => {
