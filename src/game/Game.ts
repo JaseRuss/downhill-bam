@@ -174,6 +174,8 @@ export class Game {
       // back to whichever screen it was opened from
       if (this.state === 'title' || this.state === 'results') $(this.state).classList.add('show');
     });
+    $('creditsBtn').addEventListener('click', () => $('credits').classList.add('show'));
+    $('creditsDone').addEventListener('click', () => $('credits').classList.remove('show'));
     $('swapBtn').addEventListener('click', () => {
       if (!this.swapTo) return;
       this.career.setVehicle(this.swapTo);
