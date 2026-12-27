@@ -203,7 +203,6 @@ const MODELS: Record<string, () => void> = {
   },
   holyrood: () => {
     big(40);
-    put(LM2.palaceModel(), 0, 0, 0, -Math.PI / 2);
   },
   gates: () => {
     big(14);
@@ -212,7 +211,6 @@ const MODELS: Record<string, () => void> = {
     put(LM2.gateLeafModel(), 0, 1.55, -1.66, Math.PI / 2);
     put(LM2.gateLeafModel(), 0, 1.55, 1.66, Math.PI / 2);
     put(LM2.sideRailingModel(), 0, 0, 6.1, Math.PI / 2);
-    put(LM2.forecourtWallModel(20), -8, 1, 0);
     put(LM2.fountainBasinModel(), 8, 0, 0);
     put(LM2.fountainStemModel(), 8, 1.6, 0);
     put(LM2.fountainBowlModel(), 8, 2.75, 0);
@@ -226,10 +224,6 @@ const MODELS: Record<string, () => void> = {
   caley: () => {
     big(40);
     put(LM2.caledonianModel(), 0, 0, 0, Math.PI);
-  },
-  balmoral: () => {
-    big(60);
-    put(LM2.balmoralModel());
   },
   whip: () => {
     big(50);

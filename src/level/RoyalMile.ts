@@ -3,9 +3,10 @@ import { G } from '../ctx';
 import { buildTown, rails, Reserved } from '../city/Town';
 import { closeAt } from '../city/Closes';
 import { ESPLANADE, gatehouse } from '../city/Gatehouse';
+import { FORECOURT, palace } from '../city/Palace';
 import * as SP from './SetPieces';
 import { scaffold } from '../props/Props';
-import { toWorld } from '../world/Road';
+import { baseH, toWorld } from '../world/Road';
 import { skooshCan } from '../props/Pickups';
 import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages';
 
@@ -60,10 +61,13 @@ export function buildRoyalMile(): Level {
     ],
     corners: { "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
     plain: [{ side: -1, s0: 286, s1: 303 }],
-    walls: ESPLANADE,
-    also: (city) => void gatehouse(city, -50),
+    walls: [...ESPLANADE, ...FORECOURT],
+    also: (city) => {
+      city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      city.floodlit(0xffc080, 1.9, 10, baseH(SP.PALACE_S), () => void palace(city, SP.PALACE_S));
+    },
   });
-  rails(-4, 570);
+  rails(-4, SP.PALACE_S);
 
   SP.castleEsplanade();
   SP.whiskyPyramid(47, 1.0);

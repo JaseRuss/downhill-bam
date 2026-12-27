@@ -1,4 +1,4 @@
-import { City, F, LF, P2, P3, Pen, RT, Stuff, TP, BK } from './Mesher';
+import { City, F, LF, P2, P3, Pen, RT, Stuff, TP, UN, BK } from './Mesher';
 import {
   aerial, board, cantedBay, cornice, dormer, downpipe, flip, gablet, groundFloor, gutter, HI, Hood, Levels, Opening, paneCode, quoins, railings, sash, ShopSpot, skew, Skin, stack, stringCourse, turret, units, upper, UpperOpts, wall, dress,
 } from './Front';
@@ -324,9 +324,20 @@ function ringed(city: City, pens: Pen[], k: Skin, st: Style, edges: Edge[], W: n
     });
     w.poly(LEAD, poly.map(([x, z]) => [x, ye + 0.12, z] as P3), 0.62);
     const p = pens[0], D = Math.min(9, Math.abs(p.local(...edges[1].b)[1]));
-    // a stair-head and some plant
-    const bw = Math.min(4.5, W[0] * 0.4), x = W[0] * (0.25 + r() * 0.3);
-    p.box(o.roof === 'modern' ? { m: 'paint', t: paint('#9aa1a6') } : LEAD, x, x + bw, ye, ye + 2.3, -D * 0.75, -D * 0.4, F | LF | RT | TP | BK, 0.8);
+    // a stair-head with its door, some plant behind louvres, a duct or two, and a rail to stop you falling off
+    const bw = Math.min(3.2, W[0] * 0.3), x = W[0] * (0.2 + r() * 0.3), z1 = -D * 0.42, z0 = -D * 0.42 - 2.6, grey: Stuff = { m: 'paint', t: paint('#878d90') }, harl: Stuff = o.roof === 'modern' ? { m: 'paint', t: paint('#a3a49f') } : k.low;
+    p.box(harl, x, x + bw, ye, ye + 2.25, z0, z1, F | LF | RT | BK, 0.85);
+    p.box(LEAD, x - 0.14, x + bw + 0.14, ye + 2.25, ye + 2.4, z0 - 0.14, z1 + 0.14, F | LF | RT | TP | BK | UN, 0.95);
+    city.small(() => {
+      p.box(grey, x + 0.35, x + 1.2, ye + 0.15, ye + 2.0, z1, z1 + 0.04, F | LF | RT | TP, 0.7);
+      const px = x + bw + 1.0, pw = Math.min(3.0, W[0] - px - 1.2);
+      if (pw > 1.2) {
+        for (let q = 0; q < 6; q++) p.box(grey, px, px + pw, ye + 0.3 + q * 0.24, ye + 0.46 + q * 0.24, z1 - 1.7, z1 - 0.2, F | LF | RT | BK | TP, 1 - q * 0.02);
+        p.box(grey, px + 0.05, px + pw - 0.05, ye + 0.1, ye + 1.7, z1 - 1.6, z1 - 0.3, F | LF | RT | BK, 0.35);
+        for (let q = 0; q < Math.floor(pw / 1.2); q++) p.turn(grey, px + 0.6 + q * 1.2, z1 - 0.95, [[0.46, ye + 1.64], [0.46, ye + 1.86], [0.36, ye + 1.86], [0.34, ye + 1.72], [0.01, ye + 1.72]], 10, [0.8, 1, 1, 0.4, 0.3]);
+      }
+      p.turn(grey, x - 0.6, z1 - 1, [[0.16, ye], [0.16, ye + 1.1], [0.3, ye + 1.15], [0.3, ye + 1.24], [0.02, ye + 1.4]], 8);
+    });
     if (o.roof === 'flat') for (const e of [0.3, W[0] - 1.1]) if (r() < 0.8) stack(p, k, e + 0.4, -D * 0.5, ye, ye + 2.6, 0.74, 2.2, 6, o.seed + e);
     o.info.top = ye + hp;
     return;

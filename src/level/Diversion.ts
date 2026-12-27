@@ -9,7 +9,7 @@ import { G } from '../ctx';
 import { buildSea } from '../art/Water';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
+import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
 import { hiVis } from '../art/Accessories';
 import { carModel, diggerModel, tramModel } from '../art/Motors';
 import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
@@ -23,6 +23,8 @@ import type { Look } from '../world/StreetMap';
 import { buildTown, rails, Reserved } from '../city/Town';
 import { academy, gallery } from '../city/Monuments';
 import { ESPLANADE, gatehouse } from '../city/Gatehouse';
+import { balmoral } from '../city/Balmoral';
+import type { City } from '../city/Mesher';
 import { staticBox } from './Buildings';
 import * as SP from './SetPieces';
 import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
@@ -659,21 +661,24 @@ function christmasMarket() {
 // =====================================================================
 // 7. The East End: the Balmoral and its clock
 // =====================================================================
-function balmoral() {
+function hotel(city: City) {
+  const s0 = MARKS.princes + 365.5, s1 = MARKS.princes + 407;
+  city.floodlit(0xffd0a0, 1.6, 14, baseH(s0), () => {
+    const h = balmoral(city, s0, s1, 12.4), up = new THREE.Vector3();
+    for (const d of h.dials) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
+      c.position.copy(d.pos);
+      c.lookAt(up.copy(d.pos).add(d.dir));
+      addStatic(c);
+    }
+    const g = new THREE.Group();
+    g.position.copy(h.mast);
+    hoist(g, saltireTex(), 2.6, 1.6, [0.05, -0.75, 0], -0.5);
+  });
+}
+function balmoralTrigger() {
   const s = MARKS.princes + 381;
-  if (!on(s - 20)) return;
-  const e = edgeR(s);
-  const g = roadGroup(s, e + 12, 0);
-  g.position.y = baseH(s) - 0.6;
-  g.add(LM2.balmoralModel());
-  floodlight(g, 0xffb870, 1.5, 22);
-  const sm = mapMat(signTex(['THE BALMORAL'], '#14284a', '#f2c14e', 512, 80, 'Georgia'));
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), sm);
-  sign.position.set(11.05, 8, 0);
-  sign.rotation.y = Math.PI / 2;
-  g.add(sign);
-  add(g);
-  trigger(s - 22, () => G.commentary.say('balmoral'));
+  if (on(s - 20)) trigger(s - 22, () => G.commentary.say('balmoral'));
 }
 
 // =====================================================================
@@ -682,10 +687,10 @@ function balmoral() {
 function walnutWhip() {
   const s = MARKS.leithst + 34;
   if (!on(s)) return;
-  const g = roadGroup(s, -(edgeL(s) + 16), 0);
+  const g = roadGroup(s, -(edgeL(s) + 21.5), 0);
   g.position.y = baseH(s) - 0.6;
   g.add(LM2.walnutWhipModel());
-  floodlight(g, 0xffa050, 0.8, 30, 24);
+  floodlight(g, 0xffcf96, 0.9, 30, 24);
   add(g);
   trigger(s - 20, () => G.commentary.say('walnut'));
 }
@@ -1211,14 +1216,14 @@ export function buildDiversion(tier: number): Level {
   const seaFrom = Road.SEA_S0 - 1;
   const reserved: Reserved[] = [
     R(1, m.westport + 5, m.princes - 1), // the castle rock, then the two kirkyards at the West End
-    R(1, m.princes - 1, m.princes + 408), // the gardens, the Mound, Waverley and the Balmoral
-    R(-1, m.leithst + 12, m.leithst + 58), // the hotel everybody calls something else
+    R(1, m.princes - 1, m.princes + 410), // the gardens, the Mound, Waverley and the Balmoral
     R(1, seaFrom, m.end + 20), // the sea
     R(-1, Road.WALL_S1 - 1, m.end + 20),
   ];
   const [tA, tB] = TERRACE(), [bA, bB] = BROOMS();
   const town = buildTown({
     from: -4, to: Math.min(sTo, Road.WALL_S1), reserved, look: lookAt, names: { victoria: VIC_NAMES },
+    plots: [{ side: 1, s0: m.princes + 365, s1: m.princes + 407.5, u0: 12, u1: 47 }, { side: -1, s0: m.leithst + 23, s1: m.leithst + 45, u0: edgeL(m.leithst + 34) + 10, u1: edgeL(m.leithst + 34) + 33 }], // the Balmoral, and the hotel everybody calls something else
     named: [
       { side: 1, s0: 36, s1: 56, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
       { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
@@ -1237,10 +1242,11 @@ export function buildDiversion(tier: number): Level {
     ],
     bare: ['THE MOUND', 'WAVERLEY BRIDGE'],
     also: (city) => {
-      gatehouse(city, -50);
+      city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
       if (!on(m.princes + 240)) return;
-      academy(city, m.princes + 247, m.princes + 264.5, 15.4);
-      gallery(city, m.princes + 243, m.princes + 262, 50, 32.3);
+      city.floodlit(0xffcf9a, 1.8, 9, baseH(m.princes + 256), () => academy(city, m.princes + 247, m.princes + 264.5, 15.4));
+      city.floodlit(0xffd6a6, 1.6, 8, 32.3, () => gallery(city, m.princes + 243, m.princes + 262, 50, 32.3));
+      if (on(m.princes + 361)) hotel(city);
     },
   });
   rails(-4, Road.WALL_S1, [-1]);
@@ -1278,7 +1284,7 @@ export function buildDiversion(tier: number): Level {
     scottMonument(m.princes + 318, 25);
     christmasMarket();
     tram();
-    balmoral();
+    balmoralTrigger();
   }
   if (tier >= 4) {
     busker(m.leithwalk + 250, 1, 'piper');

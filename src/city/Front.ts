@@ -85,6 +85,8 @@ export type Hood = 'none' | 'cornice' | 'pediment' | 'drip';
 export interface Opening extends Hole {
   code: number;
   seed: number;
+  /** How brightly lit, if it isn't left to chance. */
+  glow?: number;
   /** Bare: no margins or sill (backs of buildings). */
   bare?: boolean;
   hood?: Hood;
@@ -100,7 +102,7 @@ export function dress(p: Pen, k: Skin, o: Opening, z = 0) {
   p.right(t, x0, y0, y1, d, zm, [0.95, 0.62, 0.5, 0.8]);
   p.left(t, x1, y0, y1, d, zm, [0.62, 0.95, 0.8, 0.5]);
   p.under(t, x0, x1, y1, d, zm, [0.42, 0.42, 0.7, 0.7]);
-  p.sash(x0, x1, y0, y1, d, k.frame, o.code, o.seed % 4096, lit(o.seed));
+  p.sash(x0, x1, y0, y1, d, k.frame, o.code, o.seed % 4096, o.glow ?? lit(o.seed));
   if (o.bare) {
     p.top(t, x0, x1, y0, d, z, 0.85);
     return;

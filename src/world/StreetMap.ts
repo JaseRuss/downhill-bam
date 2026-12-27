@@ -95,6 +95,8 @@ export const RM_BAYS: Bay[] = [
   { side: 1, s0: 134, s1: 222, w: 12.2, name: 'Parliament Square' },
   { side: 1, s0: 332, s1: 372, w: 11.0, name: 'Hunter Square' },
   { side: -1, s0: 466, s1: 506, w: 10.8, name: 'Canongate' },
+  { side: 1, s0: 585.5, s1: 680, w: 22, name: 'Palace Forecourt' },
+  { side: -1, s0: 585.5, s1: 680, w: 15.4, name: 'Palace Forecourt' },
 ];
 
 export type Surf = 'setts' | 'asphalt';
@@ -197,7 +199,7 @@ export const longStreets = (m: M, J: number): SideStreet[] => [
 
 /** What the carriageway is laid with along the route: setts in the Old Town, tarmac elsewhere. */
 export function surfaceAt(m: M | null, s: number): Surf {
-  if (!m) return 'setts';
+  if (!m) return s > 587 ? 'asphalt' : 'setts'; // the palace forecourt
   if (s < m.junction + 8) return 'setts';
   if (s < m.victoria + 26) return 'asphalt'; // George IV Bridge
   if (s < m.westport + 10) return 'setts'; // Victoria Street, the West Bow, the Grassmarket

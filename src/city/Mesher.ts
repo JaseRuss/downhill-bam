@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { flooded } from '../season/Flood';
+import { XMAS } from '../season/Season';
 
 /**
  * Where the town's buildings are drawn. A `Pen` lays faces in the plane of whatever wall it has been
@@ -89,8 +91,16 @@ export class City {
     if (!c) this.cells.set(k, (c = new Map()));
     this.cur = c;
   }
+  /** Draw something the council lights from the ground at Christmas (see Flood.ts). */
+  floodlit(hex: number, k: number, h: number, y: number, f: () => void) {
+    if (!XMAS) return f();
+    this.flood = [hex, k, h, Math.round(y)];
+    f();
+    this.flood = null;
+  }
+  private flood: [number, number, number, number] | null = null;
   bag(m: Mat) {
-    const k = this.fine ? `${m}*` : m;
+    const k = `${m}|${this.flood ?? ''}${this.fine ? '*' : ''}`;
     let b = this.cur.get(k);
     if (!b) this.cur.set(k, (b = new Bag(m)));
     return b;
@@ -108,8 +118,8 @@ export class City {
     for (const c of this.cells.values()) {
       for (const [k, b] of c) {
         if (!b.ni) continue;
-        const m = new THREE.Mesh(b.geometry(), material(b.mat));
-        const fine = k.endsWith('*');
+        const fine = k.endsWith('*'), fl = k.slice(b.mat.length + 1, fine ? -1 : undefined).split(',').map(Number), mat = material(b.mat);
+        const m = new THREE.Mesh(b.geometry(), fl.length > 3 && b.mat !== 'window' ? flooded(mat, fl[0], fl[1], fl[2], fl[3]) : mat);
         m.castShadow = b.mat !== 'sign' && !fine;
         m.receiveShadow = b.mat !== 'shop';
         m.matrixAutoUpdate = false;

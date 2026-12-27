@@ -73,7 +73,7 @@ function round(p: Pen, x: number, z: number, y: number, r: number, h: number) {
 }
 
 /** The lion, rampant, near enough. */
-function arms(p: Pen, x: number, y: number, z: number, k = 1) {
+export function arms(p: Pen, x: number, y: number, z: number, k = 1) {
   const sh: P2[] = [[-0.42, 0.5], [-0.42, 0.0], [-0.36, -0.26], [-0.2, -0.46], [0, -0.58], [0.2, -0.46], [0.36, -0.26], [0.42, 0.0], [0.42, 0.5]];
   const out = (g: number, zz: number, s: Stuff) => p.poly(s, sh.map(([a, b]) => [x + a * k * g, y + b * k * g, zz] as P3), 1);
   out(1.16, z + 0.05, GOLD);

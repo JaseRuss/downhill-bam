@@ -174,12 +174,12 @@ function victoria(p: Pen, x: number, y: number, z: number) {
 }
 
 /** Pens for the four sides of a W x D block whose front is `p`: front, right, back, left. */
-function around(p: Pen, W: number, D: number): [Pen, Pen, Pen, Pen] {
+export function around(p: Pen, W: number, D: number): [Pen, Pen, Pen, Pen] {
   const h = Math.PI / 2, r = p.turned(W, 0, h), b = r.turned(D, 0, h), l = b.turned(W, 0, h);
   return [p, r, b, l];
 }
 /** Stand facing the route's right-hand (or left-hand) side, `back` metres behind the building line's own u. */
-function plot(city: City, side: 1 | -1, s0: number, s1: number, u: number) {
+export function plot(city: City, side: 1 | -1, s0: number, s1: number, u: number) {
   const A = flat(side > 0 ? s1 : s0, side * u).clone(), B = flat(side > 0 ? s0 : s1, side * u).clone(), l = Math.hypot(B.x - A.x, B.z - A.z);
   city.at((A.x + B.x) / 2, (A.z + B.z) / 2);
   return { p: new Pen(city).face(A.x, A.z, (B.x - A.x) / l, (B.z - A.z) / l), W: l };

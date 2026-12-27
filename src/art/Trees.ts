@@ -507,7 +507,7 @@ export function farTreeMaterial() {
         vec2 px = fwidth(vQ) * ${FRAME}.0;
         tc.a *= 1.0 + 0.28 * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
         tn = normalize(vec3(tn.x * vYaw.y + tn.z * vYaw.x, tn.y, tn.z * vYaw.y - tn.x * vYaw.x));
-        diffuseColor = vec4(tc.rgb * tc.rgb / 1.6 * mix(vec3(0.86, 0.98, 0.95), vec3(1.22, 1.06, 0.78), vHow.z) * (0.72 + 0.56 * vHow.w), tc.a);
+        diffuseColor = vec4(tc.rgb * tc.rgb / 1.6 * mix(vec3(0.86, 0.98, 0.95), vec3(1.22, 1.06, 0.78), vHow.z > 1.5 ? vHow.z - 2.0 : vHow.z) * (vHow.z > 1.5 ? vec3(0.82, 0.30, 0.62) : vec3(1.0)) * (0.72 + 0.56 * vHow.w), tc.a);
         // light it where the leaves are, not where the card is
         vec3 treeP = vWinP + tn * vYaw.z * vec3(0.8, 0.45, 0.8);
         ${XMAS ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93) * 0.8, frost(tn, treeP, 1.0));' : ''}

@@ -241,7 +241,14 @@ const LAMPS = /* glsl */ `
   #endif
   #ifdef WIN_FLOOD
     // lamps on the ground pointing up: brightest at the foot, and nothing on the tops of ledges
-    dif += uFloodC.rgb * (0.16 + 0.84 * exp(-max(0.0, vWinP.y - uFloodY) / uFloodC.w)) * (0.12 + 0.88 * smoothstep(0.85, -0.15, wn.y));
+    // one every six metres or so along the foot of the wall, each a cone that spreads as it climbs
+    {
+      float up = max(0.0, vWinP.y - uFloodY);
+      vec2 a = (abs(fract(vWinP.zx / 6.4) - 0.5) * 6.4) / (0.9 + 0.36 * up), fan = exp(-a * a), w2 = wn.xz * wn.xz + 1e-3;
+      float cone = dot(fan, w2) / (w2.x + w2.y), far = exp(-up / uFloodC.w);
+      float wash = 0.1 + far * mix(0.34, 1.06, cone) * smoothstep(-0.6, 1.2, up);
+      dif += uFloodC.rgb * vec3(1.0, 0.94 + 0.06 * far, 0.88 + 0.12 * far) * wash * (0.12 + 0.88 * smoothstep(0.85, -0.15, wn.y));
+    }
   #endif
   #ifdef WIN_SEA
   {

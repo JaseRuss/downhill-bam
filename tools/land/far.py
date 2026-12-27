@@ -21,7 +21,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import split
 from shapely.strtree import STRtree
 from scipy.ndimage import gaussian_filter, map_coordinates, median_filter
-from marks import MARKS
+from marks import MARKS, PLOTS
 from warp import Warp
 
 REF, ROUTE, OUT = sys.argv[1:4]
@@ -232,6 +232,8 @@ def main(course, scan, blds, tree, polys):
     for e, n, _, clear, where in MARKS.values():
         if clear and where in ('both', course):
             idx = idx[np.hypot(*(np.array([cen[b] for b in idx]) - (e + 324000, n + 672000)).T) > clear]
+    for za, zb, xa, xb in PLOTS[course]:
+        idx = np.array([b for b in idx if not (za - 5 < g[b, 0] < zb + 5 and xa - 5 < g[b, 1] < xb + 5)])
     # room to be kept: the street and the houses along it, side streets and theirs
     keep = [LineString(np.stack([c[:, 2], c[:, 1]], -1)).buffer(0.1)]
     taken, boxes, out, bid = [], [], [], 0

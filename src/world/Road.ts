@@ -139,6 +139,7 @@ export function setCourse(course: CourseId, tier: number) {
     SEA_Y = -1000;
     SEA_S0 = Infinity;
     BAYS = RM_BAYS;
+    stepsW = [{ s: 592, v: 13.4, t: 12 }]; // the palace forecourt
   } else {
     // the stretch marks along the path
     let s = JOIN_S;

@@ -6,13 +6,14 @@ import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { caskHeadTex, heartTex, saltireTex, signTex, checkerTex } from '../art/Textures';
+import { caskHeadTex, heartTex, lionTex, saltireTex, signTex, checkerTex } from '../art/Textures';
 import { H, HALF_STREET, START_S, FINISH_S, baseH, edge, edgeL, edgeR, halfRoad, inMouth, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
 import { staticBox } from './Buildings';
 import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { buildHuman } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
+import { sbox } from '../art/Architecture';
 import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
@@ -792,18 +793,36 @@ export function tolbooth(s: number) {
 // =====================================================================
 // 10. Palace of Holyroodhouse: gates, finish, fountain, palace
 // =====================================================================
+/** A flat oval of grass with a stone edge, `a` along the street and `b` across it. */
+function lawn(s: number, u: number, a: number, b: number) {
+  const N = 72, R = 9, pos: number[] = [], uv: number[] = [], idx: number[] = [], P = new THREE.Vector3();
+  const at = (t: number, r: number, y: number) => { const ss = s + Math.sin(t) * a * r, uu = u + Math.cos(t) * b * r; return toWorldAbs(ss, uu, H(ss, uu) + y, P); };
+  for (let j = 0; j <= R; j++) for (let i = 0; i < N; i++) { const p = at((i / N) * Math.PI * 2, j / R, 0.09 - 0.05 * (j / R) ** 6); pos.push(p.x, p.y, p.z); uv.push(p.x, p.z); }
+  for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const k = (i + 1) % N, A = j * N + i, B = j * N + k, C = A + N, D = B + N; idx.push(A, C, B, B, C, D); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (g.getAttribute('normal').getY(N * 3) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, M.surface('turf'));
+  m.receiveShadow = true;
+  add(m);
+  // the edging
+  const e = new Parts();
+  for (let i = 0; i < N; i++) {
+    const A = at((i / N) * Math.PI * 2, 1.012, 0).clone(), B = at(((i + 1) / N) * Math.PI * 2, 1.012, 0).clone(), d = B.clone().sub(A);
+    e.add(sbox(0.16, 0.16, d.length() + 0.01), M.stone(36, 46, 81), [(A.x + B.x) / 2, (A.y + B.y) / 2 + 0.02, (A.z + B.z) / 2], [0, Math.atan2(d.x, d.z), 0]);
+  }
+  const k = e.build();
+  k.traverse((o: any) => (o.castShadow = false));
+  add(k);
+}
+
+export const PALACE_S = 641;
 export function holyrood() {
   const sG = 584;
-  const stone = M.stone(36, 52, 81, 3, 1);
-  // railings and walls along the forecourt
-  for (const side of [-1, 1]) {
-    const sc = 609;
-    const g = roadGroup(sc, side * 8.2, 0);
-    g.position.y = baseH(sc) - 0.3;
-    g.add(LM2.forecourtWallModel(82));
-    add(g);
-    staticBox(sc, side * 8.2, baseH(sc) + 1.2, 0.3, 2.4, 41);
-  }
+  const stone = M.stone(36, 40, 81, 3, 1);
   // gate posts and fixed railings either side of the gates
   const posts: Part[] = [];
   for (const side of [-1, 1]) {
@@ -849,26 +868,26 @@ export function holyrood() {
   const fs = 614;
   const fg = roadGroup(fs, 0, 0);
   fg.add(LM2.fountainBasinModel());
-  const water = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24), new THREE.MeshStandardMaterial({ color: 0x5f8fa8, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.8 }));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(2.5, 8), new THREE.MeshStandardMaterial({ color: 0x26343a, roughness: 0.05, metalness: 0.2 }));
   water.rotation.x = -Math.PI / 2;
-  water.position.y = 0.6;
+  water.position.y = 0.58;
   fg.add(water);
+  const wash = (o: THREE.Object3D) => floodlight(o, 0xffc98a, 1.1, 4, baseH(fs));
+  wash(fg);
   add(fg);
+  lawn(fs, 0, 9.5, 6.6);
   staticBox(fs, 0, baseH(fs) + 0.35, 2.6, 0.35, 2.6);
-  const tier1 = G.destruction.add(toWorld(fs, 0, 1.6), 0, [0.35, 1.0, 0.35], { shape: 'cyl', visual: LM2.fountainStemModel(), pieceMat: stone, density: 1200, release: 25, points: 300, label: 'Fountain', sound: 'stone', fracture: [1, 3, 1], fractureLoad: 300 });
-  const bowl = G.destruction.add(toWorld(fs, 0, 2.75), 0, [1.2, 0.15, 1.2], { shape: 'cyl', visual: LM2.fountainBowlModel(), density: 600, release: 40, supports: [tier1], points: 300, label: 'Fountain', sound: 'stone' });
-  const crownV = LM2.fountainCrownModel();
+  const tier1 = G.destruction.add(toWorld(fs, 0, 1.6), 0, [0.35, 1.0, 0.35], { shape: 'cyl', visual: wash(LM2.fountainStemModel()), pieceMat: M.stone(36, 19, 81), density: 1200, release: 25, points: 300, label: 'Fountain', sound: 'stone', fracture: [1, 3, 1], fractureLoad: 300 });
+  const bowl = G.destruction.add(toWorld(fs, 0, 2.75), 0, [1.2, 0.15, 1.2], { shape: 'cyl', visual: wash(LM2.fountainBowlModel()), density: 600, release: 40, supports: [tier1], points: 300, label: 'Fountain', sound: 'stone' });
+  const crownV = wash(LM2.fountainCrownModel());
   G.destruction.add(toWorld(fs, 0, 3.2), 0, [0.3, 0.25, 0.3], { shape: 'cyl', visual: crownV, density: 600, release: 20, supports: [bowl], points: 500, label: 'Fountain', sound: 'metal' });
 
-  // the palace
-  const ps = 646;
-  const pg = roadGroup(ps, 0, 0);
-  pg.position.y = baseH(ps) - 0.4;
-  pg.add(LM2.palaceModel());
-  floodlight(pg, 0xffb469, 1.9, 12);
-  hoist(pg, saltireTex(), 3, 1.9, [0.05, 22, 6]);
+  // the palace itself is drawn with the town (Palace.ts); this is what stops you, and what flies over it
+  const ps = PALACE_S, pg = roadGroup(ps, 3.2, 0);
+  hoist(pg, lionTex(), 3.2, 2, [0.05, 21.5, 30]);
   add(pg);
-  staticBox(ps, 0, baseH(ps) + 8, 22, 8, 1);
+  staticBox(ps + 1, 3.2, baseH(ps) + 5, 24, 5, 1);
+  for (const o of [-1, 1]) staticBox(ps - 3, 3.2 + o * 18.2, baseH(ps) + 5, 6.8, 5, 4.2);
 }
 
 // =====================================================================

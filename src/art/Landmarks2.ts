@@ -16,7 +16,7 @@ const HALF = Math.PI / 2;
 const DARK = () => color(0x0b0c0e, 0.9);
 const GLASS = () => color(0x1e2a33, 0.2, 0.4);
 let clockMat: THREE.Material | null = null;
-const clock = () => (clockMat ??= new THREE.MeshStandardMaterial({ map: clockTex(), roughness: 0.5 }));
+export const clock = () => (clockMat ??= new THREE.MeshStandardMaterial({ map: clockTex(), roughness: 0.5, ...(XMAS ? { emissive: 0xffe2b4, emissiveMap: clockTex(), emissiveIntensity: 0.85 } : null) }));
 
 /** A sash window standing on `at`, looking out along `yaw` (0 = +Z): glass, sill, lintel, and on desktop a surround. */
 export function win(p: Parts, at: V3, yaw: number, w: number, h: number, trim: THREE.Material, o: { ped?: boolean; round?: boolean } = {}) {
@@ -267,23 +267,6 @@ export function tolboothClockModel() {
 // =====================================================================
 // Holyrood
 // =====================================================================
-/** The forecourt wall and its railings: runs `len` along Z, 3 m to the spear heads. */
-export function forecourtWallModel(len: number) {
-  return model(`forecourt|${len}`, () => {
-    const p = new Parts();
-    const stone = M.stone(36, 52, 81), pale = dressed(36, 60);
-    p.add(sbox(0.6, 2.4, len), stone, [0, 0.2, 0]);
-    p.add(extrude([[-0.4, 0], [0.4, 0], [0.4, 0.06], [0, 0.2], [-0.4, 0.06]], len), pale, [0, 1.4, 0]);
-    railing(p, len, 1.5, [0, 1.5, 0], HALF, { gap: 0.35, tip: M.gold() });
-    for (let z = -len / 2; z <= len / 2 + 0.01; z += len / 8) {
-      p.add(sbox(0.9, 3.4, 0.9), stone, [0, 0.7, z]);
-      p.add(UNIT, pale, [0, 2.46, z], null, [1.1, 0.14, 1.1]);
-      p.add(ball(0.26, q(10, 6)), pale, [0, 2.76, z]);
-    }
-    return p.build();
-  });
-}
-
 /** A gate pier: panelled stone, a moulded cap, a gilt urn. 3.8 m of stone, centred. */
 export function gatePostModel() {
   return model('gatepost', () => {
@@ -330,106 +313,63 @@ export function gateLeafModel() {
   });
 }
 
-/** The fountain's basin: eight-sided, 0.7 m high, standing on y = 0. */
+/** The forecourt fountain, after the one at Linlithgow: weathered nearly black where the water runs. */
+const FOUNT = () => M.stone(36, 19, 81), FOUNT_LIT = () => dressed(36, 25);
+/** Its basin: eight-sided, 0.7 m high with a pier at each corner, standing on y = 0. */
 export function fountainBasinModel() {
   return model('basin', () => {
     const p = new Parts();
-    p.add(lathe([[2.9, 0], [2.9, 0.16], [2.7, 0.24], [2.65, 0.56], [2.82, 0.62], [2.82, 0.72], [2.5, 0.72]], 8, { cap: 'none', crease: 30, uv: [2, 0.2] }), M.stone(36, 52, 81));
+    p.add(lathe([[3.3, 0], [3.3, 0.14], [3.05, 0.16], [3.05, 0.3], [2.78, 0.32], [2.7, 0.42], [2.66, 0.6], [2.84, 0.66], [2.84, 0.78], [2.5, 0.8], [2.44, 0.4]], 8, { cap: 'none', crease: 30, uv: [2, 0.2] }), FOUNT());
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * 2.72, z = Math.sin(a) * 2.72;
+      p.add(UNIT, FOUNT(), [x, 0.5, z], [0, -a, 0], [0.42, 0.9, 0.36]);
+      p.add(lathe([[0.3, 0.92], [0.33, 0.98], [0.2, 1.06], [0.12, 1.16], [0.2, 1.3], [0.12, 1.44], [0.01, 1.5]], q(9, 6), { cap: 'none' }), FOUNT_LIT(), [x, 0, z]);
+      // panels between them, carved
+      const b = a + Math.PI / 8, r = 2.62;
+      if (FINE) for (const o of [-0.52, 0, 0.52]) p.add(cyl(0.17, 0.2, 0.06, 4), FOUNT_LIT(), [Math.cos(b) * (r - 0.1) - Math.sin(b) * o, 0.5, Math.sin(b) * (r - 0.1) + Math.cos(b) * o], [0, -b, -Math.PI / 2]);
+    }
     return p.build();
   });
 }
-/** The fountain's stem (2 m), bowl (2.4 m across) and crown, each centred on its collider. */
+/** Its stem (2 m: a ring of little buttresses round a drum), bowl (2.4 m across) and crown, each centred on its collider. */
 export function fountainStemModel() {
   return model('fstem', () => {
     const p = new Parts();
-    p.add(lathe([[0.36, -1], [0.36, -0.86], [0.26, -0.78], [0.2, -0.4], [0.33, 0.0], [0.33, 0.1], [0.18, 0.4], [0.2, 0.82], [0.3, 0.92], [0.3, 1]], q(14, 8), { cap: 'none', uv: [1, 0.3] }), M.stone(36, 52, 81));
+    p.add(lathe([[0.52, -1.3], [0.52, -0.9], [0.4, -0.84], [0.34, -0.7], [0.34, 0.1], [0.46, 0.2], [0.46, 0.3], [0.26, 0.4], [0.24, 0.78], [0.42, 0.95], [0.46, 1]], 8, { cap: 'none', crease: 30, uv: [1, 0.3] }), FOUNT());
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+      // a figure on a pedestal, under a canopy, tied back to the drum by a flyer
+      p.add(UNIT, FOUNT(), [c * 0.72, -0.98, d * 0.72], [0, -a, 0], [0.24, 0.5, 0.24]);
+      p.add(lathe([[0.1, -0.74], [0.115, -0.6], [0.08, -0.42], [0.1, -0.28], [0.04, -0.2], [0.07, -0.13], [0.05, -0.05], [0.005, -0.03]], q(8, 5), { cap: 'none' }), FOUNT_LIT(), [c * 0.72, 0, d * 0.72]);
+      if (FINE) p.add(pipe([[c * 0.72, 0.02, d * 0.72], [c * 0.6, 0.2, d * 0.6], [c * 0.42, 0.26, d * 0.42]], 0.045, { curve: true, seg: 4, steps: 3 }), FOUNT_LIT());
+      p.add(lathe([[0.13, 0.0], [0.14, 0.05], [0.07, 0.1], [0.05, 0.3], [0.08, 0.34], [0.005, 0.48]], 4, { cap: 'none' }), FOUNT_LIT(), [c * 0.72, 0, d * 0.72], [0, -a, 0]);
+    }
     return p.build();
   });
 }
 export function fountainBowlModel() {
   return model('fbowl', () => {
     const p = new Parts();
-    const lip = (a: number, v: number) => 1 + (v > 0.5 ? 0.04 * Math.cos(a * 8) : 0);
-    p.add(lathe([[0.3, -0.15], [0.5, -0.1], [1.0, 0.04], [1.2, 0.12], [1.2, 0.16], [1.06, 0.16]], q(24, 12), { cap: ['flat', 'none'], mod: lip }), dressed(36, 62));
-    p.add(cyl(1.06, 1.06, 0.02, q(24, 12)), color(0x5f8fa8, 0.1, 0.3), [0, 0.13, 0]);
+    const lip = (a: number, v: number) => 1 + (v > 0.35 ? 0.045 * Math.abs(Math.cos(a * 6)) : 0);
+    p.add(lathe([[0.3, -0.15], [0.5, -0.1], [1.0, 0.04], [1.14, 0.1], [1.2, 0.2], [1.14, 0.22], [1.04, 0.14]], q(36, 16), { cap: ['flat', 'none'], mod: lip }), FOUNT_LIT());
+    p.add(cyl(1.06, 1.06, 0.02, q(24, 12)), color(0x2f3f42, 0.06, 0.2), [0, 0.13, 0]);
+    if (FINE) for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * Math.PI * 2; p.add(ball(0.075, 7), FOUNT(), [Math.cos(a) * 1.14, 0.03, Math.sin(a) * 1.14]); }
     return p.build();
   });
 }
 export function fountainCrownModel() {
   return model('fcrown', () => {
-    const p = new Parts();
-    const gold = M.gold();
-    p.add(lathe([[0.2, -0.25], [0.3, -0.18], [0.3, 0.0], [0.33, 0.04], [0.28, 0.08]], q(14, 8), { cap: ['flat', 'none'] }), gold);
+    const p = new Parts(), s = FOUNT_LIT(), gold = M.gold();
+    p.add(lathe([[0.24, -0.3], [0.2, -0.2], [0.34, -0.06], [0.42, 0.0], [0.45, 0.06], [0.45, 0.14], [0.4, 0.16]], q(16, 8), { cap: ['flat', 'none'] }), s);
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      p.add(OCTA, gold, [Math.cos(a) * 0.29, 0.16, Math.sin(a) * 0.29], [0, -a, 0], [0.05, i % 2 ? 0.1 : 0.16, 0.03]);
-      if (i % 2 === 0) p.add(pipe([[Math.cos(a) * 0.28, 0.08, Math.sin(a) * 0.28], [Math.cos(a) * 0.2, 0.36, Math.sin(a) * 0.2], [0, 0.44, 0]], 0.02, { curve: true, seg: 4, steps: 3 }), gold);
+      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+      p.add(OCTA, s, [c * 0.42, 0.27, d * 0.42], [0, -a, 0], [0.06, i % 2 ? 0.1 : 0.17, 0.08]);
+      if (i % 2 === 0) p.add(pipe([[c * 0.41, 0.2, d * 0.41], [c * 0.4, 0.55, d * 0.4], [c * 0.2, 0.74, d * 0.2], [0, 0.72, 0]], 0.045, { curve: true, seg: 5, steps: 5 }), s);
     }
-    p.add(ball(0.06, 8), gold, [0, 0.48, 0]);
-    p.add(UNIT, gold, [0, 0.6, 0], null, [0.025, 0.16, 0.025]);
-    p.add(UNIT, gold, [0, 0.62, 0], null, [0.1, 0.025, 0.025]);
+    p.add(ball(0.1, 9), gold, [0, 0.82, 0]);
+    p.add(UNIT, gold, [0, 1.0, 0], null, [0.035, 0.22, 0.035]);
+    p.add(UNIT, gold, [0, 1.02, 0], null, [0.14, 0.035, 0.035]);
     return p.build();
-  });
-}
-
-/** The palace front: 44 m wide, facing -Z, round towers at x = ±14. Its origin is the old one's. */
-export function palaceModel() {
-  return model('palace', () => {
-    const p = new Parts();
-    const stone = M.stone(36, 50, 84), tower = M.stone(36, 46, 86), pale = dressed(36, 60), slate = M.slate(), gold = M.gold();
-    // built facing +Z with the block behind, then turned round
-    p.add(sbox(44, 16, 14), stone, [0, 8, -7]);
-    p.add(roof(14.6, 4.2, 44.6, { hip: 5 }), slate, [0, 16.5, -7], [0, HALF, 0]);
-    p.add(moulding(44, 0.4, 0.5), pale, [0, 15.5, 0], [0, -HALF, 0]);
-    p.add(moulding(44, 0.2, 0.26), pale, [0, 6.4, 0], [0, -HALF, 0]);
-    for (let x = -11; x <= 11; x += 1.1) if (Math.abs(x) > 4.6) p.add(lathe([[0.08, 16], [0.13, 16.3], [0.07, 16.7], [0.1, 16.9]], 5, { cap: 'none' }), pale, [x, 0, 0.1]);
-    for (const sx of [-1, 1]) p.add(UNIT, pale, [sx * 7.6, 16.96, 0.1], null, [7.2, 0.12, 0.3]);
-    for (let x = -20; x <= 20; x += 3) {
-      if ((Math.abs(x) > 10 && Math.abs(x) < 18) || Math.abs(x) < 4) continue;
-      [3.0, 7.5, 11.5].forEach((y, i) => win(p, [x, y, 0.02], 0, 1.2, i === 1 ? 2.4 : 2.0, pale, { ped: i === 1 }));
-    }
-    for (const x of [-9, -3, 3, 9]) for (const y of [18.4]) {
-      p.add(sbox(1.3, 3.6, 1.0), stone, [x, y, -7]);
-      p.add(UNIT, pale, [x, 20.3, -7], null, [1.5, 0.2, 1.2]);
-    }
-    // the frontispiece: paired columns round the door, a clock and a crowned cupola over it
-    const f = new Parts();
-    f.add(sbox(8.4, 19, 1.2), stone, [0, 9.5, 0.3]);
-    f.add(archSlab(3.0, 4.6, 0.1, 0.5), color(0x1c1410, 0.8), [0, 0, 0.92]);
-    f.add(archFrame(3.0, 4.6, 0.36, 0.3, 0.5), pale, [0, 0, 0.95]);
-    for (const x of [-3.3, -2.3, 2.3, 3.3]) f.add(column(0.36, 7.2), pale, [x, 0, 1.5]);
-    f.add(sbox(8.8, 1.0, 1.9), stone, [0, 7.7, 0.9]);
-    f.add(moulding(8.8, 0.3, 0.4), pale, [0, 8.2, 1.85], [0, -HALF, 0]);
-    win(f, [0, 9.6, 0.92], 0, 2.2, 3.2, pale, { ped: true });
-    f.add(extrude([[-0.7, 0.8], [0.7, 0.8], [0.7, 0], [0, -0.7], [-0.7, 0]], 0.14, 0.03), gold, [0, 14.6, 0.96]);
-    f.add(extrude([[-4.4, 0], [4.4, 0], [0, 2.2]], 1.3), stone, [0, 19, 0.3]);
-    f.add(extrude([[-4.7, 0], [0, 2.5], [4.7, 0], [4.2, 0], [0, 2.1], [-4.2, 0]], 0.3), pale, [0, 19, 1.0]);
-    const o8: V3 = [0, Math.PI / 8, 0];
-    f.add(lathe([[1.9, 19.5], [1.9, 23.2], [2.15, 23.5], [2.15, 23.8]], 8, { cap: 'none', crease: 30, uv: [2, 0.6] }), stone, [0, 0, -1.6], o8);
-    f.add(lathe([[2.1, 23.8], [1.8, 24.6], [0.9, 25.6], [0.5, 26.6], [0.6, 27.0], [0.0001, 27.5]], 8, { cap: 'none', crease: 30 }), color(0x58646e, 0.5, 0.3), [0, 0, -1.6], o8);
-    f.add(ball(0.2, 8), gold, [0, 27.6, -1.6]);
-    p.sub(f);
-    for (const sx of [-1, 1]) {
-      const t = new Parts();
-      t.add(drum(4, 20), tower);
-      for (const y of [6.4, 13.6]) t.add(lathe([[4.0, y], [4.14, y + 0.06], [4.14, y + 0.26], [4.0, y + 0.32]], q(22, 10), { cap: 'none' }), pale);
-      t.add(lathe([[4.0, 19.3], [4.4, 19.9], [4.4, 20.3]], q(22, 10), { cap: 'none' }), pale);
-      for (let i = -2; i <= 2; i++) for (const y of [3.4, 9.2, 15.6]) {
-        const a = i * 0.5;
-        win(t, [Math.sin(a) * 3.99, y, Math.cos(a) * 3.99], a, 0.9, 1.8, pale);
-      }
-      t.add(spire(4.5, 7, q(22, 10)), slate, [0, 20.3, 0]);
-      t.add(ball(0.22, 8), gold, [0, 27.5, 0]);
-      t.add(cyl(0.03, 0.03, 1.4, 5), gold, [0, 28.2, 0]);
-      // a slim turret in each angle with the front
-      t.add(lathe([[1.1, 0], [1.1, 21.6], [1.25, 21.8], [1.25, 22]], q(10, 6), { cap: 'none', uv: [1, 3] }), tower, [-sx * 3.6, 0, 1.6]);
-      t.add(spire(1.3, 3.2, q(10, 6)), slate, [-sx * 3.6, 22, 1.6]);
-      p.sub(t, [sx * 14, 0, 0]);
-    }
-    p.add(lathe([[0.14, 16], [0.1, 16.4], [0.08, 23], [0.0001, 23.02]], 8, { cap: 'none' }), M.white(), [0, 0, -6]);
-    const out = new Parts();
-    out.sub(p, null, [0, Math.PI, 0]);
-    return out.build();
   });
 }
 
@@ -496,120 +436,55 @@ export function caledonianModel() {
   });
 }
 
-/**
- * The Balmoral: a 22 x 24 x 30 m block with the street on +X, and the clock tower at (4, -11),
- * 59 m to the top of its roof. The four clock faces are added by the caller's frame of reference.
- */
-export function balmoralModel() {
-  const g = model('balmoral', () => {
-    const p = new Parts();
-    const stone = M.stone(34, 50, 71), pale = dressed(34, 60), slate = M.slate(), gold = M.gold();
-    p.add(sbox(22, 24, 30), stone, [0, 12, 0]);
-    p.add(roof(22.4, 5.5, 30.4, { hip: 6 }), slate, [0, 24.6, 0]);
-    for (const [y, pr, h] of [[5.2, 0.3, 0.4], [16.4, 0.22, 0.3], [23.4, 0.5, 0.7]]) {
-      p.add(moulding(30, pr, h), pale, [11, y, 0]);
-      p.add(moulding(22, pr, h), pale, [0, y, -15], [0, HALF, 0]);
-    }
-    // five storeys of windows to the street and round the corner
-    const ys = [1.4, 6.6, 10.2, 13.6, 17.6, 20.8];
-    for (let z = -13; z <= 13.1; z += 2.6) {
-      if (z < -7) continue; // the tower stands in front of these
-      ys.forEach((y, k) => {
-        if (k === 0 && Math.abs(z) < 5) return; // the name board
-        win(p, [11.02, y, z], HALF, 1.3, k === 0 ? 3.0 : 2.0, pale, { round: k === 0, ped: k === 1 });
-      });
-    }
-    for (let x = -9; x <= 0; x += 2.6) ys.forEach((y, k) => win(p, [x, y, -15.02], Math.PI, 1.3, k === 0 ? 3.0 : 2.0, pale, { round: k === 0, ped: k === 1 }));
-    // dormers along the mansard, turrets on the far corners
-    for (let z = -5; z <= 13; z += 3.6) {
-      p.add(UNIT, pale, [10.4, 25.5, z], null, [1.2, 1.9, 1.5]);
-      p.add(UNIT, GLASS(), [11.02, 25.5, z], null, [0.05, 1.2, 0.9]);
-      p.add(roof(1.8, 0.8, 1.6), slate, [10.4, 26.45, z], [0, HALF, 0]);
-    }
-    for (const [x, z] of [[11, 15], [-11, -15]]) {
-      p.add(lathe([[0.2, 17], [1.0, 18.4], [1.5, 19], [1.5, 26], [1.7, 26.2], [1.7, 26.5]], q(12, 7), { cap: 'none', uv: [1, 1.2] }), stone, [x, 0, z]);
-      p.add(spire(1.75, 4.4, q(12, 7)), slate, [x, 26.5, z]);
-      p.add(ball(0.14, 6), gold, [x, 31, z]);
-    }
-    // the clock tower
-    const t = new Parts();
-    t.add(sbox(7, 44, 7), stone, [0, 22, 0]);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.add(sbox(1.2, 43, 1.2), stone, [sx * 3.1, 21.5, sz * 3.1]);
-    for (const y of [8, 24.4, 33.4]) band(t, pale, y, 7, 0.25, 0.36);
-    band(t, pale, 42.8, 7, 0.55, 0.9);
-    for (let k = 0; k < 4; k++) {
-      const f = new Parts();
-      for (const y of [11, 15.5, 20, 27]) win(f, [0, y, 3.52], 0, 1.4, 2.4, pale, { ped: y === 27 });
-      // the clock in its aedicule
-      f.add(torus(2.5, 0.16, q(26, 14), 5), gold, [0, 38, 3.56]);
-      for (const sx of [-1, 1]) f.add(UNIT, pale, [sx * 2.85, 38, 3.56], null, [0.36, 6.2, 0.3]);
-      f.add(extrude([[-3.3, 0], [3.3, 0], [0, 1.5]], 0.34), pale, [0, 41.2, 3.58]);
-      f.add(UNIT, pale, [0, 34.8, 3.58], null, [6.4, 0.3, 0.36]);
-      for (let i = -3; i <= 3; i++) f.add(lathe([[0.09, 44], [0.15, 44.3], [0.08, 44.8], [0.12, 45]], 5, { cap: 'none' }), pale, [i * 0.8, 0, 3.6]);
-      f.add(UNIT, pale, [0, 45.06, 3.6], null, [6.6, 0.14, 0.3]);
-      t.sub(f, null, [0, k * HALF, 0]);
-    }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      t.add(lathe([[0.9, 44], [0.9, 47.4], [1.05, 47.6], [1.05, 47.8]], q(10, 6), { cap: 'none', uv: [1, 0.5] }), stone, [sx * 3.0, 0, sz * 3.0]);
-      t.add(lathe([[1.1, 47.8], [0.9, 48.4], [0.3, 49.3], [0.0001, 50.2]], q(10, 6), { cap: 'none' }), color(0x58646e, 0.5, 0.3), [sx * 3.0, 0, sz * 3.0]);
-    }
-    const o8: V3 = [0, Math.PI / 8, 0];
-    t.add(lathe([[3.4, 44], [3.2, 44.4], [3.2, 49.6], [3.5, 49.9], [3.5, 50.2]], 8, { cap: 'none', crease: 30, uv: [3, 0.8] }), stone, null, o8);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      t.add(archSlab(1.1, 2.6, 0.08, 0.5), DARK(), [Math.sin(a) * 2.97, 45.4, Math.cos(a) * 2.97], [0, a, 0]);
-    }
-    t.add(lathe([[3.6, 50.2], [3.0, 51.2], [2.2, 53.6], [1.2, 56.4], [0.9, 57.4], [1.0, 58], [0.0001, 59.2]], 8, { cap: 'none', crease: 30, uv: [3, 2] }), slate, null, o8);
-    t.add(lathe([[0.12, 59], [0.08, 59.4], [0.06, 63.4], [0.0001, 63.5]], 6, { cap: 'none' }), M.white());
-    t.add(ball(0.2, 8), gold, [0, 59.4, 0]);
-    p.sub(t, [4, 0, -11]);
-    return p.build();
-  });
-  for (let a = 0; a < 4; a++) {
-    const c = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), clock());
-    c.position.set(4 + Math.sin(a * HALF) * 3.55, 38, -11 + Math.cos(a * HALF) * 3.55);
-    c.rotation.y = a * HALF;
-    g.add(c);
-  }
-  return g;
-}
-
-/** The "Walnut Whip": a glazed podium and a coil of bronze ribbon, 40 m to its tip. */
+/** The "Walnut Whip": a glass drum in a coil of bronze ribbon, 48 m to its tip. */
 export function walnutWhipModel() {
   return model('whip', () => {
     const p = new Parts();
-    const clad = color(0xcfcac2, 0.6), glass = color(0x2a3540, 0.2, 0.5), bronze = color(0x8a5a2b, 0.35, 0.8);
-    p.add(UNIT, clad, [0, 7, 0], null, [26, 14, 36]);
-    for (let y = 2; y < 14; y += 3) p.add(UNIT, glass, [0, y, 0], null, [26.1, 1.6, 36.1]);
-    if (XMAS) {
-      // rooms: about half of them have somebody in
-      const r = rng(1812), on = [M.emissive(0xffc873, 0.95), M.emissive(0xffe2b0, 0.7), M.emissive(0xff9d5c, 0.6)];
-      const pane = (x: number, y: number, z: number, along: boolean) => {
-        if (r() < 0.55) p.add(UNIT, on[Math.floor(r() * r() * 3)], [x, y, z], null, along ? [0.04, 1.3, 1.65] : [1.65, 1.3, 0.04]);
+    const glass = color(0x2a3540, 0.2, 0.5);
+    // a drum of glass with its floors showing, for the ribbon to wind round
+    const slab = color(0xb9a68c, 0.5, 0.2), lamp = XMAS ? [M.emissive(0xffc873, 0.9), M.emissive(0xffe2b0, 0.65)] : [];
+    p.add(lathe([[9.3, 0], [9.3, 14.6], [9.1, 24], [8.2, 33], [6.6, 39.6], [0.0001, 40]], q(40, 18), { cap: 'none' }), glass);
+    const rr = rng(77);
+    for (let y = 11.4; y < 39; y += 3.0) {
+      const r = 9.3 - 2.6 * Math.max(0, (y - 14.6) / 25) ** 2.4;
+      p.add(lathe([[r - 0.4, y - 0.2], [r + 0.16, y - 0.2], [r + 0.16, y + 0.14], [r - 0.4, y + 0.14]], q(40, 18), { cap: 'none' }), slab);
+      const m = 26;
+      for (let i = 0; i < m; i++) {
+        const t = (i / m) * Math.PI * 2;
+        p.add(UNIT, slab, [Math.cos(t) * r, y - 1.5, Math.sin(t) * r], [0, -t, 0], [0.2, 2.7, 0.09]);
+        if (XMAS && rr() < 0.5) p.add(UNIT, lamp[rr() < 0.6 ? 0 : 1], [Math.cos(t + 0.12) * (r - 0.02), y - 1.45, Math.sin(t + 0.12) * (r - 0.02)], [0, -t - 0.12, 0], [0.12, 2.3, 1.7]);
+      }
+    }
+    // the ribbon: one long band of bronze steel, coiled a bit carelessly, its two loose ends in the air
+    const band = (turns: number, a0: number, y0: number, y1: number, tail: number, wide: number) => {
+      const n = Math.round(turns * q(44, 20)), pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+      const at = (t: number) => {
+        const a = a0 + t * turns * Math.PI * 2, end = Math.max(0, (t - 0.86) / 0.14), y = y0 + (y1 - y0) * t + tail * end * end;
+        const r = (10.5 - 3.4 * t * t + 0.55 * Math.sin(a * 0.31 + a0) + 0.3 * Math.sin(a * 0.83)) * (1 - 0.72 * end ** 1.4);
+        return { a, y, r, lean: 0.16 * Math.sin(a * 0.47 + 1) + 0.12 + end * 0.5, w: wide * (0.9 + 0.14 * Math.sin(a * 0.23)) * (1 - 0.35 * end) };
       };
-      for (let y = 2; y < 14; y += 3) {
-        for (let z = -16; z <= 16; z += 2) for (const sx of [-1, 1]) pane(sx * 13.06, y, z, true);
-        for (let x = -11; x <= 11; x += 2) for (const sz of [-1, 1]) pane(x, y, sz * 18.06, false);
-      }
-    }
-    // fins down the glazing, a canopy over the door
-    const fins = FINE ? 2 : 4;
-    for (let z = -17; z <= 17; z += fins) for (const sx of [-1, 1]) p.add(UNIT, clad, [sx * 13.1, 7, z], null, [0.25, 14, 0.3], 0.9);
-    for (let x = -12; x <= 12; x += fins) for (const sz of [-1, 1]) p.add(UNIT, clad, [x, 7, sz * 18.1], null, [0.3, 14, 0.25], 0.9);
-    p.add(UNIT, clad, [0, 14.3, 0], null, [26.8, 0.6, 36.8], 1.08);
-    p.add(rbox(3, 0.3, 9, 0.1, 1), bronze, [-14.4, 3.6, 0]);
-    // a dark glass core for the ribbon to wind round
-    p.add(lathe([[7.2, 14.6], [6.6, 20], [4.6, 30], [2.2, 38], [0.0001, 40]], q(24, 12), { cap: 'none' }), glass);
-    // the ribbon: two flat bands coiling up and in
-    for (const ph of [0, Math.PI]) {
-      const n = q(110, 60), pts: V3[] = [], rad: number[] = [];
       for (let i = 0; i <= n; i++) {
-        const t = i / n, a = t * Math.PI * 2 * 2.6 + ph, r = 8.2 * (1 - t * 0.78);
-        pts.push([Math.cos(a) * r, 14.4 + t * 26, Math.sin(a) * r * 1.15]);
-        rad.push(1.7 * (1 - t * 0.6));
+        const { a, y, r, lean, w } = at(i / n), c = Math.cos(a), s = Math.sin(a), up = [Math.sin(lean), Math.cos(lean)], th = 0.3;
+        const P = (d: number, h: number): V3 => { const R = r + d * up[1] + h * up[0], Y = y - d * up[0] + h * up[1]; return [c * R, Y, s * R]; };
+        const N = (d: number, h: number): V3 => { const R = d * up[1] + h * up[0], Y = -d * up[0] + h * up[1]; return [c * R, Y, s * R]; };
+        // outside (bowed a little), top, inside, underside
+        for (const [d0, h0, d1, h1, nx, ny] of [[0, 0, 0, w, 1, 0], [0, w, -th, w, 0, 1], [-th, w, -th, 0, -1, 0], [-th, 0, 0, 0, 0, -1]] as const) {
+          pos.push(...P(d0, h0), ...P(d1, h1));
+          nor.push(...N(nx, ny), ...N(nx, ny));
+          uv.push((a * r) / 4, h0 / 4, (a * r) / 4, h1 / 4);
+        }
+        if (i < n) for (let k = 0; k < 4; k++) { const A = i * 8 + k * 2, B = A + 8; idx.push(A, A + 1, B, B, A + 1, B + 1); }
       }
-      p.add(pipe(pts, rad, { seg: 6, flat: [0.22, 1] }), bronze);
-    }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      return g;
+    };
+    const steel = color(0x9c6b41, 0.42, 0.55);
+    p.add(band(8.6, 0.4, 9.5, 39.5, 7.5, 2.15), steel);
+    p.add(band(1.5, 3.4, 36.6, 41.2, 8.5, 1.9), steel);
     return p.build();
   });
 }

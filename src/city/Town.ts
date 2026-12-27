@@ -32,6 +32,8 @@ export interface TownOpts {
   from: number;
   to: number;
   reserved: Reserved[];
+  /** Ground somebody else is building on, from `u0` to `u1` out from the middle of the road. */
+  plots?: (Reserved & { u0: number; u1: number })[];
   /** What a stretch of the route looks like. */
   look: (s: number, side: 1 | -1) => Look;
   names?: Partial<Record<Look, readonly string[]>>;
@@ -131,6 +133,12 @@ export function buildTown(o: TownOpts) {
   PLAN.length = 0;
   clearSigns();
   let seed = Math.round(Math.abs(o.from)) * 3 + 1;
+
+  for (const { side, s0, s1, u0, u1 } of o.plots ?? []) {
+    const [a, b] = side > 0 ? [s1, s0] : [s0, s1], poly = [pt(a, side * u0), pt(b, side * u0), pt(b, side * u1), pt(a, side * u1)];
+    plan.take(poly);
+    PLAN.push({ poly, look: 'princes', kind: 'land' });
+  }
 
   /** Height of the pavement at a spot on the route's side, or up a side street. */
   const routeGround = (x: number, z: number) => baseH(toRoad(x, z).s) + KERB;
@@ -356,8 +364,9 @@ export function buildTown(o: TownOpts) {
         }
         terrace(a, z, side, [e0, e1]);
       }
+      // (a mouth in the middle of a stretch that's been kept clear has no corners to build)
+      if (b.b > s) prev = b;
       s = Math.max(s, b.b);
-      prev = b;
       if (s >= o.to) break;
     }
   }
@@ -413,6 +422,7 @@ export function buildTown(o: TownOpts) {
           if (Math.abs(q.u) > edge(q.s, q.u) + 1) break;
         }
       }
+      let open = !first; // the first one back from the route shows its end to it
       while (t < st.len - 3) {
         let w = sty.width[0] + (sty.width[1] - sty.width[0]) * r();
         if (st.len - t < w * 1.5) w = st.len - t;
@@ -424,18 +434,18 @@ export function buildTown(o: TownOpts) {
           };
           const a = P(t, st.w), b = P(t + w, st.w), a2 = P(t, st.w + D), b2 = P(t + w, st.w + D);
           // facing the street from its middle, right of travel reads from far to near
-          const end: Edge['side'] = 'party';
+          const end: Edge['side'] = 'party', near: Edge['side'] = open ? 'front' : 'party';
           const edges = vs > 0
-            ? [edgeOf(b, a, 'front', g), edgeOf(a, a2, end, g), edgeOf(a2, b2, 'back', g), edgeOf(b2, b, end, g)]
-            : [edgeOf(a, b, 'front', g), edgeOf(b, b2, end, g), edgeOf(b2, a2, 'back', g), edgeOf(a2, a, end, g)];
+            ? [edgeOf(b, a, 'front', g), edgeOf(a, a2, near, g), edgeOf(a2, b2, 'back', g), edgeOf(b2, b, end, g)]
+            : [edgeOf(a, b, 'front', g), edgeOf(b, b2, end, g), edgeOf(b2, a2, 'back', g), edgeOf(a2, a, near, g)];
           if (!plan.fits(edges.map((e) => e.a), st)) continue;
+          open = false;
           put(edges, look, st.s, { stacks: [true, false], far: t > 40 && !st.end, noAwning: t > 30 });
           done = true;
           break;
         }
         t += done ? w : 1.5;
       }
-      void first;
     }
     if (st.end !== 'open') {
       // a building across the far end, so the view up the street stops at something

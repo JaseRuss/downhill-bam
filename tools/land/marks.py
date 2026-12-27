@@ -41,7 +41,11 @@ MARKS = {
 }
 
 # where the squeezed-up map would put one inside a street, stand it at the end instead
-MOVE = {('diversion', 'bank'): (121, 63), ('royalmile', 'bank'): (128, 70)}
+# (Waverley goes back a bit from the Balmoral, which is drawn bigger than the map there is)
+MOVE = {('diversion', 'bank'): (121, 63), ('royalmile', 'bank'): (128, 70), ('diversion', 'waverley'): (214, 74)}
+
+# ground built on by the street itself (src/city): z and x, from and to, in the game
+PLOTS = {'diversion': [(150, 203, 96, 140)], 'royalmile': []}
 
 
 def main(route, out):

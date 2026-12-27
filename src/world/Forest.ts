@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
+import { XMAS } from '../season/Season';
 import { KINDS, farTreeMaterial, photographTrees, treeMaterial, treeShape, treeUniforms } from '../art/Trees';
 import { land, landAt } from './Country';
 import { baseH, COURSE, edge, MARKS, toRoad } from './Road';
 
-export interface Tree { x: number; y: number; z: number; h: number; kind: number; yaw: number; warm: number; light: number }
+export interface Tree { x: number; y: number; z: number; h: number; kind: number; yaw: number; warm: number; light: number } // (warm past 2: a copper beech)
 
 /** Trees somebody's put in on purpose, along the street. */
 export const planted: Tree[] = [];
@@ -29,9 +30,13 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
     const z = L.trees[i * 2], x = L.trees[i * 2 + 1], tall = (L.tall[i] & 254) / 8, green = L.tall[i] & 1;
     const y = landAt(x, z), r = toRoad(x, z), d = Math.abs(r.u) - edge(r.s, r.u < 0 ? -1 : 1);
     if (y < L.sea + 1 || top(x, z, 1.8) > y + 0.6) continue;
+    if (COURSE === 'royalmile' && r.s > 566 && r.s < 690 && Math.abs(r.u) < 34) continue; // nothing in front of the palace
     // everything off the street is drawn smaller, as if it were further away, which it ought to be
     let h = tall * (0.45 + 0.42 * Math.exp(-Math.max(0, d - 4) / 22)) * (0.9 + 0.2 * rnd(i, 1));
-    const top_ = clear(r.s, r.u) + rnd(i, 8) * 1.3 - 0.4 - y;
+    // some clumps shorter than others, and gaps by the railings to see the lawns through, or it's a hedge
+    const cap = clear(r.s, r.u), clump = rnd(Math.floor(x / 11) * 31 + Math.floor(z / 11), 10);
+    if (cap < 90 && d < 24 && (clump < 0.3 || rnd(i, 11) < 0.22)) continue;
+    const top_ = cap + rnd(i, 8) * 1.2 - 0.2 - y - clump * clump * 3.4;
     if (h > top_) {
       if (top_ < 2.2 || (h > top_ * 1.7 && rnd(i, 9) < 0.45)) continue;
       h = top_;
@@ -39,7 +44,7 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
     // they grow in company
     const near = rnd(Math.floor(x / 23) * 57 + Math.floor(z / 23), 2), a = (near * 0.6 + rnd(i, 3) * 0.4) * 4;
     const kind = green ? (tall > 9 && rnd(i, 4) < 0.6 ? 5 : 4) : Math.min(3, Math.floor(a));
-    out.push({ x, y: y - 0.12, z, h: Math.max(1.6, h), kind, yaw: rnd(i, 5) * 6.283, warm: Math.min(1, near * 0.5 + rnd(i, 6) * 0.5), light: rnd(i, 7) });
+    out.push({ x, y: y - 0.12, z, h: Math.max(1.6, h), kind, yaw: rnd(i, 5) * 6.283, warm: Math.min(1, near * 0.5 + rnd(i, 6) * 0.5) + (!XMAS && !green && rnd(i, 12) < 0.045 ? 2 : 0), light: rnd(i, 7) });
   }
   return out;
 }
@@ -167,8 +172,8 @@ class Weight {
     M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(Y, t.yaw), S.setScalar(t.h / KINDS[t.kind].h));
     this.mesh.setMatrixAt(this.n, M);
     // the same as the far trees do with these
-    const l = 0.72 + 0.56 * t.light;
-    this.tint.setXYZ(this.n, (0.86 + 0.36 * t.warm) * l, (0.98 + 0.08 * t.warm) * l, (0.95 - 0.17 * t.warm) * l);
+    const l = 0.72 + 0.56 * t.light, c = t.warm > 1.5, w = c ? t.warm - 2 : t.warm;
+    this.tint.setXYZ(this.n, (0.86 + 0.36 * w) * l * (c ? 0.82 : 1), (0.98 + 0.08 * w) * l * (c ? 0.30 : 1), (0.95 - 0.17 * w) * l * (c ? 0.62 : 1));
     this.n++;
   }
   done() {
