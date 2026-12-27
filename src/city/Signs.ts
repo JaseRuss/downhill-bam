@@ -73,6 +73,16 @@ export function clearSigns() {
   if (tex) tex.needsUpdate = true;
 }
 
+/** Take up the brush for one style of lettering. */
+function pen(face: Face) {
+  const size = face === 'condensed' || face === 'poster' ? 50 : face === 'script' ? 46 : 43;
+  g.font = `${face === 'condensed' || face === 'deco' ? 600 : 700} ${size}px "${FACES[face]}", Georgia, serif`;
+  const track = face === 'roman' ? 2.3 : face === 'deco' || face === 'poster' ? 3 : 0;
+  try {
+    (g as any).letterSpacing = `${track}px`;
+  } catch {}
+}
+
 const SMALL = new Set(['of', 'the', 'and', 'a', 'to', 'in', 'not', 'or', 'ye', 'on', 'no']);
 /** Nobody sets a script in capitals: its letters are drawn to join on to small ones. */
 const capped = (t: string) => t.toLowerCase().replace(/[\p{L}’']+/gu, (w, at: number) => (at && SMALL.has(w) && !/[(—-]\s*$/.test(t.slice(0, at)) ? w : w[0].toUpperCase() + w.slice(1)));
@@ -84,12 +94,7 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
   const had = done.get(key);
   if (had) return had;
   sheet();
-  const size = face === 'condensed' || face === 'poster' ? 50 : face === 'script' ? 46 : 43;
-  g.font = `${face === 'condensed' || face === 'deco' ? 600 : 700} ${size}px "${FACES[face]}", Georgia, serif`;
-  const track = face === 'roman' ? 2.3 : face === 'deco' || face === 'poster' ? 3 : 0;
-  try {
-    (g as any).letterSpacing = `${track}px`;
-  } catch {}
+  pen(face);
   let w = Math.ceil(g.measureText(text).width) + 23, sq = 1;
   if (w > W - PAD * 2) {
     sq = (W - PAD * 2) / w;
@@ -134,6 +139,16 @@ export function letter(text: string, face: Face = 'roman', plate = false): Lette
   done.set(key, l);
   if (tex) tex.needsUpdate = true;
   return l;
+}
+
+/** Just the letters from `a` to `b` of something already on the sheet (or put there now), so a name can be split over several lines without lettering it again. */
+export function snippet(text: string, face: Face, a: number, b: number): Lettering {
+  const l = letter(text, face), t = face === 'script' ? capped(text) : text;
+  pen(face);
+  const all = g.measureText(t).width || 1, x0 = g.measureText(t.slice(0, a)).width, x1 = g.measureText(t.slice(0, b)).width;
+  const full = Math.ceil(all) + 23, at = (px: number) => l.uv[0] + ((l.uv[2] - l.uv[0]) * Math.max(0, Math.min(full, px))) / full, m = (full - all) / 2;
+  const p = at(m + x0 - (a ? 4 : 9)), q = at(m + x1 + (b < t.length ? 3 : 9));
+  return { uv: [p, l.uv[1], q, l.uv[3]], aspect: (l.aspect * (q - p)) / (l.uv[2] - l.uv[0]) };
 }
 
 /** Debug: how full the sheet is, 0..1. */

@@ -2,7 +2,7 @@ import { ROOM_W, KINDS, roomFor } from '../art/Interiors';
 import { XMAS } from '../season/Season';
 import { QUALITY } from '../core/Platform';
 import { BK, F, LF, P2, P3, Pen, RT, Stuff, Tint, TP, UN } from './Mesher';
-import { BLANK, Face, INK, letter } from './Signs';
+import { BLANK, Face, INK, Lettering, letter, snippet } from './Signs';
 import { CAST, CLAY, CLAY2, DARK, IRON, LEAD, mul, P, paint, pick, Rng, Style, weigh, WHITE } from './Styles';
 
 /**
@@ -589,8 +589,8 @@ interface ShopOpts extends GroundOpts {
 }
 
 /** Letters across a board, as big as will fit; the rest of the board is filled in round them. */
-export function board(p: Pen, x0: number, x1: number, y0: number, y1: number, z: number, ground: Tint, ink: number, text: string, face: Face, fill = 0.66, room = 0.82) {
-  const l = letter(text, face), h = (y1 - y0) * fill;
+export function board(p: Pen, x0: number, x1: number, y0: number, y1: number, z: number, ground: Tint, ink: number, text: string | Lettering, face: Face, fill = 0.66, room = 0.82) {
+  const l = typeof text === 'string' ? letter(text, face) : text, h = (y1 - y0) * fill;
   let w = h * l.aspect, hh = h;
   const max = (x1 - x0) * room;
   if (w > max) {
@@ -636,7 +636,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
     // console bracket: a scroll in profile
     const prof: P2[] = [[0.1, yF0 - 0.04], [0.17, yF0 + 0.04], [0.15, yF0 + 0.2], [0.24, yF1 - 0.16], [0.32, yF1 - 0.04], [0.32, yF1]];
     p.run(body, prof, a, a + pil, LF | RT, [0.7, 0.85, 0.9, 0.95, 1, 1]);
-    p.box(body, a, a + pil, yF0 - 0.05, yF1 + 0.02, -0.02, 0.1, LF | RT, 0.85);
+    p.box(body, a, a + pil, yF0 - 0.05, yF1 + 0.02, -0.02, 0.115, LF | RT);
   }
   // fascia, leaning out a little, and the cornice that keeps the rain off it
   const zf = 0.2;
@@ -749,9 +749,30 @@ function awning(p: Pen, x0: number, x1: number, y: number, z: number, hex: strin
   p.quad({ m: 'paint', t: mul(a.t, 0.6) }, [x1, y - drop - 0.18, z + out - 0.01], [x0, y - drop - 0.18, z + out - 0.01], [x0, y - drop, z + out - 0.01], [x1, y - drop, z + out - 0.01], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], 0.6);
 }
 
+/** A name broken into at most `most` lines of about the same length, without splitting "of the" from what it belongs to. */
+function stacked(name: string, most: number) {
+  const words = name.replace(/\(.*?\)|,.*$| — .*$/g, '').trim().split(/\s+/), bits: string[] = [];
+  for (const w of words) {
+    const last = bits[bits.length - 1];
+    if (last && /(^|\s)(THE|A|OF|YE|&|AND|TO|IN|ST|R|NAE|FOR)$/.test(last) && bits.length > 1 - +/^(THE|YE|A)$/.test(last)) bits[bits.length - 1] += ` ${w}`;
+    else bits.push(w);
+  }
+  while (bits.length > most) {
+    let at = 0;
+    for (let i = 1; i < bits.length - 1; i++) if (bits[i].length + bits[i + 1].length < bits[at].length + bits[at + 1].length) at = i;
+    bits.splice(at, 2, `${bits[at]} ${bits[at + 1]}`);
+  }
+  return bits;
+}
+
 /** A board on an iron bracket, end-on to the street. */
 function hangingSign(p: Pen, x: number, y: number, ground: Tint, ink: number, name: string, face: Face, pub: boolean) {
-  const words = name.replace(/[^A-Z&'’ -]/g, '').split(' ').filter((q) => q && !['THE', '&', 'OF', 'YE', 'A'].includes(q)), text = words[0] ?? name;
+  let from = 0;
+  const lines = stacked(name, pub ? 3 : 2).map((t) => {
+    const a = name.indexOf(t, from);
+    from = a + t.length;
+    return snippet(name, face, a, from);
+  });
   const w = pub ? 0.78 : 0.74, h = pub ? 0.95 : 0.5, z0 = 0.16, z1 = z0 + w, t = 0.03;
   p.box(IRON, x - 0.018, x + 0.018, y + h + 0.05, y + h + 0.09, 0, z1 + 0.08, LF | RT | TP | UN | F);
   p.city.small(() => {
@@ -763,7 +784,17 @@ function hangingSign(p: Pen, x: number, y: number, ground: Tint, ink: number, na
   const frame: Stuff = { m: 'paint', t: mul(ground, 0.8) };
   p.box(frame, x - t, x + t, y, y + h, z0, z1, F | TP | UN | BK);
   const r = p.turned(x + t + 0.002, z1, Math.PI / 2), l = p.turned(x - t - 0.002, z0, -Math.PI / 2);
-  for (const q of [r, l]) board(q, 0, w, y, y + h, 0, ground, ink, text, face, pub ? 0.3 : 0.5, 0.84);
+  const top = y + h, n = lines.length, pad = pub ? 0.13 : 0.05, step = (h - pad * 2) / n;
+  for (const q of [r, l]) {
+    q.letters(0, w, y, y + pad, 0, ground, ink, BLANK);
+    q.letters(0, w, top - pad, top, 0, ground, ink, BLANK);
+    lines.forEach((t, i) => board(q, 0, w, top - pad - step * (i + 1), top - pad - step * i, 0, ground, ink, t, face, n > 1 ? 0.84 : 0.56, 0.86));
+    // a gilded line round the edge of a pub's
+    if (pub) p.city.small(() => {
+      const e = 0.045, g = 0.012, gold = P('#b98f3c');
+      for (const [a, b, c, d] of [[e, w - e, y + e, y + e + g], [e, w - e, top - e - g, top - e], [e, e + g, y + e, top - e], [w - e - g, w - e, y + e, top - e]]) q.front(gold, a, b, c, d, 0.004);
+    });
+  }
 }
 
 /** A stone arch with a shop behind it. */
@@ -779,8 +810,8 @@ function arch(p: Pen, k: Skin, x0: number, x1: number, gy: number, y1: number, o
     const a = pt(i), b = pt(i + 1), a2 = pt(i, 0.24), b2 = pt(i + 1, 0.24);
     p.poly(k.trim, [[a[0], a[1], 0.035], [b[0], b[1], 0.035], [b2[0], b2[1], 0.035], [a2[0], a2[1], 0.035]], i % 2 ? 0.93 : 1.03, (q) => [q[0], q[1]]);
     // the wall above it
-    const xa = Math.max(x0, a[0]), xb = Math.min(x1, b[0]);
-    if (xb > xa + 1e-3) p.poly(k.wall, [[xa, a[1], 0], [xb, b[1], 0], [xb, y1, 0], [xa, y1, 0]], [1, 1, 0.9, 0.9], (q) => [q[0], q[1]]);
+    const aw = pt(i, 0.05), bw = pt(i + 1, 0.05), xa = Math.max(x0, aw[0]), xb = Math.min(x1, bw[0]);
+    if (xb > xa + 1e-3) p.poly(k.wall, [[xa, aw[1], 0], [xb, bw[1], 0], [xb, y1, 0], [xa, y1, 0]], [1, 1, 0.9, 0.9], (q) => [q[0], q[1]]);
     // its underside
     p.poly(k.trim, [[a[0], a[1], d], [b[0], b[1], d], [b[0], b[1], 0.035], [a[0], a[1], 0.035]], [0.42, 0.42, 0.75, 0.75]);
   }
