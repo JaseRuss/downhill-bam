@@ -225,6 +225,8 @@ export function treeShape(kind: number, fine: number) {
   const x = new V(), y = new V(), z = new V(), up = new V(0, 1, 0), base = new V(), warm: number[] = [];
   for (let i = 0; i < 40; i++) warm.push(r());
   G.tips.forEach((tip, i) => {
+    // bare, there's no call for so many: you see through a winter tree
+    if (bare && i % 6 !== 0 && i % 6 !== 3 && i % 6 !== 2) return;
     for (let c = 0; c < sets; c++) {
       // the lighter tree has one in three of these, half as big again
       const both = i % 3 === 0 && c === 0;
@@ -336,7 +338,7 @@ export function treeMaterial(kind: number, fine: boolean) {
           vec4 leaf = texture2D(map, vMapUv);
           vec2 px = fwidth(vMapUv) * ${PLATFORM.mobile ? '512.0' : '1024.0'};
           // small and far away, leaves close up instead of thinning out
-          leaf.a *= 1.0 + ${bare ? '0.12' : '0.32'} * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+          leaf.a *= 1.0 + ${bare ? '0.05' : '0.32'} * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
           // a card seen edge on is only a streak
           vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
           leaf.a *= smoothstep(0.10, 0.38, abs(dot(flat_, normalize(vViewPosition))));
@@ -393,7 +395,7 @@ export function photographTrees(r: THREE.WebGLRenderer, shapes: THREE.BufferGeom
       void main() {
         vec4 leaf = texture(map, vUv);
         vec2 px = fwidth(vUv) * 1024.0;
-        leaf.a *= 1.0 + mix(0.32, 0.12, uBare) * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
+        leaf.a *= 1.0 + mix(0.32, 0.05, uBare) * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
         if (vF.w > 0.5 && leaf.a < 0.42) discard;
         vec3 wood = texture(uBark, vB / 1.2).rgb * mix(vec3(0.95, 0.95, 0.9), vec3(1.25, 1.2, 1.15), uBare);
         vec3 green = mix(leaf.rgb * uGreen * mix(vec3(0.74, 0.79, 0.76), vec3(1.02, 0.86, 0.62), vF.y), wood * 1.1 + leaf.rgb * 0.12, uBare);

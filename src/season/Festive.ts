@@ -4,8 +4,9 @@ import { resetLamps, updateLamps } from './Lamps';
 import { FESTIVE, hangBulbs, ICE, resetBulbs, string, updateBulbs, WARM } from './Bulbs';
 import { Fireworks, resetSmoke, Smoke, Snowfall, Tracks } from './Weather';
 import { Sleigh } from './Sleigh';
-import { acrossStreet, bigTree, lightPole, lightsAlong, nutcracker, presents, scatterCheer } from './Dressing';
+import { acrossStreet, bigTree, lightPole, lightsAlong, nutcracker, presents, scatterCheer, treeAt } from './Dressing';
 import { alongside } from './Rides';
+import { landAt } from '../world/Country';
 import { Choir, ringCarol } from './Carols';
 import { edgeL, edgeR, MARKS, S_MAX, SEA_S0, toWorld } from '../world/Road';
 
@@ -56,24 +57,28 @@ export class Festive {
     if (tier === 2) return scatterCheer(20, end - 14, skip);
 
     // under the castle rock, and up Lothian Road
-    for (let s = m.ksr + 8; s < m.lothianbend - 6; s += 17) acrossStreet(s, null, s % 2 ? WARM : ICE, 6.8, undefined, edgeR(s) + 1.2);
+    for (let s = m.ksr + 8, k = 0; s < m.lothianbend - 6; s += 17, k++) {
+      const pole = edgeR(s) + 0.5;
+      lightPole(s, pole, 6.8);
+      acrossStreet(s, null, k % 2 ? WARM : ICE, 6.8, undefined, pole);
+    }
     lights(m.lothian + 4, m.westend - 2, 14);
     // Princes Street has nothing on its right but the gardens, so the lights hang from poles there
     for (let s = m.princes + 16, k = 0; s < m.eastend - 6 && on(s); s += 22, k++) {
       const pole = edgeR(s) + 0.5;
-      const near = s > m.princes + 134 && s < m.princes + 158; // the wheel's in the way
+      const near = s > m.princes + 300 && s < m.princes + 324; // the wheel's in the way
       if (!near) {
         lightPole(s, pole, 7.4);
         acrossStreet(s, k % 2 ? (['snowflake', 'star', 'thistle', 'bell', 'bauble'] as const)[(k >> 1) % 5] : null, k % 2 ? WARM : FESTIVE, 7.6, undefined, pole);
       }
     }
-    for (const [a, b] of [[m.princes + 16, m.princes + 92], [m.princes + 158, m.eastend - 8]]) alongside(a, Math.min(b, end), (s) => edgeR(s) + 0.32, { h: 2.9, every: 8, poles: true });
+    for (const [a, b] of [[m.princes + 16, m.princes + 222], [m.princes + 332, m.princes + 336], [m.princes + 358, m.princes + 406]]) alongside(a, Math.min(b, end), (s) => edgeR(s) + 0.32, { h: 2.9, every: 8, poles: true });
     // the tree Norway sends every year, on the Mound
-    if (on(m.princes + 170)) {
-      bigTree(m.princes + 166.5, 18.4, 17, 2, 0.2);
-      this.choir(m.princes + 171, edgeR(m.princes + 171) - 2.2, 6, 3);
+    if (on(m.princes + 230)) {
+      treeAt(new THREE.Vector3(108, landAt(108, 9) - 0.1, 9), 18, 2);
+      this.choir(m.princes + 219, edgeR(m.princes + 219) - 2.2, 6, 3);
     }
-    skip.push([m.princes + 88, m.princes + 158], [m.eastend - 8, m.leithst + 6]);
+    skip.push([m.princes + 212, m.princes + 226], [m.princes + 262, m.princes + 330], [m.eastend - 8, m.leithst + 6]);
     if (tier === 3) return scatterCheer(20, end - 14, skip);
 
     // Leith Street, the Walk, and down to the shore

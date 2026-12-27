@@ -321,7 +321,6 @@ const MAPS = /* glsl */ `
       vec2 gq = vec2(gd + 0.30, gy - (gc + 0.2 + gh * 0.6) * 23.0), ga = abs(gq) - vec2(0.2, 0.22);
       float gf = max(fw.x, fw.y), gin = clamp(0.5 - max(ga.x, ga.y) / gf, 0.0, 1.0);
       float bars = mix(smoothstep(-0.2, 0.35, sin(gq.y * 78.0)), 0.55, smoothstep(0.012, 0.05, gf));
-      bars *= 1.0 - ln2(gq.x, 0.016, gf) * 0.0;
       bars = max(bars, clamp(0.5 + (max(ga.x, ga.y) + 0.035) / gf, 0.0, 1.0));
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.004), vec3(0.075, 0.07, 0.066), bars), gin);
       roughnessFactor = mix(roughnessFactor, mix(1.0, 0.5, bars), gin);
@@ -352,7 +351,7 @@ const MAPS = /* glsl */ `
       if (zig > 0.0) {
         // up to the crossing: zigzags, a line to stop at, and two rows of studs
         float w = abs(mod(gy, 4.0) - 2.0) - 1.0, run = smoothstep(5.0, 5.1, cd) * (1.0 - smoothstep(21.0, 21.1, cd));
-        whi = max(whi, ln2(gd + 0.42 + w * 0.13, 0.055, fwidth(gd) + 0.13 * along) * run);
+        whi = max(whi, ln2(gd + 0.48 + w * 0.19, 0.055, fwidth(gd) + 0.19 * along) * run);
         if (vMark.z > 0.5 ? left : !left) whi = max(whi, ln2(cd - 3.6, 0.11, along) * step(gd, -0.12));
         whi = max(whi, ln2(cd - 1.5, 0.05, along) * smoothstep(0.0, 0.1, 0.2 - abs(fract(gx * 2.0) - 0.5)) * step(gd, -0.1));
       }

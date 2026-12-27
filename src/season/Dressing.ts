@@ -115,13 +115,16 @@ export function lightPole(s: number, u: number, h: number) {
 /** A tall tree that's part of the scenery: too big for a trolley to bother. */
 export function bigTree(s: number, u: number, h: number, seed = 1, base = 0) {
   const p = toWorld(s, u, base);
+  staticBox(s, u, p.y + 2, 0.3, 2, 0.3);
+  return treeAt(p, h, seed);
+}
+export function treeAt(p: THREE.Vector3, h: number, seed = 1) {
   const t = treeModel({ h, seed });
   const lights = t.children.filter((c) => (c as THREE.Points).isPoints);
   for (const l of lights) t.remove(l);
   t.position.copy(p);
   t.rotation.y = seed;
   addStatic(t);
-  staticBox(s, u, p.y + 2, 0.3, 2, 0.3);
   for (const l of lights) {
     l.position.copy(p);
     l.rotation.y = seed;
