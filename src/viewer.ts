@@ -371,6 +371,14 @@ const MODELS: Record<string, () => void> = {
     H.reach(c, true, [0.2 * k, 0.4 * k, 0.03 * k], [0.1, -1, 0.5], 0.08);
     A.camera(c, true);
   },
+  caps: () => {
+    const cuts: [string, 'm' | 'f'][] = [...Object.values(H.CUTS.m).flat().map((c) => [c, 'm'] as [string, 'm']), ['afro', 'm'], ...Object.values(H.CUTS.f).flat().map((c) => [c, 'f'] as [string, 'f'])];
+    const hats = ['cap', 'santa', 'bobble', 'bucket'] as const;
+    [...new Map(cuts.map((c) => [c.join(), c])).values()].forEach(([cut, sex], i) => hats.forEach((hat, j) => {
+      const p = person({ ...H.touristOutfit(rng(i + 1)), sex, cut, hair: new THREE.MeshStandardMaterial({ color: 0x15100c }), hairStyle: 'short', hat, hatMat: new THREE.MeshStandardMaterial({ color: 0xd8c9a0, roughness: 0.8 }) } as any, (i - 6) * 0.42);
+      p.root.position.x += j * -0.7; p.root.position.y += j * 0.42;
+    }));
+  },
   twists: () => {
     [-1.4, -0.7, 0, 0.7, 1.4].forEach((w, i) => person({ ...H.hamishOutfit(), grip: [2.8, 2.8] }, (i - 2) * 0.9, (rg) => {
       H.grasp(rg, false, [0.42, 0.1, -0.2], [-0.4, -0.8, -0.8], w);

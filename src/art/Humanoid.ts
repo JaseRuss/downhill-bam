@@ -394,7 +394,7 @@ export const HEAD_K = 1;
 
 /** Which face goes with this skin, and which haircut with this style: the same person every time for the same outfit. */
 const FACES = { m: { pale: ['m0', 'm1', 'm2', 'm5'], mid: ['m4', 'm6'], dark: ['m3'] }, f: { pale: ['f0', 'f1', 'f2', 'f5'], mid: ['f4', 'f5'], dark: ['f3'] } };
-const CUTS: Record<'m' | 'f', Record<Exclude<HairStyle, 'bald'>, string[]>> = {
+export const CUTS: Record<'m' | 'f', Record<Exclude<HairStyle, 'bald'>, string[]>> = {
   m: { short: ['short', 'crop', 'swept', 'crop'], wild: ['tousled'], long: ['tousled'], bun: ['swept'] },
   f: { short: ['bob', 'fringe'], wild: ['long'], long: ['long', 'braid', 'ponytail'], bun: ['bun', 'ponytail'] },
 };
@@ -414,16 +414,28 @@ export function lookOf(o: Outfit) {
 
 /** Hair squashed flat under a hat. */
 function hatHair(p: Piece): Piece {
-  const pos = p.pos.slice(), y0 = J0[HEAD].y + 0.036;
+  const pos = p.pos.slice(), y0 = J0[HEAD].y + 0.022;
   for (let i = 0; i < p.n; i++) {
-    const y = pos[i * 3 + 1], t = smooth(0, 0.035, y - y0);
+    const y = pos[i * 3 + 1], t = smooth(0, 0.026, y - y0);
     if (t <= 0) continue;
-    const x = pos[i * 3], z = pos[i * 3 + 2], r = Math.hypot(x / 0.1, z / 0.079), k = r > 1 ? 1 / r : 1;
+    const x = pos[i * 3], z = pos[i * 3 + 2], r = Math.hypot(x / 0.1, z / 0.079), lim = 1 - 0.3 * smooth(0.066, 0.108, y - J0[HEAD].y), k = r > lim ? lim / r : 1; // hats close in towards the crown
     pos[i * 3] = x * (1 + (k - 1) * t);
     pos[i * 3 + 2] = z * (1 + (k - 1) * t);
-    pos[i * 3 + 1] = Math.min(y, J0[HEAD].y + 0.112);
+    pos[i * 3 + 1] = Math.min(y, J0[HEAD].y + 0.106);
   }
   return { ...p, pos };
+}
+
+/** Hair long enough to reach the back lies on top of what's being worn, not half inside it. */
+function overCollar(p: Piece, by: number): Piece {
+  let pos: Float32Array | null = null;
+  for (let i = 0; i < p.n; i++) {
+    const x = p.pos[i * 3], y = p.pos[i * 3 + 1];
+    if (y > 1.5 || x > 0.02) continue;
+    pos ??= p.pos.slice();
+    pos[i * 3] = x - by * smooth(1.5, 1.42, y) * smooth(0.02, -0.03, x);
+  }
+  return pos ? { ...p, pos } : p;
 }
 
 const tucks = new Map<Piece, Map<Piece, Piece>>();
@@ -520,7 +532,7 @@ function wearing(o: Outfit, lod: 0 | 1): Piece {
   ps.push(piece(`head_${face}`, lod));
   if (cut) {
     const h = piece(`hair_${cut}`, lod, 0, face);
-    ps.push(covered ? hatHair(h) : h);
+    ps.push(overCollar(covered ? hatHair(h) : h, top === 'jacket' || top === 'coat' || top === 'suit' ? 0.034 : 0.01));
   }
   if (o.beard) ps.push(piece(face === 'hamish' ? 'beard_big' : 'beard_full', lod, 0, face));
   w = closed(join(ps), grip);
