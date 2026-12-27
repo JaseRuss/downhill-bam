@@ -197,7 +197,8 @@ float winSnow = 0.0;
     float wet = 1.0 - winSnow, slush = smoothstep(0.14, 0.40, cover) * wet;
     diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.72, wet), vec3(0.235, 0.235, 0.245), slush * 0.62);
     #ifdef STANDARD
-      roughnessFactor = mix(roughnessFactor, 0.30 + nB.r * 0.22, wet * WIN_WET);
+      // slush doesn't shine, so the moon's reflection dies away before it gets to the snow
+      roughnessFactor = mix(max(roughnessFactor, 0.8 * slush), 0.36 + nB.r * 0.24 + nA.r * 0.1, wet * WIN_WET * (1.0 - 0.9 * smoothstep(0.02, 0.3, cover)));
     #endif
     vec3 snowCol = mix(vec3(0.84, 0.885, 0.95), vec3(0.47, 0.465, 0.475), clamp(dirt, 0.0, 1.0) * (1.0 - 0.55 * smoothstep(0.6, 1.1, cover)));
     // how deep it lies, for the light to pick out: lumps, the lip of a rut, the bank by the kerb

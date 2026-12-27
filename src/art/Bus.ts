@@ -3,6 +3,7 @@ import { PLATFORM, QUALITY } from '../core/Platform';
 import { XMAS } from '../season/Season';
 import { envReady } from './Materials';
 import { color } from './Materials';
+import { passengers, SEAT_W, SEATS } from './Interiors';
 import { cyl, model, Parts, q, rbox, V3 } from './Model';
 import { wheel } from './Cars';
 import { shade, shadeKey } from './Shade';
@@ -83,8 +84,8 @@ function livery() {
     box(g, 0, ROUND, y0, y1, WHITE);
     for (const y of [y0 - 0.035, y1 + 0.02]) box(g, 0, ROUND, y, y + 0.014, GOLD);
   }
-  /** A run of glass with the inside of the bus behind it. */
-  const glass = (a: number, b: number, y0: number, y1: number, seats: boolean, posts: number[] = []) => {
+  /** A run of glass with the inside of the bus behind it. `way`: which way they're facing in the picture; `end`: 1 seen from the front, 2 from the back. */
+  const glass = (a: number, b: number, y0: number, y1: number, seats: boolean, posts: number[] = [], way = 1, end = 0) => {
     const x0 = Math.min(a, b), w = Math.abs(b - a);
     box(g, x0 - 0.03, x0 + w + 0.03, y0 - 0.03, y1 + 0.03, '#0b0c0e', 0.07);
     box(m, x0 - 0.03, x0 + w + 0.03, y0 - 0.03, y1 + 0.03, 'rgb(0,18,0)', 0.07);
@@ -92,24 +93,32 @@ function livery() {
       x.save();
       x.beginPath(); x.roundRect(x0 * k, Y(y1), w * k, (y1 - y0) * v, 0.05 * k); x.clip();
       const sky = x.createLinearGradient(0, Y(y1), 0, Y(y0));
-      if (night) { sky.addColorStop(0, '#fff2d2'); sky.addColorStop(0.16, '#e8cf9a'); sky.addColorStop(0.6, '#a8895a'); sky.addColorStop(1, '#4c3a28'); }
+      if (night) { sky.addColorStop(0, '#f6e4bb'); sky.addColorStop(0.08, '#dcc18c'); sky.addColorStop(0.6, '#94784f'); sky.addColorStop(1, '#40311f'); }
       else { sky.addColorStop(0, '#3b444c'); sky.addColorStop(0.5, '#23292f'); sky.addColorStop(1, '#12161a'); }
       x.fillStyle = sky; x.fillRect(x0 * k, Y(y1), w * k, (y1 - y0) * v);
       if (seats) {
-        const rr = rng(Math.round(x0 * 7 + y0 * 91));
+        const rr = rng(end === 2 ? 12 : Math.round(x0 * 7 + y0 * 91));
         for (let s = x0 + 0.25; s < x0 + w - 0.2; s += 0.74) {
           // seat backs, and the folk who wish they'd walked
           x.fillStyle = night ? '#5b2530' : '#2b1a20';
           x.beginPath(); x.roundRect((s - 0.21) * k, Y(y0 + 0.36), 0.42 * k, 0.5 * v, 0.08 * k); x.fill();
           x.fillStyle = night ? '#c98a2c' : '#4a3a20'; x.fillRect((s - 0.2) * k, Y(y0 + 0.36), 0.4 * k, 0.03 * v);
-          if (rr() < 0.55) {
-            const p = s + 0.03, coat = ['#3b4a6a', '#6a3b34', '#2f4d3c', '#55506a', '#8a6a3a'][Math.floor(rr() * 5)], skinC = ['#c99b7a', '#8a5a3c', '#e0b594'][Math.floor(rr() * 3)];
-            x.globalAlpha = night ? 1 : 0.6;
-            x.fillStyle = coat; x.beginPath(); x.ellipse(p * k, Y(y0 + 0.18), 0.21 * k, 0.24 * v, 0, 0, 7); x.fill();
-            x.fillStyle = skinC; x.beginPath(); x.ellipse(p * k, Y(y0 + 0.52), 0.088 * k, 0.12 * v, 0, 0, 7); x.fill();
-            x.fillStyle = ['#2a1d16', '#b3121c', '#1d2b4a', '#6b4a2a'][Math.floor(rr() * 4)]; x.beginPath(); x.ellipse(p * k, Y(y0 + 0.58), 0.095 * k, 0.085 * v, 0, Math.PI, 0); x.fill();
-            x.globalAlpha = 1;
-          }
+        }
+        const who: number[] = [];
+        for (let s = x0 + 0.25; s < x0 + w - 0.2; s += 0.74) {
+          if (rr() > 0.55 || !passengers) continue;
+          let i = Math.floor(rr() * SEATS);
+          if (who.includes(i)) i = (i + 3) % SEATS;
+          who.push(i);
+          if (who.length > 3) who.shift();
+          // the picture's a metre high, and starts a little way up from the seat
+          const cw = passengers.width / SEATS, ch = passengers.height / 3;
+          x.save();
+          x.globalAlpha = night ? 1 : 0.62;
+          x.translate((s + 0.03 * way) * k, Y(y0 + 0.86));
+          if (way < 0 && !end) x.scale(-1, 1);
+          x.drawImage(passengers, i * cw, end * ch, cw, ch, -SEAT_W * 0.5 * k, 0, SEAT_W * k, v);
+          x.restore();
         }
         x.strokeStyle = night ? '#ffd23c' : '#7a6420'; x.lineWidth = 0.028 * k;
         for (let s = x0 + 1.1; s < x0 + w; s += 2.22) { x.beginPath(); x.moveTo(s * k, Y(y1)); x.lineTo(s * k, Y(y0)); x.stroke(); }
@@ -127,8 +136,8 @@ function livery() {
   for (const right of [true, false]) {
     const X = right ? (x: number) => SIDE0 + x : (x: number) => ROUND - SIDE0 - x;
     const run = (x0: number, x1: number, n: number) => Array.from({ length: n - 1 }, (_, i) => X(x0 + ((x1 - x0) * (i + 1)) / n));
-    glass(X(-4.55), X(right ? 4.6 : 3.0), 1.22, 2.05, true, run(-4.55, right ? 4.6 : 3.0, right ? 6 : 5));
-    glass(X(-4.95), X(4.85), 2.74, 3.55, true, run(-4.95, 4.85, 7));
+    glass(X(-4.55), X(right ? 4.6 : 3.0), 1.22, 2.05, true, run(-4.55, right ? 4.6 : 3.0, right ? 6 : 5), right ? 1 : -1);
+    glass(X(-4.95), X(4.85), 2.74, 3.55, true, run(-4.95, 4.85, 7), right ? 1 : -1);
     if (!right) {
       // the doors
       box(g, X(3.22), X(4.72), 0.33, 2.32, '#15171a', 0.05);
@@ -153,16 +162,14 @@ function livery() {
   // a driver, resigned
   for (const [x, a] of [[g, 0.55], [l, 1]] as const) {
     x.globalAlpha = a;
-    x.fillStyle = '#23304e'; x.beginPath(); x.ellipse((A - 0.5) * k, Y(1.3), 0.24 * k, 0.3 * v, 0, 0, 7); x.fill();
-    x.fillStyle = '#c99b7a'; x.beginPath(); x.ellipse((A - 0.5) * k, Y(1.72), 0.1 * k, 0.14 * v, 0, 0, 7); x.fill();
-    x.fillStyle = '#4a4a4a'; x.beginPath(); x.ellipse((A - 0.5) * k, Y(1.78), 0.105 * k, 0.1 * v, 0, Math.PI, 0); x.fill();
+    if (passengers) x.drawImage(passengers, 6 * passengers.width / SEATS, passengers.height / 3, passengers.width / SEATS, passengers.height / 3, (A - 0.5 - SEAT_W * 0.55) * k, Y(2.06), SEAT_W * 1.1 * k, 1.1 * v);
     x.globalAlpha = 1;
   }
   g.strokeStyle = '#08090a'; g.lineWidth = 5;
   for (const s of [-1, 1]) { g.beginPath(); g.moveTo((A + s * 0.06) * k, Y(1.18)); g.lineTo((A + s * 0.62) * k, Y(1.32)); g.stroke(); }
   box(g, A - 1.08, A + 1.08, 2.27, 2.6, '#0b0c0e', 0.05);
   box(m, A - 1.08, A + 1.08, 2.27, 2.6, 'rgb(0,30,0)', 0.05);
-  glass(A - 1.06, A + 1.06, 2.74, 3.6, true, [A]);
+  glass(A - 1.06, A + 1.06, 2.74, 3.6, true, [A], 1, 1);
   box(g, A - 0.95, A + 0.95, 0.36, 0.58, '#141518', 0.04);
   text('LOATHIAN', A, 0.98, 0.15, GOLD, 2);
   for (const s of [-1, 1]) {
@@ -173,7 +180,7 @@ function livery() {
   for (const A0 of [0, ROUND]) {
     const b = (a0: number, a1: number, y0: number, y1: number, col: string, rad = 0) => box(g, A0 + a0, A0 + a1, y0, y1, col, rad);
     b(-1.0, 1.0, 1.02, 2.3, MADDER);
-    glass(A0 - 0.95, A0 + 0.95, 2.78, 3.5, true);
+    glass(A0 - 0.95, A0 + 0.95, 2.78, 3.5, true, [], 1, 2);
     for (let i = 0; i < 9; i++) b(-0.8, 0.8, 0.52 + i * 0.05, 0.545 + i * 0.05, '#1b1113');
     b(-0.86, 0.86, 1.3, 2.1, WHITE, 0.03);
     for (const s of [-1, 1]) for (const [y0, y1, col, lit] of [[0.72, 1.12, '#a30d12', '#d01418'], [1.14, 1.28, '#d8791a', '#000'], [0.56, 0.7, '#d8d8d2', '#000']] as const) { b(s * 1.0, s * 1.14, y0, y1, col, 0.03); box(l, A0 + s * 1.0, A0 + s * 1.14, y0, y1, lit, 0.03); }

@@ -4,7 +4,7 @@ import { canvas, rng } from './Textures';
 import { ball, cyl, extrude, lathe, loft, Parts, pipe, rbox, torus, V3 } from './Model';
 import { UNIT } from './Architecture';
 import { buildHuman, D as BODY, Outfit } from './Humanoid';
-import { apron } from './Accessories';
+import { apron, phone } from './Accessories';
 import { barber, bookshop, boutique, grocer } from './Rooms';
 import { ROOM_D, ROOM_H, ROOM_W } from './RoomSize';
 import { QUALITY } from '../core/Platform';
@@ -242,6 +242,7 @@ export function person(g: THREE.Object3D, x: number, z: number, yaw: number, shi
   at.rotation.y = yaw - HALF;
   at.add(rig.root);
   g.add(at);
+  return rig;
 }
 
 // ------------------------------------------------------------------ fittings
@@ -605,6 +606,7 @@ export function roomFor(name: string): number {
 /** Build the rooms and render them into cubemaps (once; they survive restarts). */
 export function initInteriors(renderer: THREE.WebGLRenderer) {
   if (cubes.length) return;
+  if (!passengers) seatPassengers(renderer);
   const builders = [pub, giftShop, cafe, kiltShop, bookshop, barber, boutique, grocer], sharp = QUALITY.detail >= 1;
   // each shop has two halves, the second the other way round, so that windows side by side don't show
   // the same thing twice. The shader turns most of them; the ones with words in are built again
@@ -639,6 +641,58 @@ export function initInteriors(renderer: THREE.WebGLRenderer) {
       o.shadow?.dispose();
     });
   }
+}
+
+/**
+ * Folk sitting on a bus, for painting behind its windows: eight of them, side on (facing right), from
+ * the front and from behind, one row each. A cell is SEAT_W across and a metre high, from 0.1 above the seat.
+ */
+export const SEAT_W = 1.1, SEATS = 8;
+export let passengers: HTMLCanvasElement | null = null;
+function seatPassengers(renderer: THREE.WebGLRenderer) {
+  const px = QUALITY.detail >= 1 ? 200 : 110, w = Math.round(SEAT_W * SEATS * px), keep = folk, at = half;
+  const rt = new THREE.WebGLRenderTarget(w, px, { samples: 4 }), buf = new Uint8Array(w * px * 4), out = document.createElement('canvas');
+  const clear = new THREE.Color(), alpha = renderer.getClearAlpha();
+  renderer.getClearColor(clear);
+  renderer.setClearColor(0x000000, 0);
+  out.width = w;
+  out.height = px * 3;
+  const g = out.getContext('2d')!, cam = new THREE.OrthographicCamera(-(SEAT_W * SEATS) / 2, (SEAT_W * SEATS) / 2, 1.1, 0.1, 0.1, 10);
+  cam.position.z = 5;
+  const coats = [0x3b4a6a, 0x7a2f2a, 0xc9a13a, 0x2f4d3c, 0x8a8478, 0x55306a, 0x23252c, 0x2f6f8a];
+  half = 0;
+  [Math.PI / 2, 0, Math.PI].forEach((yaw, row) => {
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a6a50, 2.2));
+    const top = new THREE.DirectionalLight(0xfff0d8, 1.6);
+    top.position.set(0.6, 2, 1.6);
+    scene.add(top);
+    folk = 3;
+    for (let i = 0; i < SEATS; i++) {
+      const scrolling = i % 3 === 0;
+      const rig = dry(() => person(scene, (i - (SEATS - 1) / 2) * SEAT_W - (row ? 0 : 0.06), 0, yaw + ((i % 4) - 1.5) * 0.12, coats[i], { seat: 0, legs: 'trousers', top: i % 2 ? 'jacket' : 'coat', longSleeves: true, arms: scrolling ? [0.35, 0.75, 0.62, 1.5] : [0.45, 0.8, 0.4, 0.9], nod: scrolling ? -0.42 : i === 5 ? -0.25 : -0.03 }));
+      if (scrolling) phone(rig, false, true);
+    }
+    scene.traverse((o: any) => { if (o.material) [o.material].flat().forEach((m: THREE.Material) => (m.userData.win ??= 'dry')); });
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, px, buf);
+    const im = g.createImageData(w, px);
+    for (let y = 0; y < px; y++) for (let x = 0; x < w; x++) {
+      const s = ((px - 1 - y) * w + x) * 4, d = (y * w + x) * 4, a = buf[s + 3] / 255;
+      if (a) for (let c = 0; c < 3; c++) im.data[d + c] = 255 * Math.pow(Math.min(1, buf[s + c] / 255 / a), 1 / 2.2);
+      im.data[d + 3] = buf[s + 3];
+    }
+    g.putImageData(im, 0, row * px);
+    scene.traverse((o: any) => o.geometry?.dispose());
+  });
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clear, alpha);
+  rt.dispose();
+  folk = keep;
+  half = at;
+  passengers = out;
 }
 
 /** Every room there's a picture of: one of each kind, then the wordy ones turned round. */
