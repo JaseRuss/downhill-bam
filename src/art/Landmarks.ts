@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { M, color } from './Materials';
 import { ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3 } from './Model';
 import {
-  FINE, OCTA, UNIT, archFrame, archH, archPane, archSlab, archWall, band, battlements, buttress, cast, corbels, dressed, drum, gable,
-  moulding, pierced, pinnacle, planar, ringBattlements, roof, sbox, spire, statue, tracery,
+  FINE, OCTA, UNIT, archFrame, archPane, archSlab, archWall, band, battlements, buttress, cast, corbels, dressed, gable,
+  moulding, pierced, pinnacle, roof, sbox, spire, statue, tracery,
 } from './Architecture';
-import { clockTex, cragTex, stainedGlassTex } from './Textures';
+import { clockTex, stainedGlassTex } from './Textures';
 import { XMAS } from '../season/Season';
 
 /**
@@ -17,135 +17,13 @@ const GLASS = () => color(0x1e2a33, 0.2, 0.4);
 const LEAD = () => color(0x58646e, 0.5, 0.3);
 const HALF = Math.PI / 2;
 
-/** Craggy rock: a faceted lump with strata, radius about 1. */
-function rockGeo(seed: number, detail: number) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
-  const p = g.getAttribute('position');
-  const shade = new Float32Array(p.count);
-  const v = new THREE.Vector3();
-  const n3 = (x: number, y: number, z: number) => Math.sin(x * 2.3 + seed) * Math.sin(y * 3.1 + seed * 1.7) * Math.sin(z * 2.7 - seed) + 0.5 * Math.sin(x * 5.9 - seed * 2) * Math.sin(z * 6.3 + seed) * Math.sin(y * 4.7);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    // stepped strata: ledges and faces rather than a smooth blob
-    const k = 1 + 0.2 * n3(v.x, v.y, v.z) + 0.05 * Math.round(Math.sin(v.y * 9 + seed) * 2);
-    shade[i] = 0.8 + 0.3 * (0.5 + 0.5 * Math.sin(v.y * 14 + n3(v.z, v.x, v.y) * 3)) + (v.y > 0.55 ? 0.1 : 0);
-    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
-  }
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  g.computeVertexNormals();
-  g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
-  return g;
-}
-export const ROCK = () => rocky(0x7a7165);
-const rockMats = new Map<number, THREE.MeshStandardMaterial>();
-/** Bare rock. At Christmas the winter shader draws its beds and cracks; otherwise they're painted on. */
-export function rocky(hex: number, flat = false): THREE.MeshStandardMaterial {
-  let m = rockMats.get(hex);
-  if (!m) {
-    const c = new THREE.Color(hex);
-    rockMats.set(hex, (m = new THREE.MeshStandardMaterial({ color: XMAS ? c : c.multiplyScalar(1.9), map: XMAS ? null : cragTex(), roughness: 0.92, flatShading: flat || !XMAS })));
-    m.userData.win = 'rock';
-  }
-  return m;
-}
-
-/** One crag as a model: radius, squash/stretch, turn. */
-export function cragModel(i: number, sx: number, sy: number, sz: number, yaw = 0, tint: THREE.MeshStandardMaterial = ROCK()) {
-  const p = new Parts();
-  // more faces than the lump it's cut from, roughened, and (when there's a texture) that laid on in metres
-  const g = rockGeo(1.3 + (((i % 3) + 3) % 3) * 2.1, FINE ? 8 : 4), v = g.getAttribute('position');
-  for (let j = 0; j < v.count; j++) {
-    const x = v.getX(j), y = v.getY(j), z = v.getZ(j), k = 0.98 + 0.026 * Math.sin(x * 13 + y * 5) * Math.sin(z * 15 - y * 7) + 0.016 * Math.sin(y * 31 + x * 9);
-    v.setXYZ(j, x * k, y * k, z * k);
-  }
-  g.scale(sx, sy, sz).rotateY(yaw).computeVertexNormals();
-  p.add(tint.map ? planar(g, 11) : g, tint);
-  return p.build();
-}
-
 // =====================================================================
 // Edinburgh Castle
 // =====================================================================
-/** The gatehouse across the head of the esplanade: gate tower, curtain walls, two drum towers. Faces +Z. */
-export function gatehouseModel() {
-  return model('gatehouse', () => {
-    const p = new Parts();
-    const stone = M.stone(34, 46, 11), pale = dressed(34, 58), mid = dressed(34, 44), dark = DARK(), iron = M.metal();
-    // curtain walls with a battered foot, a corbelled parapet and arrow loops
-    for (const sx of [-1, 1]) {
-      p.add(sbox(11.6, 12, 3.6), stone, [sx * 9.3, 6, -1.2]);
-      p.add(planar(extrude([[0, 0], [0.5, 0], [0.12, 1.6], [0, 1.6]], 11.6)), stone, [sx * 9.3, 0, 0.6], [0, -HALF, 0]);
-      p.add(moulding(11.6, 0.3, 0.3), pale, [sx * 9.3, 11.2, 0.6], [0, -HALF, 0]);
-      corbels(p, mid, [sx * 15, 11.75, 0.8], [sx * 3.6, 11.75, 0.8], 0.34, 0.8);
-      p.add(sbox(11.6, 0.5, 0.5), stone, [sx * 9.3, 12.2, 0.75]);
-      battlements(p, stone, [sx * 15, 12.45, 0.75], [sx * 3.6, 12.45, 0.75], { h: 0.85, t: 0.5, cope: pale });
-      for (const x of [5.9, 12.6]) {
-        p.add(UNIT, dark, [sx * x, 8.6, 0.61], null, [0.16, 1.5, 0.06]);
-        p.add(UNIT, dark, [sx * x, 8.6, 0.61], null, [0.6, 0.16, 0.06]);
-      }
-      // a niche for a hero: canopy, corbel, dark recess
-      const nx = sx * 4.9;
-      p.add(archSlab(1.5, 2.3, 0.1, 0.8), dark, [nx, 1.9, 0.62]);
-      p.add(archFrame(1.5, 2.3, 0.2, 0.3, 0.8), pale, [nx, 1.9, 0.68]);
-      p.add(lathe([[0.2, 1.3], [0.62, 1.82], [0.66, 1.9]], q(10, 6), { cap: ['none', 'flat'] }), pale, [nx, 0, 0.75]);
-    }
-    // the gate tower: a real arch through its front wall, the pend dark behind a portcullis
-    const AW = 4.2, SP = 3.6, K = 0.62, gateTop = archH(AW, SP, K);
-    p.add(archWall(7.2, 15, 1.0, AW, SP, K), stone, [0, 0, 1.2]);
-    p.add(sbox(7.2, 15, 3.9), stone, [0, 7.5, -1.25]);
-    p.add(UNIT, dark, [0, gateTop / 2, 0.74], null, [AW + 0.2, gateTop + 0.2, 0.06]);
-    p.add(archFrame(AW, SP, 0.36, 0.3, K), pale, [0, 0, 1.72]);
-    if (FINE) p.add(archFrame(AW + 0.9, SP, 0.16, 0.16, K), mid, [0, 0, 1.74]);
-    const R = AW * K, cx = AW / 2 - R;
-    const yAt = (x: number) => SP + Math.sqrt(Math.max(0, R * R - (Math.abs(x) - cx) ** 2)) - 0.05;
-    for (let i = -3; i <= 3; i++) {
-      const x = i * 0.6, h = yAt(x);
-      p.add(UNIT, iron, [x, h / 2, 1.0], null, [0.09, h, 0.09]);
-    }
-    for (let j = 0; j < 5; j++) {
-      const y = 0.9 + j * 1.05, hw = y < SP ? AW / 2 : Math.max(0.3, cx + Math.sqrt(Math.max(0, R * R - (y - SP) ** 2)));
-      p.add(UNIT, iron, [0, y, 1.0], null, [hw * 2 - 0.05, 0.09, 0.07]);
-    }
-    // a shield over the gate, a window above it, string courses, a corbelled parapet
-    p.add(extrude([[-0.7, 0.9], [0.7, 0.9], [0.7, 0.1], [0, -0.85], [-0.7, 0.1]], 0.16, 0.03), color(0xa3122a, 0.5), [0, 8.3, 1.76]);
-    p.add(extrude([[-0.84, 1.04], [0.84, 1.04], [0.84, 0.05], [0, -1.04], [-0.84, 0.05]], 0.1), M.gold(), [0, 8.3, 1.73]);
-    for (const sgn of [-1, 1]) p.add(UNIT, M.gold(), [0, 8.35, 1.85], [0, 0, sgn * 0.7], [1.5, 0.14, 0.03]);
-    band(p, pale, 7.0, 7.2, 0.22, 0.3, [0, 0, -0.75]);
-    p.add(archSlab(1.5, 1.5, 0.1, 0.9), GLASS(), [0, 10.2, 1.66]);
-    tracery(p, pale, [0, 10.2, 1.74], 0, 1.5, 1.5, { t: 0.14, depth: 0.2, k: 0.9 });
-    band(p, pale, 13.4, 7.2, 0.3, 0.34, [0, 0, -0.75]);
-    for (const [a, b] of [[[-3.6, 14.3, 1.9], [3.6, 14.3, 1.9]], [[3.8, 14.3, 1.7], [3.8, 14.3, -3.2]], [[-3.8, 14.3, -3.2], [-3.8, 14.3, 1.7]]] as [V3, V3][]) {
-      corbels(p, mid, [a[0], 14.0, a[2]], [b[0], 14.0, b[2]], 0.3, 0.7);
-      battlements(p, stone, [a[0], 14.3, a[2]], [b[0], 14.3, b[2]], { h: 0.8, base: 0.9, t: 0.45, w: 0.8, gap: 0.6, cope: pale });
-    }
-    // corbelled turrets on the front corners, with slated caps
-    for (const sx of [-1, 1]) {
-      const t = new Parts();
-      t.add(lathe([[0.1, 9.6], [0.45, 10.2], [0.7, 11.0], [0.95, 11.5], [0.95, 15.9], [1.08, 16.0], [1.08, 16.25]], q(12, 7), { cap: 'none', uv: [1, 0.8] }), stone);
-      t.add(spire(1.12, 2.3, q(12, 7)), M.slate(), [0, 16.25, 0]);
-      t.add(ball(0.13, 6), M.gold(), [0, 18.6, 0]);
-      for (const a of [0.5, 1.6]) t.add(UNIT, dark, [Math.sin(a * sx) * 0.95, 13.6, Math.cos(a * sx) * 0.95], [0, a * sx, 0], [0.14, 1.0, 0.06]);
-      p.sub(t, [sx * 3.5, 0, 1.6]);
-    }
-    // the drum towers
-    for (const sx of [-1, 1]) {
-      const t = new Parts();
-      t.add(drum(3.0, 16.2, { batter: 0.5 }), stone);
-      for (const y of [6.2, 11.4]) t.add(lathe([[3.0, y], [3.12, y + 0.06], [3.12, y + 0.24], [3.0, y + 0.32]], q(22, 10), { cap: 'none' }), pale);
-      t.add(lathe([[3.0, 15.4], [3.32, 16.1], [3.38, 16.25], [3.38, 17.05], [2.9, 17.05], [2.9, 16.6], [0.0001, 16.6]], q(22, 10), { cap: 'none', uv: [3, 0.25] }), stone);
-      ringBattlements(p, stone, [sx * 9, 17.05, 0.5], 3.14, 14, { h: 0.85, cope: pale });
-      for (let i = 0; i < 5; i++) {
-        const a = -0.9 + i * 0.45 + (i % 2) * 0.1, y = i % 2 ? 12.9 : 8.4;
-        t.add(UNIT, dark, [Math.sin(a) * 3.0, y, Math.cos(a) * 3.0], [0, a, 0], [0.16, 1.5, 0.08]);
-        if (i % 2) t.add(UNIT, dark, [Math.sin(a) * 3.0, y, Math.cos(a) * 3.0], [0, a, 0], [0.56, 0.16, 0.08]);
-      }
-      p.sub(t, [sx * 9, 0, 0.5]);
-    }
-    // the flagstaff (the saltire flies from it in the level code)
-    p.add(lathe([[0.16, 15.2], [0.1, 15.6], [0.08, 21], [0.0001, 21.02]], 8, { cap: 'none' }), M.white(), [0, 0, -1]);
-    p.add(ball(0.14, 8), M.gold(), [0, 21.12, -1]);
-    const g = p.build();
+/** Wallace and Bruce, in bronze, as they stand in the niches either side of the castle gate (see city/Gatehouse.ts). */
+export function heroesModel() {
+  return model('heroes', () => {
+    const g = new THREE.Group();
     // Wallace and Bruce in their niches, in bronze
     const bronze = color(0x4d5a52, 0.5, 0.5);
     const wallace = statue(cast(bronze, 2.2, { beard: bronze, hairStyle: 'long', build: 1.2 }), (r) => {
@@ -161,89 +39,21 @@ export function gatehouseModel() {
     });
     const props = new Parts();
     // a claymore held aloft, a battle-axe at rest, a crown
-    props.add(UNIT, bronze, [-4.9 - 0.34, 4.95, 1.25], [0, 0, 0.08], [0.07, 1.9, 0.03]);
-    props.add(UNIT, bronze, [-4.9 - 0.3, 4.12, 1.25], null, [0.4, 0.05, 0.05]);
-    props.add(UNIT, bronze, [4.9 + 0.38, 2.6, 1.3], null, [0.05, 1.5, 0.05]);
-    props.add(extrude([[0, 0], [0.26, 0.2], [0.26, -0.2]], 0.03), bronze, [4.9 + 0.4, 3.3, 1.3]);
-    props.add(lathe([[0.13, 0], [0.14, 0.05], [0.12, 0.06], [0.16, 0.13]], 8, { cap: 'none' }), bronze, [4.9, 1.95 + 2.2, 1.02]);
+    props.add(UNIT, bronze, [-3.35 - 0.34, 3.355, 1.25], [0, 0, 0.08], [0.07, 1.9, 0.03]);
+    props.add(UNIT, bronze, [-3.35 - 0.3, 3.9, 0.6], null, [0.4, 0.05, 0.05]);
+    props.add(UNIT, bronze, [3.35 + 0.38, 2.38, 0.65], null, [0.05, 1.5, 0.05]);
+    props.add(extrude([[0, 0], [0.26, 0.2], [0.26, -0.2]], 0.03), bronze, [3.35 + 0.4, 3.08, 0.65]);
+    props.add(lathe([[0.13, 0], [0.14, 0.05], [0.12, 0.06], [0.16, 0.13]], 8, { cap: 'none' }), bronze, [3.35, 1.73 + 2.2, 0.37]);
+    // the flagstaff (the saltire flies from it in the level code)
+    props.add(lathe([[0.1, 7.6], [0.08, 12], [0.055, 17.2], [0.0001, 17.22]], 8, { cap: 'none' }), M.white(), [0, 0, -3]);
+    props.add(ball(0.12, 8), M.gold(), [0, 17.3, -3]);
     props.build(g);
-    for (const [fig, x] of [[wallace, -4.9], [bruce, 4.9]] as [THREE.Mesh, number][]) {
-      fig.position.set(x, 1.92, 1.02);
+    for (const [fig, x] of [[wallace, -3.35], [bruce, 3.35]] as [THREE.Mesh, number][]) {
+      fig.position.set(x, 1.7, 0.37);
       fig.rotation.y = -HALF; // statues face +X; the niche looks out along +Z
       g.add(fig);
     }
     return g;
-  });
-}
-
-/**
- * The castle on its rock, behind the gatehouse: the Half Moon Battery, the palace with its clock
- * tower, the Great Hall and the wee chapel. `k` squeezes it sideways (the long course has less room).
- */
-export function castleKeepModel(k = 1) {
-  return model(`keep|${k}`, () => {
-    const p = new Parts();
-    const stone = M.stone(34, 46, 11), dark = M.stone(30, 34, 12), pale = dressed(34, 56), slate = M.slate(), blk = DARK();
-    const X = (x: number) => x * k;
-    // the outer curtain round the summit
-    p.add(sbox(X(42), 11, 17), dark, [0, 10.5, -26]);
-    battlements(p, dark, [X(-21), 16, -17.7], [X(21), 16, -17.7], { h: 0.9, base: 0.6, t: 0.6, w: 1.1, gap: 0.8 });
-    for (const sx of [-1, 1]) battlements(p, dark, [X(sx * 20.7), 16, -17.7], [X(sx * 20.7), 16, -34.3], { h: 0.9, base: 0.6, t: 0.6, w: 1.1, gap: 0.8 });
-    // the Half Moon Battery, bulging out over the gate
-    const hm = new Parts();
-    hm.add(drum(8, 13, { batter: 0.8, seg: q(28, 14) }), stone);
-    hm.add(cyl(8, 8, 0.2, q(28, 14)), dark, [0, 12.9, 0]);
-    ringBattlements(hm, stone, [0, 13, 0], 7.75, 22, { h: 0.9, t: 0.6, cope: pale });
-    for (let i = 0; i < 6; i++) {
-      const a = -1.2 + i * 0.48;
-      hm.add(UNIT, blk, [Math.sin(a) * 8.0, 10.6, Math.cos(a) * 8.0], [0, a, 0], [0.8, 0.7, 0.14]);
-    }
-    p.sub(hm, [X(11), 5, -20]);
-    // the palace block, crow-stepped, with its octagonal clock tower
-    const pal = new Parts();
-    pal.add(sbox(16, 9, 8), stone, [0, 4.5, 0]);
-    pal.add(roof(8.6, 3.6, 16, { ends: false }), slate, [0, 9, 0], [0, HALF, 0]);
-    for (const sx of [-1, 1]) pal.add(gable(8.2, 3.6, 0.6, true), stone, [sx * 7.9, 9, 0], [0, HALF, 0]);
-    for (let i = 0; i < 5; i++) for (const y of [2.6, 6.2]) pal.add(UNIT, blk, [-6 + i * 3, y, 4.02], null, [0.9, 1.6, 0.08]);
-    pal.add(moulding(16, 0.25, 0.3), pale, [0, 8.7, 4], [0, -HALF, 0]);
-    pal.add(lathe([[1.9, 0], [1.9, 12.4], [2.15, 12.7], [2.15, 13.6]], 8, { cap: 'none', crease: 30, uv: [2, 1.6] }), stone, [0, 0, 4.3], [0, Math.PI / 8, 0]);
-    pal.add(lathe([[2.0, 13.6], [1.5, 14.6], [1.2, 15.0], [1.05, 16.2], [0.0001, 17.6]], 8, { cap: 'none', crease: 30 }), LEAD(), [0, 0, 4.3], [0, Math.PI / 8, 0]);
-    pal.add(cyl(0.05, 0.07, 3.4, 6), M.white(), [0, 19.2, 4.3]);
-    const cf = new THREE.CircleGeometry(0.8, q(20, 12));
-    pal.add(cf, new THREE.MeshStandardMaterial({ map: clockTex(), roughness: 0.6 }), [0, 10.6, 6.1]);
-    p.sub(pal, [X(-8), 16, -27]);
-    // the Great Hall
-    const hall = new Parts();
-    hall.add(sbox(12, 7, 7), stone, [0, 3.5, 0]);
-    hall.add(roof(7.6, 3.4, 12, { ends: false }), slate, [0, 7, 0], [0, HALF, 0]);
-    for (const sx of [-1, 1]) hall.add(gable(7.2, 3.4, 0.6, true), stone, [sx * 5.9, 7, 0], [0, HALF, 0]);
-    for (let i = 0; i < 4; i++) hall.add(archSlab(0.9, 2.2, 0.08), blk, [-4.2 + i * 2.8, 2.2, 3.52]);
-    p.sub(hall, [X(10), 16, -30]);
-    // St Margaret's Chapel, the oldest thing up here, and the gate tower on the way up
-    p.add(sbox(5.4, 3.6, 3.6), dark, [X(-17), 17.8, -22]);
-    p.add(roof(4, 1.7, 5.6), slate, [X(-17), 19.6, -22], [0, HALF, 0]);
-    p.add(sbox(5, 9, 5), stone, [X(18), 20.5, -24]);
-    for (const [a, b] of [[[-2.5, 0, 2.5], [2.5, 0, 2.5]], [[2.5, 0, 2.5], [2.5, 0, -2.5]], [[-2.5, 0, -2.5], [-2.5, 0, 2.5]]] as [V3, V3][]) {
-      battlements(p, stone, [X(18) + a[0], 25, -24 + a[2]], [X(18) + b[0], 25, -24 + b[2]], { h: 0.7, t: 0.4, w: 0.8, gap: 0.5 });
-    }
-    return p.build();
-  });
-}
-
-/** The low wall down the side of the esplanade: saddleback cope, a pier every eight metres. Runs along Z. */
-export function esplanadeWallModel(len: number) {
-  return model(`espwall|${len}`, () => {
-    const p = new Parts();
-    const stone = M.stone(34, 46, 11), pale = dressed(34, 58);
-    p.add(sbox(0.8, 1.3, len), stone, [0, 0.3, 0]);
-    p.add(extrude([[-0.52, 0], [0.52, 0], [0.52, 0.07], [0, 0.26], [-0.52, 0.07]], len), pale, [0, 0.95, 0]);
-    for (let z = -len / 2; z <= len / 2 + 0.01; z += 8) {
-      p.add(sbox(1.15, 1.95, 1.15), stone, [0, 0.62, z]);
-      p.add(UNIT, pale, [0, 1.65, z], null, [1.35, 0.14, 1.35]);
-      p.add(lathe([[0.9, 1.72], [0.0001, 2.3]], 4), pale, [0, 0, z], [0, Math.PI / 4, 0]);
-      if (FINE) p.add(ball(0.17, 8), pale, [0, 2.36, z]);
-    }
-    return p.build();
   });
 }
 

@@ -141,24 +141,9 @@ const put = (o: THREE.Object3D, x = 0, y = 0, z = 0, yaw = 0) => {
 
 const MODELS: Record<string, () => void> = {
   // ---- buildings and landmarks (yaw 0 looks at the street face)
-  gatehouse: () => {
-    big(30);
-    put(LM.gatehouseModel(), 0, 0, 0, Math.PI / 2);
-  },
-  castle: () => {
-    big(70);
-    const g = new THREE.Group();
-    g.add(LM.gatehouseModel(), LM.castleKeepModel());
-    [[0, 0, -6, -32, 46, 23, 29, 0], [1, -26, -9, -30, 26, 20, 24, 1.1], [2, 27, -10, -34, 24, 19, 22, 2.3]].forEach(([i, x, y, z, sx, sy, sz, yaw]) => {
-      const c = LM.cragModel(i, sx, sy, sz, yaw);
-      c.position.set(x, y, z);
-      g.add(c);
-    });
-    put(g, 0, 6, 0, Math.PI / 2);
-  },
   esplanade: () => {
     big(16);
-    put(LM.esplanadeWallModel(24), -3, 0.35, 0);
+    put(LM.heroesModel(), -4, 0, 0);
     put(LM.gunModel(), 2, 0, 0, Math.PI / 2);
     put(LM.postModel(5.5), 2, 0, 4);
   },
@@ -269,14 +254,6 @@ const MODELS: Record<string, () => void> = {
   ross: () => {
     big(12);
     put(LM2.rossFountainModel());
-  },
-  gallery: () => {
-    big(30);
-    put(LM2.galleryModel(15));
-  },
-  keep: () => {
-    big(60);
-    put(LM.castleKeepModel(), 0, -5, 20, Math.PI / 2);
   },
   tenements: () => {
     big(40);

@@ -137,34 +137,13 @@ export function kicker(sEnd: number, u: number, len: number, height: number, sig
 // =====================================================================
 // 0. Castle Esplanade: gatehouse, cannon (the launcher itself is the Big Boot, see Boot.ts)
 // =====================================================================
-/** `castle: false` leaves out the rock and keep behind the gatehouse (the long course builds its own). */
-export function castleEsplanade(opts: { castle?: boolean } = {}) {
-  const stone = M.stone(34, 46, 11, 4, 2);
-  const dark = M.stone(30, 34, 12, 2, 2);
-  // parapet walls along the esplanade
-  for (const side of [-1, 1]) {
-    const g = roadGroup(-28, side * 8.6, 0);
-    g.add(LM.esplanadeWallModel(48));
-    add(g);
-    staticBox(-28, side * 8.6, baseH(-28) + 0.6, 0.4, 1.2, 24);
-  }
-  // gatehouse across the top of the esplanade
-  const s0 = -50;
-  const g = roadGroup(s0, 0, 0);
-  g.position.y = baseH(s0) - 0.5;
-  g.add(LM.gatehouseModel());
-  hoist(g, saltireTex(), 3, 1.9, [0.05, 20, -1]);
-  // castle rock & keep looming behind
-  if (opts.castle !== false) {
-    const dark = LM.rocky(0x5a554d);
-    for (const [i, x, y, z, sx, sy, sz, yaw] of [[0, 0, -6, -32, 46, 23, 29, 0], [1, -26, -9, -30, 26, 20, 24, 1.1], [2, 27, -10, -34, 24, 19, 22, 2.3]]) {
-      const c = LM.cragModel(i, sx, sy, sz, yaw, dark);
-      c.position.set(x, y, z);
-      g.add(c);
-    }
-    g.add(LM.castleKeepModel());
-  }
-  floodlight(g, 0xffa860, 1.5, 15);
+export function castleEsplanade() {
+  // the walls and the gatehouse are drawn with the town (Town.ts); this is what stops you
+  for (const side of [-1, 1]) staticBox(-28, side * 8.9, baseH(-28) + 0.6, 0.4, 1.2, 24);
+  const s0 = -50, g = roadGroup(s0, 0, 0);
+  g.add(LM.heroesModel());
+  hoist(g, saltireTex(), 3, 1.9, [0.05, 16.4, -3]);
+  floodlight(g, 0xffa860, 1.5, 11);
   add(g);
   staticBox(s0, 0, baseH(s0) + 6, 15, 7, 2);
 

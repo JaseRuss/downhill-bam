@@ -301,7 +301,7 @@ export function farMaterial() {
           else if (look < 2.5) { stone = mix(vec3(0.36, 0.34, 0.30), vec3(0.24, 0.235, 0.225), tone) * mix(vec3(1.0), ash, 0.3); trim = vec3(0.30, 0.30, 0.29); }
           else if (look < 3.5) { stone = mix(vec3(0.60, 0.57, 0.50), vec3(0.52, 0.43, 0.31), step(0.7, tone)); trim = vec3(0.26, 0.23, 0.19); }
           else if (look < 4.5) { stone = mix(vec3(0.17, 0.152, 0.125), vec3(0.24, 0.21, 0.165), tone) * mix(rub, ash, 0.6); trim = vec3(0.24, 0.21, 0.165); }
-          else if (look < 5.5) { stone = mix(vec3(0.205, 0.178, 0.142), vec3(0.165, 0.150, 0.128), tone) * rub; trim = vec3(0.25, 0.22, 0.175); }
+          else if (look < 5.5) { stone = mix(vec3(0.262, 0.218, 0.160), vec3(0.205, 0.178, 0.142), tone) * rub; trim = vec3(0.29, 0.25, 0.19); }
           else if (look < 6.5) { stone = mix(vec3(0.24, 0.105, 0.062), vec3(0.20, 0.13, 0.085), tone) * mix(vec3(1.0), rub, 0.35); trim = vec3(0.34, 0.30, 0.24); }
           else { stone = vec3(0.17, 0.18, 0.18); trim = vec3(0.22, 0.23, 0.23); }
           // a century and a half of coal smoke, worst under the eaves

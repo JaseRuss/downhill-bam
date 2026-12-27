@@ -60,6 +60,9 @@ def light(c, name):
 def tidy(a):
     """Rub out the odd stray puff: a small round cloud on its own in the blue looks like a mistake."""
     from scipy import ndimage as ndi
+    # the picture goes all the way round: let each edge see past the join
+    w0, pad = a.shape[1], 800
+    a = np.concatenate([a[:, -pad:], a, a[:, :pad]], 1)
     q = 4
     c = a[::q, ::q]
     m = c[..., 0] / np.maximum(c[..., 2], 1e-6) > .62
@@ -91,7 +94,7 @@ def tidy(a):
             f = ndi.gaussian_filter(v * ww, s) / d
             t = np.clip(soft * 2.2, 0, 1)
             a[y0:y1, x0:x1, ch] = v * (1 - t) + f * t
-    return a
+    return a[:, pad:pad + w0]
 
 
 def main():

@@ -251,7 +251,7 @@ function gabled(pens: Pen[], k: Skin, st: Style, edges: Edge[], W: number[], lv:
     return;
   }
   const half = D / 2, rise = half * pitch, yr = ye + rise + 0.06, ov = o.ov;
-  const rl: P3 = [blx / 2, yr, blz / 2], rr: P3 = [brx / 2, yr, brz / 2];
+  const rl: P3 = [blx / 2, yr, blz / 2], rr: P3 = [(w + brx) / 2, yr, brz / 2];
   const yov = ye + 0.06 - ov * pitch * 0.35; // the slates kick out a little over the wallhead
   // front slope: a sprocket over the cornice, then up to the ridge
   p.poly(k.slates, [[0, yov, ov + 0.06], [w, yov, ov + 0.06], [w, ye + 0.06, 0], [0, ye + 0.06, 0]]);
@@ -266,8 +266,8 @@ function gabled(pens: Pen[], k: Skin, st: Style, edges: Edge[], W: number[], lv:
     p.poly(LEAD, [[rr[0], yr - 0.06, rr[2] - 0.13], [rl[0], yr - 0.06, rl[2] - 0.13], [rl[0], y, rl[2]], [rr[0], y, rr[2]]]);
   }
   // gable walls, seen wherever next door is lower, with a coped or stepped skew on each
-  p.poly(k.low, flip([0, ye - 0.01, 0], [0, ye + 0.06, 0], rl, [blx, ye - 0.05, blz]), 0.9);
-  p.poly(k.low, [[w, ye - 0.01, 0], [w, ye + 0.06, 0], rr, [brx, ye - 0.05, brz]], 0.9);
+  p.poly(k.low, [[0, ye - 0.01, 0], [0, ye + 0.06, 0], rl, [blx, ye - 0.05, blz]], 0.9);
+  p.poly(k.low, flip([w, ye - 0.01, 0], [w, ye + 0.06, 0], rr, [brx, ye - 0.05, brz]), 0.9);
   for (const [px, ridge, back, pen] of [[0, rl, [blx, blz], pens[3]], [w, rr, [brx, brz], pens[1]]] as const) {
     // in the plane of the party wall
     const lx = (x: number, z: number) => {

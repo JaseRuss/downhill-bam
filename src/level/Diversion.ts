@@ -22,6 +22,7 @@ import {
 import type { Look } from '../world/StreetMap';
 import { buildTown, rails, Reserved } from '../city/Town';
 import { academy, gallery } from '../city/Monuments';
+import { ESPLANADE, gatehouse } from '../city/Gatehouse';
 import { staticBox } from './Buildings';
 import * as SP from './SetPieces';
 import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
@@ -1228,6 +1229,7 @@ export function buildDiversion(tier: number): Level {
     },
     terraces: [{ side: 1, s0: tA, s1: tB, depth: 3.6, look: 'victoria', names: VIC_NAMES }],
     walls: [
+      ...ESPLANADE,
       { side: 1, s0: m.westport + 5, s1: Math.min(sTo, m.lothianbend + 12), h: 1.5, drop: 1 }, // under the crags
       { side: 1, s0: m.lothianbend + 12, s1: Math.min(sTo, m.princes - 1), h: 0.75, rail: 1.15, drop: 1, piers: 11, stone: 'buff' }, // St Cuthbert's
       { side: 1, s0: m.princes - 1, s1: Math.min(sTo, m.princes + 246), h: 0.32, rail: 1.15, drop: 2.4, stone: 'buff', mat: 'ashlar' }, // the gardens
@@ -1235,6 +1237,7 @@ export function buildDiversion(tier: number): Level {
     ],
     bare: ['THE MOUND', 'WAVERLEY BRIDGE'],
     also: (city) => {
+      gatehouse(city, -50);
       if (!on(m.princes + 240)) return;
       academy(city, m.princes + 247, m.princes + 264.5, 15.4);
       gallery(city, m.princes + 243, m.princes + 262, 50, 32.3);
@@ -1244,7 +1247,7 @@ export function buildDiversion(tier: number): Level {
   rails(-4, Math.min(Road.WALL_S1, Road.SEA_S0), [1]);
 
   // the Royal Mile end
-  SP.castleEsplanade({ castle: false });
+  SP.castleEsplanade();
   SP.whiskyPyramid(47, 1.0);
   SP.piperAndTartan(96);
   scaffold(66, 74, -6.7, 6);

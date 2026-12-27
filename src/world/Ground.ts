@@ -166,7 +166,7 @@ export class Ground {
   // ---------------------------------------------------------------- the route
   /** How far out from the centre line the route's own ground is drawn. */
   private limit(s: number, side: number) {
-    if (s < WALL_S0) return 30;
+    if (s < WALL_S0) return 9; // the esplanade, between its walls
     if (s > SEA_S0 && side > 0) return edge(s, side) + 0.4;
     const e = edge(s, side);
     for (const g of gaps()) if (g.side === side && s > g.a - 6 && s < g.b + 6) return e + MOUTH;
