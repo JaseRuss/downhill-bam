@@ -18,7 +18,7 @@ import { M, color, mapMat } from '../art/Materials';
 import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
 import { diggerModel, tramModel } from '../art/Motors';
 import { car as carModel, carLength, carWidth, CarKind } from '../art/Cars';
-import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
+import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox, torus, V3 } from '../art/Model';
 import * as Road from '../world/Road';
 import { LONG } from '../world/StreetMap';
 import { QUALITY } from '../core/Platform';
@@ -45,7 +45,8 @@ import * as LM2 from '../art/Landmarks2';
 import * as F from '../art/Fixtures';
 import { gardens } from './Gardens';
 import { Parts as MParts } from '../art/Model';
-import { battlements, sbox } from '../art/Architecture';
+import { battlements, cast, sbox, statue as figure } from '../art/Architecture';
+import { poseStand, reach } from '../art/Humanoid';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
 /**
@@ -1021,29 +1022,69 @@ function matchDay() {
 // =====================================================================
 function queenVictoria(s: number, u: number) {
   if (!on(s)) return;
-  const bronze = color(0x4e5d4a, 0.42, 0.7);
+  const bronze = M.bronze();
   const plinthH = 2.6;
-  // the Queen in bronze: a bell of skirts, a veil down her back, a wee crown, orb and sceptre
+  // the Queen in her robes of state: a full gown, a mantle off the shoulders with a train, orb and sceptre
   const fig = model('victoria', () => {
-    const p = new Parts();
-    const gold = M.gold();
-    const folds = (a: number, v: number) => 1 + 0.035 * Math.sin(a * 10) * (1 - v);
-    p.add(loft([{ t: -1.3, w: 0.76, d: [0.68, 0.9] }, { t: -1.1, w: 0.72, d: [0.64, 0.84] }, { t: -0.3, w: 0.42, d: [0.36, 0.44] }, { t: 0.0, w: 0.26, d: [0.2, 0.22] }], { seg: mq(24, 10), sub: 1, mod: folds }), bronze);
-    p.add(loft([{ t: -0.02, w: 0.25, d: [0.2, 0.2] }, { t: 0.3, w: 0.33, d: [0.25, 0.22] }, { t: 0.52, w: 0.36, d: [0.2, 0.2] }, { t: 0.62, w: 0.14, d: 0.12 }], { seg: mq(16, 8), sub: 1, cap: 'round' }), bronze);
-    for (const z of [1, -1]) p.add(pipe([[0, 0.5, z * 0.34], [0.1, 0.2, z * 0.4], [0.3, 0.14, z * 0.3]], [0.1, 0.085, 0.06], { curve: true, seg: mq(8, 5) }), bronze);
-    p.add(ball(0.16, mq(14, 8), 1.15), bronze, [0.02, 0.86, 0]);
-    p.add(ball(0.09, 8), bronze, [-0.13, 0.9, 0]);
-    p.add(loft([{ t: -0.2, w: 0.3, d: [0.02, 0.1] }, { t: 0.5, w: 0.24, d: [0.02, 0.1] }, { t: 0.98, w: 0.12, d: [0.02, 0.08] }], { seg: mq(10, 6), sub: 1, cap: 'round' }), bronze, [-0.18, 0, 0]);
-    p.add(lathe([[0.1, 1.0], [0.12, 1.04], [0.1, 1.12], [0.125, 1.17], [0.0001, 1.2]], mq(10, 6), { cap: 'none' }), gold, [0.02, 0, 0]);
-    p.add(mcyl(0.02, 0.02, 0.95, 6), bronze, [0.33, 0.42, 0.3], [0, 0, -0.18]);
-    p.add(ball(0.05, 8), gold, [0.415, 0.89, 0.3]);
-    p.add(ball(0.075, mq(10, 6)), gold, [0.33, 0.2, -0.3]);
-    p.add(rbox(0.018, 0.09, 0.018, 0.005), gold, [0.33, 0.31, -0.3]);
-    p.add(rbox(0.018, 0.018, 0.06, 0.005), gold, [0.33, 0.32, -0.3]);
-    return p.build();
+    const out = new THREE.Group(), H = 2.6, k = H / 1.75, foot = -H / 2, orb: V3 = [0, 0, 0], hand: V3 = [0, 0, 0];
+    const her = figure(cast(bronze, H - 0.16, { sex: 'f', hairStyle: 'bun', legs: 'trousers', top: 'long', build: 1.2 }), (r) => {
+      poseStand(r, 1);
+      reach(r, false, [0.42, 0.1, -0.36], [-0.2, -1, -0.7]);
+      reach(r, true, [0.46, 0.13, 0.16], [-0.3, -0.8, 0.8]);
+      r.head.rotation.set(0, 0.1, -0.05);
+      // where that's put her hands
+      r.root.updateMatrixWorld(true);
+      const palm = (el: THREE.Object3D, o: V3) => new THREE.Vector3(0, -0.345 * r.height / 1.75, 0).applyMatrix4(el.matrixWorld).toArray(o);
+      palm(r.elbowL, orb);
+      palm(r.elbowR, hand);
+    });
+    her.position.y = foot;
+    out.add(her);
+    const p = new Parts(), ang = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    // folds that deepen towards the hem, never quite evenly spaced
+    const drape = (n: number, amp: number, ph: number) => (a: number, v: number) => 1 + amp * (1 - v) ** 0.7 * (Math.sin(a * n + 1.3 * Math.sin(a * 3 + ph) + ph) + 0.35 * Math.sin(a * (n * 2 + 1) + v * 3));
+    p.add(loft([
+      { t: 0, w: 0.44, d: [0.4, 0.5] }, { t: 0.05, w: 0.445, d: [0.4, 0.5] }, { t: 0.3, w: 0.38, d: [0.33, 0.4] }, { t: 0.62, w: 0.3, d: [0.25, 0.3] },
+      { t: 0.86, w: 0.235, d: [0.19, 0.22] }, { t: 1.0, w: 0.18, d: [0.15, 0.15] }, { t: 1.08, w: 0.155, d: [0.135, 0.12] },
+    ], { seg: mq(110, 40), sub: 3, cap: ['flat', 'none'], mod: drape(17, 0.055, 0.4) }), bronze, [0, foot, 0], null, k);
+    // the pointed front of the bodice, and a belt of lace over it
+    p.add(loft([{ t: 1.03, w: 0.165, d: [0.15, 0.13] }, { t: 1.06, w: 0.172, d: [0.156, 0.135] }, { t: 1.09, w: 0.163, d: [0.146, 0.128] }], { seg: mq(40, 16), sub: 1, cap: 'none' }), bronze, [0, foot, 0], null, k);
+    // the mantle: open down the front, gathered at the shoulders, its train down over the back of the plinth
+    const open = (a: number) => Math.max(0, 1 - ang(a, 0) / 0.95) ** 1.5;
+    const m0 = drape(13, 0.07, 2.1);
+    p.add(loft([
+      { t: 0.015, w: 0.52, d: [0.42, 0.72], x: -0.07 }, { t: 0.1, w: 0.5, d: [0.4, 0.64], x: -0.07 }, { t: 0.5, w: 0.4, d: [0.3, 0.42], x: -0.05 }, { t: 0.95, w: 0.3, d: [0.22, 0.25], x: -0.035 },
+      { t: 1.25, w: 0.262, d: [0.17, 0.18], x: -0.025 }, { t: 1.4, w: 0.215, d: [0.125, 0.145], x: -0.02 }, { t: 1.47, w: 0.12, d: [0.08, 0.1], x: -0.02 },
+    ], { seg: mq(110, 40), sub: 3, cap: 'none', mod: (a, v) => m0(a, v) * (1 - open(a) * 0.62) }), bronze, [0, foot, 0], null, k);
+    // ermine round the collar
+    p.add(loft([{ t: 1.36, w: 0.235, d: [0.15, 0.165], x: -0.02 }, { t: 1.4, w: 0.225, d: [0.145, 0.16], x: -0.02 }, { t: 1.46, w: 0.15, d: [0.1, 0.12], x: -0.02 }, { t: 1.48, w: 0.105, d: [0.07, 0.09], x: -0.02 }], { seg: mq(60, 24), sub: 2, cap: 'none', mod: (a, v) => 1 + 0.03 * Math.sin(a * 23 + v * 6) }), bronze, [0, foot, 0], null, k);
+    her.updateMatrixWorld(true);
+    const top = new THREE.Box3().setFromObject(her).max.y;
+    // the wee crown, with its arches, on a veil that falls behind
+    p.add(loft([{ t: -0.62, w: 0.17, d: [0.02, 0.06], x: -0.2 }, { t: -0.3, w: 0.145, d: [0.02, 0.07], x: -0.15 }, { t: -0.1, w: 0.125, d: [0.06, 0.09], x: -0.05 }, { t: 0.02, w: 0.075, d: [0.08, 0.06], x: 0 }], { seg: mq(40, 16), sub: 2, cap: 'round', mod: drape(9, 0.06, 1) }), bronze, [0.0, top, 0]);
+    p.add(lathe([[0.066, 0], [0.076, 0.012], [0.076, 0.035], [0.07, 0.045]], mq(24, 12), { cap: 'none' }), bronze, [0.0, top + 0.01, 0]);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4, c = Math.cos(a) * 0.07, z = Math.sin(a) * 0.07;
+      p.add(pipe([[c, 0.04, z], [c * 0.9, 0.1, z * 0.9], [0, 0.115, 0], [-c * 0.9, 0.1, -z * 0.9], [-c, 0.04, -z]], 0.009, { curve: true, seg: mq(6, 4) }), bronze, [0, top, 0]);
+    }
+    p.add(ball(0.02, 8), bronze, [0, top + 0.135, 0]);
+    // the orb in her left hand and the sceptre in her right, wherever those have got to
+    orb[1] += foot + 0.115;
+    hand[1] += foot;
+    p.add(ball(0.095, mq(18, 10)), bronze, orb);
+    p.add(torus(0.096, 0.01, mq(24, 12), 6), bronze, orb, [Math.PI / 2, 0, 0]);
+    p.add(rbox(0.018, 0.12, 0.018, 0.005), bronze, [orb[0], orb[1] + 0.15, orb[2]]);
+    p.add(rbox(0.018, 0.018, 0.075, 0.005), bronze, [orb[0], orb[1] + 0.165, orb[2]]);
+    p.add(mcyl(0.017, 0.021, 1.35, 8), bronze, [hand[0], hand[1] + 0.25, hand[2]]);
+    for (const [y, r] of [[-0.42, 0.034], [0.3, 0.03], [0.9, 0.032]] as const) p.add(ball(r, 8, 0.6), bronze, [hand[0], hand[1] + y, hand[2]]);
+    p.add(ball(0.05, 10, 1.15), bronze, [hand[0], hand[1] + 0.96, hand[2]]);
+    p.add(rbox(0.016, 0.08, 0.016, 0.004), bronze, [hand[0], hand[1] + 1.05, hand[2]]);
+    p.add(rbox(0.016, 0.016, 0.055, 0.004), bronze, [hand[0], hand[1] + 1.055, hand[2]]);
+    p.build(out);
+    return out;
   });
   const statue = G.destruction.add(toWorld(s, u, plinthH + 1.3), theta(s), [0.6, 1.3, 0.6], {
-    visual: fig, density: 1100, release: 9999, points: 2500, label: 'Queen Victoria', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
+    visual: fig, density: 1100, release: 9999, points: 2500, label: 'Queen Victoria', sound: 'metal',
   });
   const pg = roadGroup(s, u, 0);
   pg.add(F.plinthModel(1.7, plinthH, 0xa89a94));
@@ -1051,6 +1092,14 @@ function queenVictoria(s: number, u: number) {
   plaque.position.set(0.8, 1.32, 0);
   plaque.rotation.y = Math.PI / 2;
   pg.add(plaque);
+  // the island she stands on: a ring of kerbs, paved inside
+  const isle = new Parts(), R = 2.15;
+  isle.add(lathe([[R - 0.16, 0.1], [R - 0.03, 0.1], [R, 0.07], [R + 0.02, -0.3]], mq(40, 20), { cap: 'none' }), M.surface('kerb'));
+  const top = new THREE.CircleGeometry(R - 0.14, mq(40, 20));
+  const tuv = top.getAttribute('uv') as THREE.BufferAttribute, tp = top.getAttribute('position');
+  for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tp.getX(i), tp.getY(i));
+  isle.add(top, M.surface('paving'), [0, 0.09, 0], [-Math.PI / 2, 0, 0]);
+  isle.build(pg);
   add(pg);
   const topple = once(() => {
     const dir = right(s).multiplyScalar(-Math.sign(u)).add(forward(s).multiplyScalar(0.6)).normalize();

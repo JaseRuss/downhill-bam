@@ -62,7 +62,7 @@ export function buildCastle(M: FarMesh) {
 
   // ==================================================================== the buildings
   // the palace: a battlemented north half, a slated south half, and the clock turret with the flagpole
-  const pal: P2[] = [[1190.3, 1435.5], [1210.8, 1436.4], [1207.8, 1456.1], [1190.3, 1454.4]];
+  const pal: P2[] = [[1190.3, 1433.5], [1211.0, 1433.8], [1207.8, 1456.1], [1190.3, 1454.4]];
   tower(pal, 108, 144.2, { y: 118, seed: 0.62 });
   const palS: P2[] = [[1187.4, 1415.8], [1206.2, 1417.7], [1210.4, 1422.5], [1211.4, 1436.2], [1187, 1435.6]];
   house(palS, [0, 0, 0, 2, 2], 104, 140.6, 145.4, 0.85, { y: 116, seed: 0.55 });

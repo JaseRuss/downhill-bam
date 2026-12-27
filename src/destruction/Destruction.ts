@@ -96,6 +96,18 @@ export class Part implements Entity {
   }
 }
 
+/** A broken bit of something: a block with its corners knocked about (stone and tar more than wood or glass). */
+function lump(h: THREE.Vector3, mat: THREE.Material) {
+  const g = new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2), k = mat.userData.grain ? 0.06 : mat.transparent ? 0.16 : 0.24, p = g.getAttribute('position') as THREE.BufferAttribute;
+  const off = Array.from({ length: 24 }, () => 1 - Math.random() * k);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0)) * 3;
+    p.setXYZ(i, x * off[c], y * off[c + 1], z * off[c + 2]);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 interface Debris {
   body: RAPIER.RigidBody;
   mesh: THREE.Object3D;
@@ -274,7 +286,7 @@ export class Destruction {
     );
     const mass = 8 * half.x * half.y * half.z * density;
     this.physics.register(col, { kind: 'debris', mass });
-    const box = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mesh = new THREE.Mesh(mat.userData.grain ? grained(box) : box, mat);
+    const box = lump(half, mat), mesh = new THREE.Mesh(mat.userData.grain ? grained(box) : box, mat);
     mesh.castShadow = half.x + half.y + half.z > 0.25;
     mesh.position.copy(pos);
     if (rot) mesh.quaternion.copy(rot);

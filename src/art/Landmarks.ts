@@ -25,7 +25,7 @@ export function heroesModel() {
   return model('heroes', () => {
     const g = new THREE.Group();
     // Wallace and Bruce in their niches, in bronze
-    const bronze = color(0x4d5a52, 0.5, 0.5);
+    const bronze = M.bronze();
     const wallace = statue(cast(bronze, 2.2, { beard: bronze, hairStyle: 'long', build: 1.2 }), (r) => {
       r.shoulderR.rotation.set(0.1, 0, 2.5);
       r.elbowR.rotation.z = 0.3;

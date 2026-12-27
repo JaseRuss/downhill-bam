@@ -3,6 +3,7 @@ import { barrelTex, tartanTex, TARTANS, stripeTex, jumperTex, withRelief } from 
 import { isDry } from '../season/Winter';
 import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
 import { skyReflection } from './Sky';
+import { BRONZE } from './Shade';
 
 const cache = new Map<string, THREE.Material>();
 /** Sawn wood. Whatever it's put on gets its texture laid along the grain (see `grained` in Model.ts). */
@@ -79,7 +80,10 @@ export const M = {
   asphalt: () => street('asphalt', 'tar', 'road', 0.9),
   pavement: () => street('paving', 'pave', 'pave', 0.8),
   kerb: () => street('kerb', 'pave', 'pave', 0.8),
-  cobbleChunk: () => m('cobchunk', () => new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.8 })),
+  /** Setts dug out of the road: basalt and granite, no two quite alike. */
+  cobbleChunk: (i = 0) => color([0x66625e, 0x57585c, 0x75695f, 0x4b4c50][i & 3], 0.8),
+  /** Lumps of tarmac, with the paler stone that was under it. */
+  tarChunk: (i = 0) => color([0x35363a, 0x3f4043, 0x2f3033, 0x7d7466][i & 3], 0.95),
   slate: () => m('slate', () => surfaceMat('slate', { uv: 5 })),
   wood: (hue = 28, light = 30, seed = 5) =>
     m(`wood${hue}_${light}`, () => timber(new THREE.Color().setHSL(((hue % 360) + 4) / 360, 0.3, (light + 4) / 100, THREE.SRGBColorSpace))),
@@ -93,6 +97,8 @@ export const M = {
   both: (hex: number, rough = 0.8, metal = 0) => m(`both_${hex}_${rough}_${metal}`, () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide })),
   metal: () => color(0x2a2c30, 0.45, 0.7),
   steel: () => color(0x9aa3ad, 0.35, 0.8),
+  /** Statues: the colour is worked out in the shader (see BRONZE in Shade.ts). */
+  bronze: () => color(0x808080, 0.42, BRONZE),
   gold: () => color(0xd8a93a, 0.3, 0.9),
   red: () => color(0xc4161c, 0.45, 0.1),
   white: () => color(0xf2efe8, 0.7),

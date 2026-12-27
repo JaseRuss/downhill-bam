@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { QUALITY } from '../core/Platform';
 import { envReady } from './Materials';
 import { isDry } from '../season/Winter';
-import { shade, shadeKey } from './Shade';
+import { BRONZE, shade, shadeKey } from './Shade';
 
 /**
  * Modelling toolkit. Shapes are lofted, lathed, swept and extruded rather than stacked from boxes,
@@ -393,7 +393,7 @@ export function copyMat<T extends THREE.Material>(m: T): T {
  * vertices, stored as one byte per channel with a gamma of 2 so dark cloth keeps its shading.
  */
 export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSide, snap = true, dry = isDry()) {
-  const r = snap ? nearest(ROUGH, rough) : rough, m = snap ? nearest(METAL, metal) : metal;
+  const r = snap ? nearest(ROUGH, rough) : rough, m = metal === BRONZE ? metal : snap ? nearest(METAL, metal) : metal;
   const key = `${r}|${m}|${side}|${dry}`;
   let mat = vcCache.get(key);
   if (!mat) {

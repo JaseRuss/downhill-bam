@@ -108,14 +108,14 @@ export const STYLES: Record<Look, Style> = {
     width: [7, 11], floors: [3, 4], fh: [3.1, 3.5], gf: [4, 4.5], bay: [2.2, 2.7], win: [1.0, 1.15], winH: [2.0, 2.25],
     wall: { rubble: 5, ashlar: 4 }, stone: { blonde: 4, buff: 3, honey: 1.5, grey: 1.4 },
     panes: { '1x1': 6, '2x1': 2 }, roof: { gablets: 5, gable: 2.6, along: 2 }, crow: 0.7, dormers: 0.7, bays: 0.18, quoins: 0.4, strings: 0.9, balcony: 0, cornice: 'plain',
-    ground: { shops: 9, arches: 1.4 }, names: ['VINYL FRONTIER', 'THE CROOKED CLOSE', 'INK & THISTLE TATTOO', 'BEADS & BOBS', 'STEPS TO NOWHERE', 'THE BACON SARNIE', 'GOTH IN SIXTY SECONDS', 'JUNK & DISORDERLY'], shopPaint: BRIGHT, faces: ['fat', 'condensed', 'script', 'poster', 'serif'], turret: 0.75,
+    ground: { shops: 9, arches: 1.4 }, names: ['VINYL FRONTIER', 'THE CROOKED CLOSE', 'INK & THISTLE TATTOO', 'BEADS & BOBS', 'STEPS TO NOWHERE', 'THE BACON SARNIE', 'GOTH IN SIXTY SECONDS', 'JUNK & DISORDERLY', 'LORD OF THE FRINGE', 'THE WRITERS’ BLOCK', 'HAIR TODAY', 'CAFÉ OF LAST RESORT', 'OLD MAPS, NEW PRICES', 'THE SPIRAL STAIR BAR'], shopPaint: BRIGHT, faces: ['fat', 'condensed', 'script', 'poster', 'serif'], turret: 0.75,
   },
   // George IV Bridge, the North and South Bridges, Bank Street
   bridges: {
     width: [9, 14], floors: [3, 5], fh: [3.1, 3.5], gf: [4.2, 4.7], bay: [2.5, 3.0], win: [1.12, 1.28], winH: [2.05, 2.35],
     wall: { ashlar: 9, rubble: 1 }, stone: { grey: 3, buff: 3, blonde: 2, greyer: 2, soot: 0.8 },
     panes: { '3x2': 3, '1x1': 4, '2x1': 1.5 }, roof: { along: 4, mansard: 2, flat: 2, gablets: 1 }, crow: 0.05, dormers: 0.7, bays: 0, quoins: 0.3, strings: 0.8, balcony: 0, cornice: 'heavy',
-    ground: { shops: 8, arches: 2, pub: 1 }, names: ["THE ELEPHANT'S OFFICE", "BOBBY'S BONES", 'FRANKENSTEIN & CO', 'OVERDUE BOOKS', 'THE PEAR TREE-ISH', 'KEBAB MAHAL-ISH', 'STUDENT DEBT CAFÉ', 'CAPS, GOWNS & REGRETS'], shopPaint: [...TRAD, ...HIGH], faces: ['roman', 'serif', 'condensed', 'deco'], turret: 0.3,
+    ground: { shops: 8, arches: 2, pub: 1 }, names: ["THE ELEPHANT'S OFFICE", "BOBBY'S BONES", 'FRANKENSTEIN & CO', 'OVERDUE BOOKS', 'THE PEAR TREE-ISH', 'KEBAB MAHAL-ISH', 'STUDENT DEBT CAFÉ', 'CAPS, GOWNS & REGRETS', 'THE BRIDGE INN-BETWEEN', 'PIE IN THE SKY BISTRO', 'SECOND-HAND SECONDS', 'FIRST CLASS STAMPS', 'THE DOWN & UNDER BAR', 'PHONE CASES, PROBABLY'], shopPaint: [...TRAD, ...HIGH], faces: ['roman', 'serif', 'condensed', 'deco'], turret: 0.3,
   },
   // Victoria Street and the West Bow: every shop a different colour
   victoria: {
@@ -128,7 +128,7 @@ export const STYLES: Record<Look, Style> = {
     width: [6.5, 11], floors: [3, 4], fh: [2.75, 3.05], gf: [3.6, 4.0], bay: [2.1, 2.6], win: [1.0, 1.12], winH: [1.65, 1.85],
     wall: { rubble: 5, harl: 3, ashlar: 2 }, stone: { grey: 3, buff: 2.4, greyer: 1.6, blonde: 1.4 }, harl: { white: 3, cream: 3, ochre: 1, buff: 1.6, grey: 1 },
     panes: { '3x2': 6, '1x1': 1.4 }, roof: { along: 5, gablets: 2, gable: 2 }, crow: 0.4, dormers: 0.65, bays: 0, quoins: 0.35, strings: 0.2, balcony: 0, cornice: 'plain',
-    ground: { pub: 6, shops: 3 }, names: ['THE LAST DROP', 'THE WHITE HART INN', 'THE BEEHIVE INN', "MAGGIE DICKSON'S", 'THE BLACK BULL', "FIDDLER'S ARMS", 'THE BOW BAR', 'GRASSMARKET GRILL'], shopPaint: ['#14181c', '#5a1218', '#12352a', '#152544', '#6b1f12', '#1d1d1f'], faces: ['roman', 'serif', 'fat', 'western'], turret: 0.2,
+    ground: { pub: 6, shops: 3 }, names: ['THE LAST DROP', 'THE WHITE HART INN', 'THE BEEHIVE INN', "MAGGIE DICKSON'S", 'THE BLACK BULL', "FIDDLER'S ARMS", 'THE BOW BAR', 'GRASSMARKET GRILL', 'THE COVENANTER’S ARMS', 'OINK, ALLEGEDLY', 'THE HALF HANGIT INN', 'ARMSTRONG’S OLD CLOTHES', 'MARKET DAY CAFÉ', 'THE CATTLE PEN BAR'], shopPaint: ['#14181c', '#5a1218', '#12352a', '#152544', '#6b1f12', '#1d1d1f'], faces: ['roman', 'serif', 'fat', 'western'], turret: 0.2,
   },
   // the back of the castle: yards, garages and flats
   ksr: {
@@ -141,7 +141,7 @@ export const STYLES: Record<Look, Style> = {
     width: [9, 13], floors: [3, 4], fh: [3.1, 3.5], gf: [4.0, 4.6], bay: [2.5, 3.0], win: [1.1, 1.25], winH: [2.0, 2.25],
     wall: { ashlar: 7, rubble: 2 }, stone: { buff: 3, blonde: 3, red: 1.4, grey: 2 },
     panes: { '1x1': 6, '2x1': 2 }, roof: { along: 4, mansard: 2, gablets: 1.5 }, crow: 0.1, dormers: 0.6, bays: 0.4, quoins: 0.2, strings: 0.8, balcony: 0, cornice: 'heavy',
-    ground: { shops: 8, pub: 2 }, names: ['LOTHIAN ROAD CHIPPY', 'THE TRAVERSE BAR', 'THE SHAKESPEARE', 'USHER BY NAME', 'FILM HOOSE', 'BURLESQUE & CHIPS'], shopPaint: [...LEITH, '#151515'], faces: ['condensed', 'poster', 'fat', 'deco'], turret: 0.4,
+    ground: { shops: 8, pub: 2 }, names: ['LOTHIAN ROAD CHIPPY', 'THE TRAVERSE BAR', 'THE SHAKESPEARE', 'USHER BY NAME', 'FILM HOOSE', 'BURLESQUE & CHIPS', 'THE INTERVAL BAR', 'CURTAIN UP CARPETS', 'ICE CREAM, AYE', 'THE STAGE DOOR INN', 'LATE NIGHT NOODLES', 'TICKETS (SOLD OUT)'], shopPaint: [...LEITH, '#151515'], faces: ['condensed', 'poster', 'fat', 'deco'], turret: 0.4,
   },
   // a jumble: Victorian palaces between 1960s concrete
   princes: {
@@ -154,13 +154,13 @@ export const STYLES: Record<Look, Style> = {
     width: [8.5, 12], floors: [2, 3], fh: [3.2, 3.7], gf: [4.0, 4.4], bay: [2.6, 3.1], win: [1.15, 1.28], winH: [2.1, 2.45],
     wall: { ashlar: 9 }, stone: { grey: 3, buff: 3, blonde: 2, greyer: 1.4 },
     panes: { '3x2': 7, '1x1': 1.4 }, roof: { along: 6, flat: 1.2, mansard: 0.8 }, crow: 0, dormers: 0.5, bays: 0.08, quoins: 0, strings: 0.9, balcony: 0.4, cornice: 'heavy',
-    ground: { house: 6, shops: 3 }, names: ['THE OYSTER BRAGGARTS', 'NEW TOWN, OLD MONEY', 'SOLICITORS & SONS', 'THE GEORGIAN MOUSE', 'WINE NOT', 'PILATES OF THE CARIBBEAN'], shopPaint: ['#1a2336', '#20352b', '#151515', '#d9d4c7', '#4a1018'], faces: ['deco', 'serif', 'roman'],
+    ground: { house: 6, shops: 3 }, names: ['THE OYSTER BRAGGARTS', 'NEW TOWN, OLD MONEY', 'SOLICITORS & SONS', 'THE GEORGIAN MOUSE', 'WINE NOT', 'PILATES OF THE CARIBBEAN', 'THE GOOD SPOON', 'CHAMBERS & POTTS', 'A CLARET JUG', 'THE LETTING AGENT’S AGENT', 'CASHMERE & SONS', 'THE SECOND FLOOR CLUB'], shopPaint: ['#1a2336', '#20352b', '#151515', '#d9d4c7', '#4a1018'], faces: ['deco', 'serif', 'roman'],
   },
   leithst: {
     width: [11, 17], floors: [4, 5], fh: [3.1, 3.5], gf: [4.4, 5.0], bay: [2.8, 3.4], win: [1.4, 1.9], winH: [1.9, 2.3],
     wall: { ashlar: 7, harl: 2 }, stone: { pale: 4, blonde: 3, buff: 2 }, harl: { white: 2, grey: 2 },
     panes: { '1x1': 5 }, roof: { modern: 6, flat: 2, along: 1 }, crow: 0, dormers: 0.3, bays: 0, quoins: 0, strings: 0.8, balcony: 0, cornice: 'plain',
-    ground: { shops: 10 }, names: ['ST JAMES HALF', 'OMNI-NOT', 'THE CONDUCTOR’S ELBOW', 'BURGER, BUT DEAR', 'GYM (EMPTY)', 'BAO WOW'], shopPaint: HIGH, faces: ['poster', 'deco', 'condensed'],
+    ground: { shops: 10 }, names: ['ST JAMES HALF', 'OMNI-NOT', 'THE CONDUCTOR’S ELBOW', 'BURGER, BUT DEAR', 'GYM (EMPTY)', 'BAO WOW', 'THE PLAYHOUSE INN', 'ESCALATOR (OUT OF ORDER)', 'NOODLE ROOF', 'SPECS IN THE CITY', 'THE GLASS ELEVENSES', 'GREENSIDE GRILL'], shopPaint: HIGH, faces: ['poster', 'deco', 'condensed'],
   },
   // four-storey tenements with canted bays
   leith: {
@@ -173,13 +173,13 @@ export const STYLES: Record<Look, Style> = {
     width: [8.5, 13], floors: [2, 3], fh: [3.0, 3.3], gf: [3.7, 4.1], bay: [2.4, 3.0], win: [1.05, 1.2], winH: [1.8, 2.05],
     wall: { ashlar: 4, rubble: 4, harl: 2 }, stone: { grey: 3, buff: 3, greyer: 2, red: 1.4 }, harl: { white: 2, buff: 1, grey: 2 },
     panes: { '1x1': 6, '2x1': 2 }, roof: { along: 9, gablets: 1, flat: 0.8 }, crow: 0.05, dormers: 0.3, bays: 0.25, quoins: 0.2, strings: 0.5, balcony: 0, cornice: 'plain',
-    ground: { shops: 8, pub: 1.6, house: 1.6 }, names: ['THE PERSEVERANCE BAR', 'DOCKERS’ DOUGHNUTS', 'JUNCTION BOXES', 'LEITH CARPETS (CLOSING DOWN SINCE 1987)', 'GREGGS-ISH', 'CASH FOR TAT', 'SHORE THING', 'THE WEE CHANDLER'], shopPaint: LEITH, faces: ['condensed', 'poster', 'fat'], turret: 0.35,
+    ground: { shops: 8, pub: 1.6, house: 1.6 }, names: ['THE PERSEVERANCE BAR', 'DOCKERS’ DOUGHNUTS', 'JUNCTION BOXES', 'LEITH CARPETS (CLOSING DOWN SINCE 1987)', 'GREGGS-ISH', 'CASH FOR TAT', 'SHORE THING', 'THE WEE CHANDLER', 'CENTRAL BAR NONE', 'KIRKGATE KEBABS', 'THE FOOT OF THE WOK', 'NEWSAGENT & OLDSAGENT', 'THE BANANA FLAT WHITE', 'ROPES, KNOTS & YARNS', 'LEITH LOAF', 'THE VOLUNTEER’S ARMS'], shopPaint: LEITH, faces: ['condensed', 'poster', 'fat'], turret: 0.35,
   },
   // white harl, painted margins and red pantiles
   newhaven: {
     width: [6.5, 10], floors: [1, 2], fh: [2.6, 2.9], gf: [3.0, 3.4], bay: [2.3, 2.9], win: [0.98, 1.1], winH: [1.45, 1.65],
     wall: { harl: 7, rubble: 3 }, stone: { grey: 2, buff: 3, blonde: 1 }, harl: { white: 5, cream: 3, ochre: 0.7, sage: 0.6, lemon: 0.8 },
     panes: { '3x2': 3, '2x2': 1, '1x1': 3 }, roof: { along: 7, gable: 2 }, crow: 0.45, dormers: 0.35, bays: 0, quoins: 0.3, strings: 0.05, balcony: 0, cornice: 'eaves',
-    ground: { house: 6, shops: 2.4, pub: 1.6 }, names: ['NEWHAVEN FISH MARKET', 'THE OLD CHAIN PIER', 'STARBANK INN', 'HARBOUR CHIPPY', 'CREEL LIFE', 'GULLS JUST WANNA HAVE FUN'], shopPaint: SEASIDE, faces: ['condensed', 'serif', 'fat'], roofing: 'pantile',
+    ground: { house: 6, shops: 2.4, pub: 1.6 }, names: ['NEWHAVEN FISH MARKET', 'THE OLD CHAIN PIER', 'STARBANK INN', 'HARBOUR CHIPPY', 'CREEL LIFE', 'GULLS JUST WANNA HAVE FUN', 'THE PEACOCK-ISH INN', 'FISHWIVES & CO', 'THE LIGHTHOUSE KEEPER’S LUNCH', 'BUOYS & GILLS', 'COD ALMIGHTY', 'THE LOOKOUT CAFÉ'], shopPaint: SEASIDE, faces: ['condensed', 'serif', 'fat'], roofing: 'pantile',
   },
 };

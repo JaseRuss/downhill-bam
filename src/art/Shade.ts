@@ -288,6 +288,19 @@ const MAPS = /* glsl */ `
   diffuseColor.rgb *= 1.0 + vec3(0.05, 0.0, -0.07) * (w1.g - 0.5 + w2.b - 0.5) * 2.0;
 }
 #endif
+#ifdef BRONZE
+{
+  // the shape's own shading, off a base colour of mid grey
+  float sh = clamp(diffuseColor.g / 0.2159, 0.25, 1.3), up = inverseTransformDirection(normal, viewMatrix).y;
+  float a1 = texture2D(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y * 0.22) * 0.83).r, a2 = texture2D(uNoise, vec2(vWinP.z - vWinP.x, vWinP.y) * 0.47 + 0.3).g;
+  // rain settles on the shoulders and runs down from there in streaks
+  float a3 = texture2D(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y * 0.3) * 2.9 + 0.6).b;
+  float green = 0.72 * smoothstep(0.5, 0.95, a1 * 0.46 + a2 * 0.22 + a3 * 0.3 + 0.36 * max(up, 0.0) - 0.1 * (1.0 - sh));
+  diffuseColor.rgb = mix(vec3(0.062, 0.047, 0.033), vec3(0.112, 0.168, 0.135), green) * mix(0.5, 1.0, sh) * (0.86 + 0.28 * a3);
+  roughnessFactor = mix(0.44, 0.8, green);
+  metalnessFactor = mix(0.6, 0.12, green);
+}
+#endif
 #ifdef GROUND
 {
   float gx = vRoad.x, gy = vRoad.y, gd = vRoad.z, ge = vRoad.w;
@@ -413,12 +426,16 @@ float vDirectionalShadowCoordNear() {
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
+/** Anything exactly this metallic is bronze that's stood out in the rain: brown-black, gone green where it's wet. */
+export const BRONZE = 0.58;
+const bronzed = (m: any) => m.metalness === BRONZE;
+
 /** What sort of ground a material is, if any. */
 const ground = (m: any) => m.userData.ground as 'setts' | 'tar' | 'pave' | undefined;
 const weathered = (m: any): number => m.userData.weather ?? (m.userData.surface ? 0.42 : 0);
 
 /** What makes one shader different from another. */
-export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}${m.userData.fill ? 'f' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
+export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}${m.userData.tinted ? 't' : ''}${m.userData.fill ? 'f' : ''}${bronzed(m) ? 'b' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
 
 /** Extend a shader that's about to be compiled for `m`. */
 export function shade(m: THREE.Material, sh: Shader) {
@@ -430,6 +447,7 @@ export function shade(m: THREE.Material, sh: Shader) {
   const g = ground(m), w = weathered(m);
   if (m.userData.tinted) defs.push('TINTED');
   if (m.userData.fill) defs.push('FILL');
+  if (bronzed(m)) defs.push('BRONZE');
   if (g) defs.push('GROUND');
   if (g === 'setts' || g === 'tar') defs.push('GROUND_ROAD');
   if (g === 'tar') defs.push('GROUND_TAR');

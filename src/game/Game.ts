@@ -860,7 +860,13 @@ export class Game {
       if (o.userData.unseen) o.visible = false;
     };
     for (const p of G.destruction.parts) if (p.state !== 'gone') { vis(p.mesh); hid(p.mesh, Math.max(p.half.x, p.half.y, p.half.z) + 1); }
-    for (const t of G.crowd.tourists) { vis(t.mesh); hid(t.mesh, 2.2); }
+    for (const t of G.crowd.tourists) {
+      vis(t.mesh);
+      hid(t.mesh, 2.2);
+      // nobody's face through the lens
+      const p = t.mesh.position, dx = p.x - c.x, dz = p.z - c.z;
+      if (dx * dx + dz * dz < 1.7 && c.y - p.y < 2.6) t.mesh.visible = false;
+    }
     for (const f of G.crowd.flocks) for (const b of f.birds) { vis(b.mesh); hid(b.mesh, 1.5); if (b.mesh.visible) b.lod(c); }
   }
 

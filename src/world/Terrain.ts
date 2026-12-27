@@ -4,7 +4,7 @@ import { G } from '../ctx';
 import { M } from '../art/Materials';
 import { allLamps, falloff, Lamp, onLampOut } from '../season/Lamps';
 import { Ground } from './Ground';
-import { RAMP, S_MAX, S_MIN, curvature, flat, groundBase, halfRoad, kerbAt, overSea, profile, toRoad } from './Road';
+import { RAMP, S_MAX, S_MIN, curvature, flat, groundBase, halfRoad, kerbAt, overSea, profile, surface, toRoad } from './Road';
 
 const DS = 0.5;
 const CHUNK_ROWS = 40;
@@ -189,12 +189,14 @@ export class Terrain implements Entity {
     this.look.dig(i0, i1);
     if (spawnCobbles && G.destruction) {
       const n = Math.min(14, Math.round(radius * 4));
-      const y = this.heightAt(x, z);
+      const y = this.heightAt(x, z), setts = surface(s) === 'setts';
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, rr = Math.random() * radius * 0.7;
         const pos = new THREE.Vector3(x + Math.cos(a) * rr, y + 0.4, z + Math.sin(a) * rr);
         const vel = new THREE.Vector3(Math.cos(a) * (2 + Math.random() * 3), 4 + Math.random() * 5, Math.sin(a) * (2 + Math.random() * 3));
-        G.destruction.spawnDebris(pos, new THREE.Vector3(0.11, 0.07, 0.09), M.cobbleChunk(), vel, 2600);
+        const z0 = 0.75 + Math.random() * 0.75;
+        if (setts) G.destruction.spawnDebris(pos, new THREE.Vector3(0.11, 0.07, 0.09), M.cobbleChunk(k), vel, 2600);
+        else G.destruction.spawnDebris(pos, new THREE.Vector3(0.14 * z0, 0.055, 0.11 * z0), M.tarChunk(k), vel, 2300);
       }
       G.fx.dust(new THREE.Vector3(x, y + 0.3, z), radius * 1.2, 0x8a7f72);
       G.sfx.crunch(Math.min(1, radius / 3));

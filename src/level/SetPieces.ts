@@ -403,7 +403,7 @@ export function stGiles() {
 // 3b. Adam Smith, father of economics, on his plinth in Parliament Square
 // =====================================================================
 export function adamSmith(s: number, u: number) {
-  const bronze = color(0x55684f, 0.42, 0.7);
+  const bronze = M.bronze();
   const plinthH = 2.4;
   // the figure: a 2.4 m bronze in coat, breeches and an academic gown, lecturing, book under his arm
   const rig = buildHuman(cast(bronze, 2.4, { top: 'coat', legs: 'trousers', smart: true, hairStyle: 'short', build: 1.1 }));
@@ -435,7 +435,7 @@ export function adamSmith(s: number, u: number) {
   // face the street
   const yaw = theta(s); // figure +X points towards -u (the street)
   const statue = G.destruction.add(toWorld(s, u, plinthH + 1.2), yaw, [0.45, 1.2, 0.45], {
-    visual: fig, density: 1100, release: 9999, points: 2000, label: 'Adam Smith', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
+    visual: fig, density: 1100, release: 9999, points: 2000, label: 'Adam Smith', sound: 'metal',
   });
   const cone = hatCone(toWorld(s, u, plinthH + 2.4 + 0.21));
 

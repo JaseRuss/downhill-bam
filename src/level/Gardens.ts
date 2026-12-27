@@ -512,7 +512,7 @@ function worthy(s: number, u: number, marble: boolean, h: number, beard: boolean
 
 /** The Royal Scots Greys: a trooper on his horse, on top of a rock. */
 function greys(s: number, u: number) {
-  const at = toWorld(s, u, 0), base = baseH(s), foot = landAt(at.x, at.z), bronze = color(0x3f4034, 0.45, 0.6), p = new Parts(), rock = M.surface('crag', { tint: new THREE.Color(2.1, 2, 1.85), uv: 5 });
+  const at = toWorld(s, u, 0), base = baseH(s), foot = landAt(at.x, at.z), bronze = M.bronze(), p = new Parts(), rock = M.surface('crag', { tint: new THREE.Color(2.1, 2, 1.85), uv: 5 });
   const craggy = (a: number, v: number) => 1 + 0.07 * Math.sin(a * 5 + v * 9) + 0.05 * Math.sin(a * 11 - v * 17);
   p.add(loft([{ t: foot - 0.5 - base, w: 2.6, d: 1.9 }, { t: 0.4, w: 2.2, d: 1.5 }, { t: 1.6, w: 1.75, d: 1.05 }, { t: 2.4, w: 1.5, d: 0.75 }], { seg: 11, n: 3.4, cap: 'none', crease: 14, mod: craggy, uv: [14, 4] }), rock);
   const lid = new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * TAU, c = Math.cos(a), t = Math.sin(a), k = (Math.abs(c) ** 3.4 + Math.abs(t) ** 3.4) ** (-1 / 3.4) * craggy(a, 1); return new THREE.Vector2(c * 0.75 * k, t * 1.5 * k); })));
