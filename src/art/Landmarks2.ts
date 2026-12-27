@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M, color, mapMat } from './Materials';
 import { ball, crease, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, torus, V3, Ring } from './Model';
 import {
@@ -7,6 +8,7 @@ import {
 import { clockTex, rng, saltireTex } from './Textures';
 import { XMAS } from '../season/Season';
 import { dry } from '../season/Winter';
+import { passengers, SEAT_W, SEATS } from './Interiors';
 
 /**
  * More landmarks: the Mercat Cross, the Tron, the Tolbooth, Holyrood, the market stalls, and the
@@ -509,42 +511,121 @@ export function walnutWhipModel() {
   });
 }
 
-/** The big wheel, radius `R`, turning about its local Y axis. */
+/** How many cabins the big wheel carries, and how far out from the hub they hang. */
+const CABINS = 16, HUNG = 1.35;
+/** The big wheel, radius `R`, turning about its local Y axis. Its cabins are separate: see `wheelCabins`. */
 export function bigWheelModel(R: number) {
   return model(`wheel|${R}`, () => {
-    const p = new Parts();
+    const p = new Parts(), I = R - HUNG;
     const white = color(0xf2efe8, 0.4, 0.5), steel = M.steel(), flat: V3 = [HALF, 0, 0];
     for (const y of [-0.5, 0.5]) {
-      p.add(torus(R, 0.13, q(56, 28), 6), white, [0, y, 0], flat);
-      p.add(torus(R * 0.9, 0.08, q(56, 28), 5), white, [0, y, 0], flat);
-      p.add(torus(R * 0.45, 0.06, q(32, 16), 5), white, [0, y * 0.8, 0], flat);
+      p.add(torus(R, 0.11, q(64, 32), 6), white, [0, y, 0], flat);
+      p.add(torus(I, 0.07, q(56, 32), 5), white, [0, y, 0], flat);
+      p.add(torus(R * 0.45, 0.05, q(32, 16), 5), white, [0, y * 0.8, 0], flat);
     }
-    const N = 16;
+    const N = CABINS, step = (Math.PI * 2) / N;
+    const at = (a: number, r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), a2 = a + Math.PI / N;
+      const a = i * step, a2 = a + step / 2;
       for (const y of [-1, 1]) {
-        // spokes fan out from the hub flanges to the two rims, laced to the next one
-        p.add(pipe([[c * 0.6, y * 0.65, s * 0.6], [c * R, y * 0.5, s * R]], 0.045, { seg: 4 }), white);
-        p.add(pipe([[c * R * 0.9, y * 0.5, s * R * 0.9], [Math.cos(a2) * R, y * 0.5, Math.sin(a2) * R]], 0.035, { seg: 4 }), white);
+        // spokes fan out from the hub flanges to the two rims, and a zigzag ties the inner rim to the outer
+        p.add(pipe([at(a, 0.6, y * 0.65), at(a, R, y * 0.5)], 0.04, { seg: 5 }), white);
+        p.add(pipe([at(a, I, y * 0.5), at(a2, R, y * 0.5), at(a + step, I, y * 0.5)], 0.03, { seg: 4 }), white);
+        p.add(cyl(0.12, 0.12, 0.07, q(12, 8)), steel, at(a, I, y * 0.53));
       }
-      p.add(pipe([[c * R, -0.5, s * R], [c * R, 0.5, s * R]], 0.05, { seg: 4 }), white);
-      if (FINE) p.add(pipe([[c * R * 0.9, -0.5, s * R * 0.9], [Math.cos(a2) * R * 0.9, 0.5, Math.sin(a2) * R * 0.9]], 0.03, { seg: 4 }), white);
-      // a gondola: a rounded capsule with a band of glass
-      const pod = new Parts();
-      pod.add(rbox(1.2, 1.0, 1.15, 0.3, FINE ? 2 : 1), color(i % 2 ? 0xc4161c : 0x1b4f9c, 0.4));
-      pod.add(rbox(1.22, 0.36, 1.17, 0.12, 1), color(0x1d2630, 0.1, 0.6), [0, 0, 0]);
-      pod.add(rbox(1.26, 0.08, 1.2, 0.03, 1), white, [0, 0, 0], null, [1, 1, 1]);
-      p.sub(pod, [c * (R + 0.1), 0, s * (R + 0.1)], [0, -a, 0]);
+      // across from rim to rim, halfway between the cabins, and the pin each cabin swings on
+      p.add(pipe([at(a2, R, -0.5), at(a2, R, 0.5)], 0.045, { seg: 5 }), white);
+      p.add(pipe([at(a, I, -0.55), at(a, I, 0.55)], 0.035, { seg: 6 }), steel);
     }
-    p.add(lathe([[0.3, -1.0], [0.75, -0.7], [0.75, -0.55], [0.45, -0.4], [0.45, 0.4], [0.75, 0.55], [0.75, 0.7], [0.3, 1.0], [0.0001, 1.02]], q(18, 10), { cap: 'none' }), steel);
-    const bulb = M.emissive(0xffe08a, 2), nb = FINE ? 48 : 24;
-    for (let i = 0; i < nb; i++) {
-      const a = (i / nb) * Math.PI * 2;
-      p.add(OCTA, bulb, [Math.cos(a) * (R + 0.2), i % 2 ? 0.5 : -0.5, Math.sin(a) * (R + 0.2)], null, 0.14);
+    p.add(lathe([[0.3, -1.0], [0.75, -0.7], [0.75, -0.55], [0.45, -0.4], [0.45, 0.4], [0.75, 0.55], [0.75, 0.7], [0.3, 1.0], [0.0001, 1.02]], q(24, 12), { cap: 'none' }), steel);
+    for (let i = 0; i < 12; i++) for (const y of [-0.78, 0.78]) p.add(cyl(0.035, 0.035, 0.08, 6), steel, [Math.cos(i / 12 * Math.PI * 2) * 0.6, y, Math.sin(i / 12 * Math.PI * 2) * 0.6]);
+    if (!XMAS) {
+      // cream bulbs round both rims (at Christmas there are a great many more: see Rides.ts)
+      const bulb = color(0xfff0cc, 0.25), nb = FINE ? 96 : 48;
+      for (let i = 0; i < nb; i++) for (const y of [-0.6, 0.6]) p.add(ball(0.055, FINE ? 7 : 5), bulb, at((i / nb) * Math.PI * 2, R + 0.02, y));
     }
     return p.build();
   });
 }
+
+/**
+ * The cabins of the big wheel: glazed, roofed, two folk to a cabin, each hung from a pin so it stays
+ * upright as the wheel goes round. `update(dt, wild)` rights them, whichever way up the wheel is;
+ * `wild` 0…1 is how much they're thrown about.
+ */
+export function wheelCabins(R: number) {
+  const group = new THREE.Group(), I = R - HUNG, up = new THREE.Vector3(), quat = new THREE.Quaternion(), m = new THREE.Matrix4(), sets: { mesh: THREE.InstancedMesh; first: number }[] = [];
+  const L = 1.24, D = 0.8;
+  const cabin = (paint: number, who: [number, number]) => model(`cabin|${paint}`, () => {
+    const p = new Parts(), body = color(paint, 0.35, 0.1), white = color(0xf4f1ea, 0.4, 0.1), steel = M.steel(), seat = color(0x2a2624, 0.8);
+    // yoke, roof, posts
+    for (const z of [-1, 1]) for (const x of [-1, 1]) p.add(pipe([[0, 0, z * 0.36], [x * 0.3, -0.2, z * 0.34]], 0.022, { seg: 5 }), steel);
+    p.add(cyl(0.06, 0.06, D - 0.04, q(10, 6)), steel, [0, 0, 0], [HALF, 0, 0]);
+    p.add(loft([{ t: -0.3, w: D / 2 + 0.03, d: L / 2 + 0.03 }, { t: -0.25, w: D / 2 + 0.03, d: L / 2 + 0.03 }, { t: -0.18, w: D / 2 - 0.08, d: L / 2 - 0.12 }, { t: -0.165, w: 0.14, d: 0.2 }], { seg: q(28, 14), n: 4 }), white);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.add(UNIT, white, [x * (L / 2 - 0.05), -0.62, z * (D / 2 - 0.04)], null, [0.05, 0.68, 0.045]);
+    for (const z of [-1, 1]) p.add(UNIT, white, [0, -0.62, z * (D / 2 - 0.035)], null, [0.035, 0.68, 0.03]);
+    // the tub, its stripe and rail
+    p.add(loft([{ t: -1.52, w: D / 2 - 0.16, d: L / 2 - 0.26 }, { t: -1.5, w: D / 2 - 0.1, d: L / 2 - 0.18 }, { t: -1.4, w: D / 2 - 0.02, d: L / 2 - 0.05 }, { t: -1.25, w: D / 2, d: L / 2 }, { t: -0.95, w: D / 2, d: L / 2 }], { seg: q(32, 16), n: 4 }), body);
+    p.add(loft([{ t: -1.18, w: D / 2 + 0.006, d: L / 2 + 0.006 }, { t: -1.1, w: D / 2 + 0.006, d: L / 2 + 0.006 }], { seg: q(32, 16), n: 4, cap: 'none' }), white);
+    p.add(loft([{ t: -0.975, w: D / 2 + 0.02, d: L / 2 + 0.02 }, { t: -0.93, w: D / 2 + 0.02, d: L / 2 + 0.02 }], { seg: q(32, 16), n: 4 }), white);
+    for (const x of [-1, 1]) p.add(rbox(0.1, 0.5, D - 0.2, 0.03, 1), seat, [x * (L / 2 - 0.1), -0.92, 0]);
+    // glass all round, and a wee lamp in the roof
+    for (const z of [-1, 1]) p.add(UNIT, M.glass(), [0, -0.62, z * (D / 2 - 0.05)], null, [L - 0.14, 0.64, 0.008]);
+    for (const x of [-1, 1]) p.add(UNIT, M.glass(), [x * (L / 2 - 0.06), -0.62, 0], null, [0.008, 0.64, D - 0.12]);
+    if (XMAS) p.add(cyl(0.12, 0.12, 0.02, 12), M.emissive(0xffdf9e, 2.2), [0, -0.31, 0]);
+    const g = p.build();
+    // who's in it: two of the folk off the buses, sitting facing
+    if (passengers) {
+      const t = (folkTex ??= Object.assign(new THREE.CanvasTexture(passengers), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }));
+      const mat = (folkMat ??= new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide, ...(XMAS ? { emissive: 0xffd9a0, emissiveMap: t, emissiveIntensity: 0.55 } : null) }));
+      mat.userData.win = 'dry';
+      const cards = who.map((n, k) => {
+        const c = new THREE.PlaneGeometry(SEAT_W * 0.92, 0.92), uv = c.getAttribute('uv');
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (n + (k ? 1 - uv.getX(i) : uv.getX(i))) / SEATS, (2 + uv.getY(i)) / 3);
+        return c.translate((k ? 1 : -1) * 0.34, -0.79, (k ? 1 : -1) * 0.13);
+      });
+      const card = new THREE.Mesh(mergeGeometries(cards)!, mat);
+      g.add(card);
+    }
+    return g;
+  });
+  ([[0xb3151c, [4, 2]], [0x1b4a94, [1, 7]], [0xb3151c - 1, [6, 3]], [0x1b4a94 - 1, [5, 0]]] as [number, [number, number]][]).forEach(([paint, who], first) => {
+    const src = cabin(paint, who);
+    src.updateMatrixWorld(true);
+    src.traverse((o) => {
+      const from = o as THREE.Mesh;
+      if (!from.isMesh) return;
+      const mesh = new THREE.InstancedMesh(from.geometry, from.material, CABINS / 4);
+      mesh.castShadow = from.castShadow;
+      mesh.receiveShadow = true;
+      mesh.renderOrder = from.renderOrder;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R + 0.6);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      sets.push({ mesh, first });
+      group.add(mesh);
+    });
+  });
+  let hang = -HALF, t = 0, loose = 0;
+  const update = (dt: number, wild = 0) => {
+    t += dt;
+    loose += (wild - loose) * Math.min(1, dt * 1.5);
+    group.updateWorldMatrix(true, false);
+    up.set(0, 1, 0).applyQuaternion(quat.setFromRotationMatrix(group.matrixWorld).invert());
+    if (Math.hypot(up.x, up.z) > 0.3) hang = Math.atan2(up.z, up.x);
+    for (const { mesh, first } of sets) {
+      for (let k = 0; k < CABINS / 4; k++) {
+        const i = first + k * 4, a = (i / CABINS) * Math.PI * 2, h = hang + (0.018 + 0.5 * loose) * Math.sin(t * (2.1 + (i % 5) * 0.13) + i * 2.4), c = Math.cos(h), s = Math.sin(h);
+        // the cabin's up is the wheel's (c, 0, s), and its pin lies along the wheel's axle
+        m.set(-s, c, 0, Math.cos(a) * I, 0, 0, 1, 0, c, s, 0, Math.sin(a) * I, 0, 0, 0, 1);
+        mesh.setMatrixAt(k, m);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+  update(0);
+  return { group, update };
+}
+let folkTex: THREE.CanvasTexture | null = null, folkMat: THREE.MeshStandardMaterial | null = null;
 
 /** Newhaven's pier and lighthouse. The pier is 18 x 6 x 5 m at (5, 2, 0); the tower stands at x = -2. */
 export function lighthouseModel() {

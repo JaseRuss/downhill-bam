@@ -135,7 +135,7 @@ export function policeBox(s: number, u: number) {
   }
   let done = false;
   G.destruction.add(toWorld(s, u, 1.15), theta(s), [0.6, 1.15, 0.6], {
-    visual: v, density: 700, release: 12, fracture: [2, 3, 2], fractureLoad: 80, points: 800, label: 'Police Box', sound: 'wood', retain: 0.85,
+    visual: v, density: 700, release: 12, boards: [color(0x14285e, 0.6), color(0x1c3478, 0.6)], fracture: [2, 3, 2], fractureLoad: 80, points: 800, label: 'Police Box', sound: 'wood', retain: 0.85,
     onHit: (p) => {
       if (done) return;
       done = true;

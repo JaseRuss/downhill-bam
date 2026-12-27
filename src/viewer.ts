@@ -246,7 +246,10 @@ const MODELS: Record<string, () => void> = {
     const w = LM2.bigWheelModel(8.5);
     w.rotation.z = Math.PI / 2;
     w.position.y = 9.4;
+    const c = LM2.wheelCabins(8.5);
+    w.add(c.group);
     stage.add(w);
+    c.update(0);
   },
   lighthouse: () => {
     big(25);

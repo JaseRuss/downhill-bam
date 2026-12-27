@@ -25,8 +25,8 @@ export function wheelLights(R: number) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a);
     for (const y of [-0.58, 0.58]) {
-      out.push(B(c * (R + 0.16), y, s * (R + 0.16), FESTIVE[Math.floor((i / n) * 20) % 5], 0.42, 0.5, (i / n) * 6));
-      if (i % 2 === 0) out.push(B(c * R * 0.9, y, s * R * 0.9, 0xffffff, 0.26, 0.5, 1 - (i / n) * 6));
+      out.push(B(c * (R + 0.12), y, s * (R + 0.12), FESTIVE[Math.floor((i / n) * 20) % 5], 0.42, 0.5, (i / n) * 6));
+      if (i % 2 === 0) out.push(B(c * (R - 1.35), y, s * (R - 1.35), 0xffffff, 0.26, 0.5, 1 - (i / n) * 6));
     }
   }
   for (let k = 0; k < 16; k++) {

@@ -659,6 +659,8 @@ function christmasMarket() {
   const ws = mA + 43, wu = edgeR(ws) - 2.2;
   const R = 8.5;
   const rv = new THREE.Group(), turning = dry(() => LM2.bigWheelModel(R));
+  const cabins = dry(() => LM2.wheelCabins(R));
+  turning.add(cabins.group);
   rv.add(turning);
   if (XMAS) {
     turning.add(wheelLights(R));
@@ -690,11 +692,13 @@ function christmasMarket() {
   });
   // it goes round, gently, until somebody knocks its legs out
   G.updaters.push((dt) => {
+    if (wheel.state === 'gone') return;
     if (wheel.state === 'fixed') turning.rotation.y += dt * 0.16;
+    cabins.update(dt, wheel.state === 'fixed' ? 0 : 1);
   });
   // a ticket booth in front, easy to clip
   G.destruction.add(toWorld(ws - 6, wu - 1.6, 1.2), theta(ws), [0.7, 1.2, 0.7], {
-    visual: F.ticketBoothModel(), pieceMat: M.red(), density: 150, release: 20, fracture: [2, 2, 2], fractureLoad: 60, points: 300, label: 'Ticket Booth', sound: 'wood',
+    visual: F.ticketBoothModel(), pieceMat: M.red(), boards: [color(0xb0161c, 0.7), color(0xe8e4da, 0.7)], density: 150, release: 20, fracture: [2, 2, 2], fractureLoad: 60, points: 300, label: 'Ticket Booth', sound: 'wood',
     onHit: () => G.destruction.releaseAll(legs.slice(0, 2), 0.2),
   });
 }

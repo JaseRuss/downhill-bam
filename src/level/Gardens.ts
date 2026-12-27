@@ -419,8 +419,9 @@ function bandstand(z: number, x: number) {
   glades.push({ x: x + 5, z, r: 15 }, { x: x + 15, z, r: 11 });
   // rows of benches up the bank
   for (let k = 0; k < 5; k++) for (let i = -4; i <= 4; i++) {
-    if (Math.abs(i) === 2) continue;
-    const a = i * 0.13, rr = 13 + k * 2.1, bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr, b = parkBench();
+    // room to get by between them, and an aisle up the middle
+    if (!i) continue;
+    const rr = 13 + k * 2.1, a = Math.sign(i) * (0.95 + (Math.abs(i) - 0.5) * 2.15) / rr, bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr, b = parkBench();
     b.position.set(bx, landAt(bx, bz) + 0.02, bz);
     b.rotation.y = -a - Math.PI / 2;
     add(b);

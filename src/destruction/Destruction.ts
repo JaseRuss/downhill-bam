@@ -34,6 +34,8 @@ export interface PartOpts {
   retain?: number;
   sound?: SoundKind;
   pieceMat?: THREE.Material;
+  /** A hollow thing made of boards: it breaks into these, not into blocks. `fracture` still says that it can break. */
+  boards?: THREE.Material[];
   onHit?: (p: Part, load: number, other?: Entity) => void;
   onRelease?: (p: Part) => void;
   shadow?: boolean;
@@ -262,15 +264,33 @@ export class Destruction {
     };
     const cx = cuts(nx, h.x), cy = cuts(ny, h.y), cz = cuts(nz, h.z);
     const density = o.density ?? 500;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+    const throwOut = (local: THREE.Vector3, half: THREE.Vector3, m: THREE.Material, d: number, push: number) => {
+      const off = local.clone().applyQuaternion(rot), vel = linvel.clone().add(new THREE.Vector3().crossVectors(angvel, off));
+      vel.add(off.clone().normalize().multiplyScalar(push)).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2));
+      this.spawnDebris(off.add(pos), half, m, vel, d, rot);
+    };
+    if (o.boards) {
+      let n = 0;
+      for (const [axis, out] of [['x', 'z'], ['z', 'x']] as const) for (const side of [-1, 1]) {
+        const count = Math.max(2, Math.round((h[axis] * 2) / 0.34)), w = h[axis] / count;
+        for (let i = 0; i < count; i++) {
+          // each board snaps somewhere, or comes off whole
+          const snap = Math.random() < 0.6 ? 0.3 + Math.random() * 0.4 : 1, m = o.boards[n++ % o.boards.length];
+          for (const [a, b] of snap < 1 ? [[0, snap], [snap, 1]] : [[0, 1]]) {
+            const local = new THREE.Vector3(0, -h.y + (a + b) * h.y, 0), half = new THREE.Vector3(0, (b - a) * h.y * 0.98, 0);
+            local[axis] = -h[axis] + w * (2 * i + 1);
+            local[out] = side * (h[out] - 0.03);
+            half[axis] = w * 0.96;
+            half[out] = 0.024;
+            throwOut(local, half, m, 420, 1.8);
+          }
+        }
+      }
+    } else for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
       const hx = (cx[i + 1] - cx[i]) / 2, hy = (cy[j + 1] - cy[j]) / 2, hz = (cz[k + 1] - cz[k]) / 2;
       if (hx < 0.015 || hy < 0.015 || hz < 0.015) continue;
       const local = new THREE.Vector3(cx[i] + hx, cy[j] + hy, cz[k] + hz);
-      const wp = local.clone().applyQuaternion(rot).add(pos);
-      const vel = linvel.clone().add(new THREE.Vector3().crossVectors(angvel, local.clone().applyQuaternion(rot)));
-      const out = local.clone().applyQuaternion(rot).normalize().multiplyScalar(o.glass ? 3 : 1.6);
-      vel.add(out).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2));
-      this.spawnDebris(wp, new THREE.Vector3(hx, hy, hz), mat, vel, density, rot);
+      throwOut(local, new THREE.Vector3(hx, hy, hz), mat, density, o.glass ? 3 : 1.6);
     }
     if (o.glass) {
       G.fx.sparkle(pos, 18);
