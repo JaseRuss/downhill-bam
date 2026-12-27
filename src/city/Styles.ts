@@ -47,7 +47,7 @@ export const STONES = {
   blonde: '#a99c84', buff: '#9f9480', grey: '#8d877b', greyer: '#7c786f', soot: '#6a655c', dark: '#575249', honey: '#b0976f', red: '#9a634c', pink: '#ab8b77', pale: '#bab1a0',
 } as const;
 export type StoneName = keyof typeof STONES;
-export const HARLS = { white: '#e0dacb', cream: '#dccda2', ochre: '#cda362', pink: '#cfa08c', grey: '#aaa69c', buff: '#c9b48c', rust: '#b98262', sage: '#aab09a', lemon: '#e0cb8a' } as const;
+export const HARLS = { white: '#e0dacb', cream: '#d6cdb2', ochre: '#c3a474', pink: '#c9a695', grey: '#aaa69c', buff: '#c9b48c', rust: '#ad8469', sage: '#aab09a', lemon: '#d9cc9f' } as const;
 export type HarlName = keyof typeof HARLS;
 
 export interface Style {

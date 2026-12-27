@@ -61,7 +61,7 @@ export function buildRoyalMile(): Level {
     from: -4, to: 570, reserved, look: () => 'oldtown', close: closeAt,
     named: [
       { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
-      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
+      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#d3cab2', roof: 'along', noAwning: true },
     ],
     corners: {
       'RAMSAY LANE|hi': OBSCURA,

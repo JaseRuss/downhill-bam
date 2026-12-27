@@ -1402,7 +1402,7 @@ export function buildDiversion(tier: number): Level {
     plots: [HUB_PLOT, { side: 1, s0: m.princes + 365, s1: m.princes + 407.5, u0: 12, u1: 47 }, { side: -1, s0: m.leithst + 23, s1: m.leithst + 45, u0: edgeL(m.leithst + 34) + 10, u1: edgeL(m.leithst + 34) + 33 }], // the Balmoral, and the hotel everybody calls something else
     named: [
       { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
-      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
+      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#d3cab2', roof: 'along', noAwning: true },
       { side: -1, s0: bA, s1: bB, name: 'BROOMS & BESOMS · EST. 1692', kind: 'shops', single: true, floors: 3, noAwning: true },
     ],
     corners: {

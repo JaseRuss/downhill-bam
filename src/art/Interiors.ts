@@ -29,6 +29,8 @@ const SILL = 0.5;
 export const KINDS = 8;
 /** Rooms with words in them, which can't just be turned round for the shop next door. */
 const WORDY = [2, 3];
+/** Where whoever's serving stands in each kind (metres across from the middle). */
+const STAFF = [0.3, 0.12, 0.1, 0.12, -0.55, -0.42, 0.36, 0.3];
 
 let cubes: THREE.Texture[] = [];
 let material: THREE.ShaderMaterial | null = null;
@@ -686,6 +688,15 @@ ${ROOMS.map((_, i) => `uniform samplerCube uRoom${i};`).join('\n  ')}
     float kind = floor(vUv.x / (W * 8.0) + 0.001);
     bool turned = mod(tile, 2.0) > 0.5;
     if (turned && !(kind > ${WORDY[0]}.0 - 0.5 && kind < ${WORDY[1]}.0 + 0.5)) dir.x = -dir.x;
+    // one of whoever's serving is enough for a shop: in its other rooms they're out of sight, behind
+    // more of what's on the wall either side of them
+    if (dir.z < -0.1 && mod(tile, 8.0) > 4.5) {
+      vec2 w = dir.xy * (D * 0.5 / -dir.z);
+      float sx = 1.52 * (${STAFF.slice(0, -1).map((x, i) => `kind < ${i}.5 ? ${x.toFixed(2)} : `).join('')}${STAFF[STAFF.length - 1].toFixed(2)});
+      if (turned && kind > ${WORDY[0]}.0 - 0.5 && kind < ${WORDY[1]}.0 + 0.5) sx = -sx;
+      float off = w.x - sx;
+      if (abs(off) < 0.52 && w.y < 0.72) dir = vec3(sx + (off < 0.0 ? -1.04 : 1.04) - off, w.y, -D * 0.5);
+    }
     vec3 c;
 ${ROOMS.map((_, i) => `    ${i ? 'else ' : ''}if (${i < KINDS ? `abs(kind - ${i}.0) < 0.5${WORDY.includes(i) ? ' && !turned' : ''}` : `abs(kind - ${WORDY[i - KINDS]}.0) < 0.5`}) c = textureCube(uRoom${i}, dir).rgb;`).join('\n')}
     // what the glass mirrors: the sky over the roofs opposite, or the front of them

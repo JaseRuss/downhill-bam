@@ -213,7 +213,7 @@ export function whiskyPyramid(s: number, u: number) {
 // =====================================================================
 // 2. The Piper & the Tartan Tat Emporium
 // =====================================================================
-function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dress') {
+function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dress', on: Part) {
   // a tailor's dummy on a stand, in a wee pleated kilt
   const g = model(`mannequin|${tartan}`, () => {
     const p = new Parts();
@@ -231,31 +231,43 @@ function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dre
     p.add(lathe([[0.22, -0.95], [0.22, -0.93], [0.05, -0.9], [0.03, -0.86]], mq(14, 8), { cap: 'none' }), iron);
     return p.build();
   });
-  return G.destruction.add(toWorld(s, u, 0.98), theta(s), [0.2, 0.97, 0.15], {
+  return G.destruction.add(toWorld(s, u, 1.4), theta(s), [0.2, 0.97, 0.15], {
     // stands fixed in its window until something hits it (loose, it toppled at the slightest nudge)
-    visual: g, release: 4, density: 60, points: 120, label: 'Mannequin', sound: 'soft', restitution: 0.3,
+    visual: g, release: 4, density: 60, points: 120, label: 'Mannequin', sound: 'soft', restitution: 0.3, supports: [on],
   });
 }
 
 export function piperAndTartan(s: number) {
   const panes: Part[] = [];
   for (let i = 0; i < 7; i++) {
-    const ss = s - 7 + i * 2;
+    const ss = s - 5 + i * 2;
+    // the window's floor: a panelled timber step it all stands on
+    const step = G.destruction.add(toWorld(ss, -6.68, 0.2), theta(ss), [0.45, 0.22, 0.995], {
+      visual: F.windowStepModel(0.9, 0.44, 1.99, 0x5a1620), pieceMat: M.wood(350, 20, 6), density: 160, release: 34, fracture: [1, 2, 3], fractureLoad: 60, sound: 'wood',
+    });
     panes.push(
-      G.destruction.add(toWorld(ss, -6.25, 1.55), theta(ss), [0.02, 1.4, 0.96], {
+      G.destruction.add(toWorld(ss, -6.25, 1.68), theta(ss), [0.02, 1.26, 0.96], {
         mat: M.glass(), glass: true, density: 300, release: 25, fracture: [1, 4, 3], fractureLoad: 25,
         points: 150, label: 'Shop Window', retain: 0.92, shadow: false,
       }),
     );
     if (i < 6) {
       // timber mullions
-      G.destruction.add(toWorld(ss + 1, -6.25, 1.55), theta(ss), [0.06, 1.4, 0.05], { mat: M.wood(350, 20, 3), density: 500, release: 30, sound: 'wood' });
+      G.destruction.add(toWorld(ss + 1, -6.25, 1.68), theta(ss), [0.045, 1.26, 0.035], { mat: color(0x5a1620, 0.5), density: 500, release: 30, sound: 'wood' });
+    }
+    // and at each end a post, with the glass turning the corner back to the wall
+    if (i === 0 || i === 6) {
+      const e = ss + (i ? 0.99 : -0.99);
+      G.destruction.add(toWorld(e, -6.25, 1.68), theta(ss), [0.06, 1.26, 0.06], { mat: color(0x5a1620, 0.5), density: 500, release: 30, sound: 'wood' });
+      G.destruction.add(toWorld(e, -6.71, 1.68), theta(ss), [0.4, 1.26, 0.02], {
+        mat: M.glass(), glass: true, density: 300, release: 25, fracture: [2, 4, 1], fractureLoad: 25, points: 50, label: 'Shop Window', retain: 0.92, shadow: false,
+      });
     }
     const tartans = ['red', 'green', 'blue', 'dress'] as const;
-    if (i % 2 === 0) mannequin(ss + 0.3, -6.8, tartans[i % 4]);
+    if (i % 2 === 0) mannequin(ss + 0.3, -6.75, tartans[i % 4], step);
   }
   // the window display's sill and head, and an awning over it
-  const cg = pitch(roadGroup(s - 1, -6.25, 0), s - 1, -6.25, 14.4);
+  const cg = pitch(roadGroup(s + 1, -6.25, 0), s + 1, -6.25, 14.4);
   cg.add(F.displayFrame(14.3, 3.02, 0x5a1620));
   const aw = F.awningModel(14.6, 1.6, '#1b4f9c', '#f4ecd8', 0.14);
   aw.position.set(1.35, 3.27, 0);

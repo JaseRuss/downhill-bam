@@ -89,6 +89,8 @@ export function snowmanModel(i = 0) {
     const s = q(18, 9);
     const lump = (r: number, y: number, k: number) => p.add(ball(r, s, 0.92, 1 + 0.03 * Math.sin(k * 5), 1), snow, [Math.sin(k * 3) * 0.015, y, 0]);
     lump(0.42, -0.5, i);
+    // packed round the bottom, and into the ground a bit
+    p.add(lathe([[0.62, -1.02], [0.56, -0.93], [0.47, -0.86], [0.4, -0.74], [0.36, -0.64]], s, { cap: 'none' }), snow);
     lump(0.31, 0.06, i + 1);
     lump(0.22, 0.48, i + 2);
     // coal eyes, a crooked smile, buttons, and the carrot
