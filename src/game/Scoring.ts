@@ -120,8 +120,7 @@ export class Scoring {
     item.count++;
     item.points += pts;
     this.log.set(label, item);
-    const size = pts >= 2000 ? 'huge' : pts >= 400 ? 'big' : '';
-    this.hud.popup(`${label === 'Smashed' ? '' : label + ' '}+${pts.toLocaleString()}`, pos, size);
+    this.hud.popup(label === 'Smashed' ? '' : label, pts, pos);
     this.hud.setScore(this.score);
     this.hud.setCombo(this.mult, this.combo);
     G.sfx.coin(1 + Math.min(1, this.combo * 0.04));

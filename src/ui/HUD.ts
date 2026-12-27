@@ -7,6 +7,12 @@ interface Pop {
   pos: THREE.Vector3;
   t: number;
   max: number;
+  label: string;
+  /** What it has added up to, over how many hits. */
+  pts: number;
+  n: number;
+  w: number;
+  h: number;
 }
 
 export class HUD {
@@ -69,12 +75,25 @@ export class HUD {
     for (const m of this.marks) m.el.classList.toggle('done', m.s < s);
   }
 
-  popup(text: string, pos: THREE.Vector3, size: '' | 'big' | 'huge' = '') {
-    const el = document.createElement('div');
-    el.className = `pop ${size}`;
-    el.textContent = text;
-    this.popups.appendChild(el);
-    this.pops.push({ el, pos: pos.clone(), t: 0, max: size ? 1.8 : 1.2 });
+  popup(label: string, pts: number, pos: THREE.Vector3) {
+    // a row of the same thing going over is one label counting up, not a pile of them
+    let p = this.pops.find((q) => q.label === label && q.t < 0.8 && q.pos.distanceToSquared(pos) < 64);
+    if (p) {
+      p.n++;
+      p.pts += pts;
+      p.pos.lerp(pos, 1 / p.n);
+      p.t = Math.min(p.t, 0.06);
+    } else {
+      const el = document.createElement('div');
+      this.popups.appendChild(el);
+      this.pops.push((p = { el, pos: pos.clone(), t: 0, max: 0, label, pts, n: 1, w: 0, h: 0 }));
+    }
+    const size = p.pts >= 2000 ? 'huge' : p.pts >= 400 ? 'big' : '';
+    p.max = size ? 1.8 : 1.2;
+    p.el.className = `pop ${size}`;
+    p.el.textContent = `${label ? label + ' ' : ''}${p.n > 1 ? `×${p.n} ` : ''}+${p.pts.toLocaleString()}`;
+    p.w = p.el.offsetWidth;
+    p.h = p.el.offsetHeight;
     if (this.pops.length > 24) this.killPop(0);
   }
 
@@ -100,7 +119,7 @@ export class HUD {
 
   update(dt: number) {
     const w = window.innerWidth, h = window.innerHeight;
-    const v = new THREE.Vector3();
+    const v = new THREE.Vector3(), put: number[][] = [];
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
       p.t += dt;
@@ -116,8 +135,13 @@ export class HUD {
         continue;
       }
       p.el.style.display = '';
-      p.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
-      p.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      const x = (v.x * 0.5 + 0.5) * w;
+      let y = (-v.y * 0.5 + 0.5) * h;
+      // the newest goes where it happened, older ones shuffle up out of its way
+      for (const [px, py, pw, ph] of put) if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < (ph + p.h) * 0.36) y = py - (ph + p.h) * 0.36;
+      put.push([x, y, p.w, p.h]);
+      p.el.style.left = `${x}px`;
+      p.el.style.top = `${y}px`;
       p.el.style.opacity = `${Math.min(1, (p.max - p.t) * 3)}`;
       const sc = p.t < 0.12 ? 0.6 + p.t * 4 : 1;
       p.el.style.transform = `translate(-50%,-50%) scale(${sc})`;
