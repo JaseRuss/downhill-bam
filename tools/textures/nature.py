@@ -75,7 +75,45 @@ def bark(n=512, M=1.2, seed=9):
     return b, 1.0
 
 
-MAKE = dict(turf=turf, bark=bark)
+def timber(n=1024, M=1.2, seed=5):
+    """Six sawn boards side by side, grain up the picture, cut from a scan of old cladding."""
+    r = np.random.default_rng(seed)
+    p = f'{S}/brown_planks_04_2k_jpg/brown_planks_04'
+    a = lin(np.asarray(Image.open(f'{p}_diff_2k.jpg').convert('RGB'), np.float32) / 255)
+    w = n // 6
+    # clean board faces in the scan: (top, bottom) rows
+    rows = [(100, 400), (448, 755), (790, 1085), (1118, 1422), (1450, 1768), (1815, 2040)]
+    A, H = np.zeros((n, n, 3), np.float32), np.zeros((n, n), np.float32)
+    x = 0
+    for i in range(6):
+        bw = w if i < 5 else n - x
+        t, b = rows[[1, 3, 0, 5, 2, 4][i]]
+        c = a[t + 12:b - 12]
+        c = np.roll(c, int(r.integers(0, 2048)), 1)
+        c = np.stack([np.asarray(Image.fromarray(c[..., k]).resize((n, bw), Image.LANCZOS)) for k in range(3)], -1)
+        # the slow stains go, the grain stays
+        lum = c.mean(2, keepdims=True)
+        slow = lum[..., 0]
+        for ax, m in ((1, 90), (0, bw // 5), (1, 90), (0, bw // 5)):
+            q = np.pad(slow, [(m, m) if k == ax else (0, 0) for k in (0, 1)], mode='wrap' if ax else 'edge').cumsum(ax)
+            slow = (np.take(q, np.arange(2 * m, q.shape[ax]), ax) - np.take(q, np.arange(0, q.shape[ax] - 2 * m), ax)) / (2 * m)
+        c = np.clip(c / (slow[..., None] + 1e-3), 0.2, 2.2)
+        c = c.transpose(1, 0, 2)[::(-1 if i % 2 else 1)]
+        g = c.mean(2)
+        c = (g[..., None] ** 1.35) * (0.6 + 0.4 * c / g[..., None]) * r.uniform(0.82, 1.16) * np.array([1, r.uniform(0.96, 1.0), r.uniform(0.9, 1.0)])
+        e = np.minimum(np.arange(bw), np.arange(bw)[::-1]) / 5.0
+        edge = np.clip(e, 0, 1)[None]
+        A[:, x:x + bw] = c * (0.22 + 0.78 * edge)[..., None]
+        H[:, x:x + bw] = np.minimum(1, edge) * 0.004 + (g - 1) * 0.0022 + r.uniform(-0.0008, 0.0008)
+        x += bw
+    A = A / A.mean() * 0.23 * np.array([1.12, 1.0, 0.86])
+    class B: pass
+    b = B()
+    b.a, b.h, b.px, b.r = np.clip(A, 0, 1).astype(np.float32), H, M / n, np.clip(0.82 - (A.mean(2) - 0.23) * 0.5, 0.5, 1).astype(np.float32)
+    return b, 0.8
+
+
+MAKE = dict(turf=turf, bark=bark, timber=timber)
 if __name__ == '__main__':
     import os
     for name, make in MAKE.items():

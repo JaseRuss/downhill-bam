@@ -3,6 +3,7 @@ import { RAPIER, Physics, Entity } from '../core/Physics';
 import { G } from '../ctx';
 import { H, toRoad } from '../world/Road';
 import { M, color } from '../art/Materials';
+import { grained } from '../art/Model';
 
 export type Shape = 'box' | 'cyl' | 'ball';
 export type SoundKind = 'wood' | 'stone' | 'glass' | 'metal' | 'soft';
@@ -164,7 +165,7 @@ export class Destruction {
       shape === 'box' ? new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2) :
       shape === 'cyl' ? new THREE.CylinderGeometry(h.x, h.x, h.y * 2, 18) :
       new THREE.SphereGeometry(h.x, 14, 10);
-    return new THREE.Mesh(geo, mat as any);
+    return new THREE.Mesh((mat as THREE.Material).userData?.grain ? grained(geo) : geo, mat as any);
   }
 
   queueRelease(p: Part, delay: number) {
@@ -273,7 +274,7 @@ export class Destruction {
     );
     const mass = 8 * half.x * half.y * half.z * density;
     this.physics.register(col, { kind: 'debris', mass });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mat);
+    const box = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mesh = new THREE.Mesh(mat.userData.grain ? grained(box) : box, mat);
     mesh.castShadow = half.x + half.y + half.z > 0.25;
     mesh.position.copy(pos);
     if (rot) mesh.quaternion.copy(rot);

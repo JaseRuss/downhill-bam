@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { barrelTex, graniteTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
+import { barrelTex, graniteTex, tartanTex, TARTANS, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
 import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
 import { skyReflection } from './Sky';
 
 const cache = new Map<string, THREE.Material>();
+/** Sawn wood. Whatever it's put on gets its texture laid along the grain (see `grained` in Model.ts). */
+const timber = (tint: THREE.ColorRepresentation) => { const x = surfaceMat('timber', { tint }); x.userData.grain = true; return x; };
 
 function m(key: string, make: () => THREE.Material) {
   const dry = isDry();
@@ -80,8 +82,9 @@ export const M = {
   cobbleChunk: () => m('cobchunk', () => new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.8 })),
   slate: () => m('slate', () => surfaceMat('slate', { uv: 5 })),
   wood: (hue = 28, light = 30, seed = 5) =>
-    m(`wood${hue}_${light}_${seed}`, () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(hue, light, seed), roughness: 0.85 }))),
-  planks: () => m('planks', () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(34, 45, 8, false), roughness: 0.9 }))),
+    m(`wood${hue}_${light}`, () => timber(new THREE.Color().setHSL(((hue % 360) + 4) / 360, 0.3, (light + 4) / 100, THREE.SRGBColorSpace))),
+  /** Scaffold boards and benches: out in all weathers. */
+  planks: () => m('planks', () => timber('#9b8b74')),
   barrel: () => m('barrel', () => new THREE.MeshStandardMaterial({ map: barrelTex(), roughness: 0.7 })),
   barrelEnd: () => m('barrelEnd', () => new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 })),
   /** Dressed granite in any colour: plinths, copes, old wall stones. */
