@@ -1,7 +1,9 @@
+import { land, landAt } from './world/Country';
 import * as THREE from 'three';
 import { G } from './ctx';
 import * as Road from './world/Road';
 import { GOALS } from './game/Career';
+import { PLAN } from './city/Town';
 import { VEHICLE_ORDER } from './vehicle/Vehicles';
 
 /**
@@ -10,6 +12,10 @@ import { VEHICLE_ORDER } from './vehicle/Vehicles';
  */
 export function installDebug(game: any) {
   const w = window as any;
+  w.landAt = landAt;
+  w.landData = land;
+  w.PLAN = PLAN;
+  w.G = G;
   /** Step n frames by hand (pauses the live loop); only the last one is drawn. */
   const F = (n = 1) => {
     w.__paused = true;
@@ -58,7 +64,7 @@ export function installDebug(game: any) {
     return `tier ${game.career.tier}, built tier ${game.tier}, ${game.vehicle}, S_MAX ${Road.S_MAX.toFixed(0)}`;
   };
   // a route that visits every set piece
-  const plan: [number, number][] = [[-20, 0], [30, 1.0], [60, 0], [80, -2], [100, -1], [136, 5], [148, 9.3], [162, 6.5], [200, 7.4], [215, 0], [222, -2], [232, 0], [270, -3.5], [300, -4.2], [320, 0], [336, 5], [350, 9.0], [370, 0], [440, 0], [470, 8.0], [484, 8.0], [500, 0], [600, 0], [700, 0]];
+  const plan: [number, number][] = [[-20, 0], [30, 1.0], [60, 0], [80, -2], [100, -1], [136, 5], [148, 9.3], [162, 6.5], [200, 7.4], [215, 0], [222, -2], [232, 0], [270, -3.5], [300, -4.2], [320, 0], [336, 5], [350, 9.0], [370, 0], [440, 0], [474, -8.0], [492, -8.0], [508, 0], [600, 0], [700, 0]];
   // the long course: middle of the road, left of the tram, slaloming the Leith Walk closures
   const longU = (s: number) => {
     const M = Road.MARKS;
@@ -166,6 +172,7 @@ export function installDebug(game: any) {
       cam.position.copy(Road.toWorld(s, 0, 3.2));
       cam.lookAt(Road.toWorld(s + 14, 0, 1.5));
       cam.updateMatrixWorld(true);
+      r.info.reset();
       r.render(scene, cam);
       const c = r.info.render.calls, t = r.info.render.triangles;
       calls += c; drawn += t; worst = Math.max(worst, c);

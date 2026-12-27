@@ -6,10 +6,12 @@ import { ball, cyl, lathe, loft, model, Parts, pipe, q, rbox } from '../art/Mode
 import { theta, toWorld, toWorldAbs } from '../world/Road';
 import type { Part, PartOpts } from '../destruction/Destruction';
 import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
 import { addLamp, lampOut } from '../season/Lamps';
 import { lampDressing } from '../season/Decor';
 
 const Y = new THREE.Vector3(0, 1, 0);
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
 export const yawQ = (a: number) => new THREE.Quaternion().setFromAxisAngle(Y, a);
 
 // ------------------------------------------------------------------ the models
@@ -142,7 +144,7 @@ export function barrelModel() {
 
 /** A haggis: plump, tied off at both ends. */
 export function haggisModel() {
-  return model('haggis', () => {
+  return model('haggis', () => dry(() => {
     const p = new Parts();
     const skin = color(0x6b3b22, 0.7);
     p.add(loft([{ t: -0.17, w: 0.025 }, { t: -0.13, w: 0.08, d: 0.07 }, { t: -0.04, w: 0.125, d: 0.11 }, { t: 0.06, w: 0.12, d: 0.108 }, { t: 0.14, w: 0.07, d: 0.065 }, { t: 0.175, w: 0.025 }], { axis: 'x', seg: q(12, 6), sub: 1, cap: 'round', dome: 0.01 }), skin);
@@ -151,7 +153,7 @@ export function haggisModel() {
       p.add(cyl(0.012, 0.012, 0.012, 6, true), color(0xe9e2cf, 0.8), [x * 0.93, 0, 0], [0, 0, Math.PI / 2]);
     }
     return p.build();
-  });
+  }));
 }
 
 // ------------------------------------------------------------------ on the street
@@ -257,18 +259,58 @@ export function barrel(pos: THREE.Vector3, quat: THREE.Quaternion | number = 0, 
   });
 }
 
+const TUBE = 0.0242;
+const tube = () => color(0x8d9296, 0.46, 0.55);
+/** An upright, `h` long and centred: tube, plate and sole board at its foot, a coupler at each lift. */
+function standardModel(h: number, lifts: number[]) {
+  const p = new Parts(), t = tube(), rust = color(0x6b5a4c, 0.7, 0.35);
+  p.add(cyl(TUBE, TUBE, h, 8), t);
+  p.add(UNIT, rust, [0, -h / 2 + 0.045, 0], null, [0.15, 0.008, 0.15]);
+  p.add(UNIT, M.planks(), [0, -h / 2 + 0.02, 0], null, [0.225, 0.038, 0.45]);
+  for (const y of lifts) if (y < h / 2) { p.add(rbox(0.085, 0.07, 0.075, 0.012, 1), rust, [0.012, y, 0]); p.add(cyl(0.011, 0.011, 0.05, 5), rust, [0.05, y + 0.012, 0.03], [Math.PI / 2, 0, 0]); }
+  return p.build();
+}
+/**
+ * One bay of one lift, 1.24 across x and 2 along z, centred on its boards: five boards on two tubes,
+ * the long tubes under them, and on the street side (`out` = which way that is) rails and a toe board.
+ */
+function liftModel(out: number, seed: number, ladder: boolean, last: boolean) {
+  const p = new Parts(), t = tube(), boards = M.planks(), band = color(0x9a9c9c, 0.5, 0.6), long = 2.0 + 0.0;
+  for (let i = 0; i < 5; i++) {
+    if (ladder && i === 1) continue;
+    const x = -0.5 + i * 0.235 + ((seed * 7 + i * 3) % 5) * 0.003, dz = (((seed + i * 5) % 7) - 3) * 0.012;
+    p.add(UNIT, boards, [x, 0.004 * ((i + seed) % 2), dz], null, [0.222, 0.038, long + 0.06]);
+    for (const e of [-1, 1]) p.add(UNIT, band, [x, 0.004 * ((i + seed) % 2), dz + e * (long / 2 + 0.02)], null, [0.226, 0.042, 0.022]);
+  }
+  for (const z of [-0.94, 0.94]) p.add(cyl(TUBE, TUBE, 1.5, 7), t, [0, -0.045, z], [0, 0, Math.PI / 2]);
+  for (const x of [-0.55, 0.55]) p.add(cyl(TUBE, TUBE, 2.08, 7), t, [x, -0.095, 0], [Math.PI / 2, 0, 0]);
+  const xo = out * 0.55;
+  if (!last) for (const y of [0.5, 0.98]) p.add(cyl(TUBE, TUBE, 2.08, 7), t, [xo, y, 0], [Math.PI / 2, 0, 0]);
+  p.add(UNIT, boards, [xo - out * 0.045, 0.13, 0], null, [0.036, 0.2, 2.02]);
+  if (ladder) {
+    // up from the lift below, sticking through the gap
+    const l = new Parts(), al = color(0xb9bdbf, 0.4, 0.6);
+    for (const x of [-0.17, 0.17]) l.add(UNIT, al, [x, 0, 0], null, [0.026, 3.0, 0.062]);
+    for (let y = -1.35; y < 1.45; y += 0.27) l.add(cyl(0.014, 0.014, 0.34, 6), al, [0, y, 0], [0, 0, Math.PI / 2]);
+    p.sub(l, [-0.265, -0.55, 0.1], [0.24, 0, 0]);
+  }
+  return p.build();
+}
+
 /** Scaffolding against a facade: front poles hold up the planks. Returns all parts. */
 export function scaffold(s0: number, s1: number, u: number, height: number, extra: Partial<PartOpts> = {}): Part[] {
   const out: Part[] = [];
   const side = Math.sign(u);
-  const steel = M.steel();
-  const planks = M.planks();
+  const steel = tube();
   const poles: Part[][] = [];
+  const base = toWorld(s0, u, 0).y, top = base + height + 1.12;
   for (let s = s0; s <= s1 + 0.01; s += 2) {
     const col: Part[] = [];
     for (const du of [0, side * 1.1]) {
-      const p = G.destruction.add(toWorld(s, u + du, height / 2), 0, [0.04, height / 2, 0.04], {
-        shape: 'cyl', mat: steel, density: 3000, release: du === 0 ? 8 : 30, points: du === 0 ? 25 : 0, label: 'Scaffolding',
+      const foot = toWorld(s, u + du, 0).y, h = top - foot, lifts: number[] = [];
+      for (let lvl = 2; lvl <= height; lvl += 2) lifts.push(base + lvl - 0.095 - (foot + h / 2));
+      const p = G.destruction.add(toWorldAbs(s, u + du, foot + h / 2, new THREE.Vector3()), theta(s), [0.04, h / 2, 0.04], {
+        shape: 'cyl', visual: standardModel(h, lifts), density: 3000, release: du === 0 ? 8 : 30, points: du === 0 ? 25 : 0, label: 'Scaffolding',
         sound: 'metal', retain: 0.93, ...extra,
       });
       col.push(p);
@@ -276,17 +318,18 @@ export function scaffold(s0: number, s1: number, u: number, height: number, extr
     }
     poles.push(col);
   }
-  const base = toWorld(s0, u, 0).y;
   for (let lvl = 2; lvl <= height; lvl += 2) {
     for (let i = 0; i < poles.length - 1; i++) {
       const sm = s0 + i * 2 + 1;
       const pos = toWorldAbs(sm, u + side * 0.55, base + lvl, new THREE.Vector3());
+      // across the street is -x here, so the street side of a scaffold on the right is +x
       const p = G.destruction.add(pos, theta(sm), [0.62, 0.03, 1.0], {
-        mat: planks, density: 500, release: 40, supports: [...poles[i], ...poles[i + 1]], label: 'Scaffolding', sound: 'wood', ...extra,
+        visual: liftModel(side, i * 3 + lvl, i === ((lvl / 2) % 2) && poles.length > 2, false), density: 500, release: 40, supports: [...poles[i], ...poles[i + 1]], label: 'Scaffolding', sound: 'wood', ...extra,
       });
       out.push(p);
-      // little cross brace for looks
-      const brace = G.destruction.add(toWorldAbs(sm, u, base + lvl - 1, new THREE.Vector3()), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.8, theta(sm), 0)), [0.02, 1.25, 0.02], {
+      // a brace across every other bay, alternate ways
+      if ((i + lvl / 2) % 2 && poles.length > 2) continue;
+      const brace = G.destruction.add(toWorldAbs(sm, u - side * 0.06, base + lvl - 1, new THREE.Vector3()), new THREE.Quaternion().setFromEuler(new THREE.Euler((lvl / 2) % 2 ? 0.8 : -0.8, theta(sm), 0, 'YXZ')), [0.02, 1.3, 0.02], {
         shape: 'cyl', mat: steel, density: 2000, release: 30, supports: [poles[i][0]], sound: 'metal', ...extra,
       });
       out.push(brace);

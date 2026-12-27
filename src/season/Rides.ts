@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../art/Shade';
 import { G } from '../ctx';
 import { color, M } from '../art/Materials';
 import { ball, cyl, lathe, loft, Parts, pipe, q, rbox, V3 } from '../art/Model';
@@ -259,7 +260,7 @@ export function beam(at: THREE.Vector3) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 1, 1, 0, 0, 0, 1], 2));
   geo.setIndex([0, 2, 1, 1, 2, 3]);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    ...GLOWING, side: THREE.DoubleSide,
     vertexShader: `varying vec2 vK;
       void main() {
         vK = uv;

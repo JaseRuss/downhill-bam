@@ -4,9 +4,16 @@ import { canvas, rng } from './Textures';
 import { ball, cyl, extrude, lathe, loft, Parts, pipe, rbox, torus, V3 } from './Model';
 import { UNIT } from './Architecture';
 import { buildHuman, D as BODY, Outfit } from './Humanoid';
+import { apron } from './Accessories';
+import { barber, bookshop, boutique, grocer } from './Rooms';
+import { ROOM_D, ROOM_H, ROOM_W } from './RoomSize';
 import { QUALITY } from '../core/Platform';
-import { dry, HAZE_GLSL, winterUniforms } from '../season/Winter';
+import { dry } from '../season/Winter';
+import { LIGHT_GLSL, lightUniforms } from './Shade';
+import { SKY_GLSL, skyUniforms } from './Sky';
 import { XMAS } from '../season/Season';
+
+export { ROOM_W };
 
 /**
  * Fake shop interiors ("interior mapping"). A few little rooms are built and rendered once into
@@ -17,12 +24,11 @@ import { XMAS } from '../season/Season';
  * Room space (metres): x across the window, y up from the floor, z out of the window (the glass
  * is at z = 0, the back wall at z = -ROOM_D). Each window is split into tiles ROOM_W wide.
  */
-export const ROOM_W = 3.5;
-const ROOM_H = 3.0;
-const ROOM_D = 3.5;
 /** The window's bottom edge sits this far above the room's floor. */
 const SILL = 0.5;
-const KINDS = 4;
+export const KINDS = 8;
+/** Rooms with words in them, which can't just be turned round for the shop next door. */
+const WORDY = [2, 3];
 
 let cubes: THREE.Texture[] = [];
 let material: THREE.ShaderMaterial | null = null;
@@ -33,6 +39,7 @@ type Room = { g: THREE.Scene; p: Parts };
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.userData.words = !!(mat as THREE.MeshStandardMaterial).emissiveMap;
   m.position.set(x, y, z);
   g.add(m);
   return m;
@@ -62,7 +69,7 @@ function boardTex(lines: string[], bg: string, fg: string) {
 
 type Paper = 'damask' | 'boards' | 'tiles' | 'stripe';
 /** What's on the walls, top to bottom: a frieze, the paper, a dado rail, and panelling or tiles below. */
-function wallTex(kind: Paper, paper: string, ink: string, dado: string) {
+export function wallTex(kind: Paper, paper: string, ink: string, dado: string) {
   const c = canvas(512, 440), g = c.getContext('2d')!, r = rng(paper.length + ink.charCodeAt(2) + ink.charCodeAt(4));
   g.fillStyle = paper;
   g.fillRect(0, 0, 512, 440);
@@ -121,7 +128,7 @@ function wallTex(kind: Paper, paper: string, ink: string, dado: string) {
 }
 
 /** An empty room: floor, walls and ceiling, seen from inside, plus lights. */
-function shell(wallM: THREE.Material, floor: THREE.Material, ceil: number, trim: number, light: number, intensity: number): Room {
+export function shell(wallM: THREE.Material, floor: THREE.Material, ceil: number, trim: number, light: number, intensity: number): Room {
   const g = new THREE.Scene(), p = new Parts();
   g.background = new THREE.Color(0x111111);
   const W = ROOM_W, H = ROOM_H, D = ROOM_D;
@@ -162,7 +169,7 @@ function shell(wallM: THREE.Material, floor: THREE.Material, ceil: number, trim:
   return { g, p };
 }
 
-function floorMat(hex: number, boards: boolean) {
+export function floorMat(hex: number, boards: boolean) {
   const c = canvas(256, 256);
   const g = c.getContext('2d')!, r = rng(hex);
   const base = new THREE.Color(hex), v = new THREE.Color();
@@ -199,19 +206,21 @@ function floorMat(hex: number, boards: boolean) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, side: THREE.BackSide });
 }
 
-let folk = 0;
+let folk = 0, half = 0;
+const SHIRTS = [0x7a2f3a, 0x35506a, 0xd8c9a4, 0x4a6a3f, 0x5a4a6a, 0xb9b4aa];
 /**
  * Somebody in the shop, the same sort of body as the folk out on the street. `yaw` 0 looks out of the window.
  * Keep them by a wall: the trick that makes the room deep stretches anything standing in the middle of it.
  */
-function person(g: THREE.Object3D, x: number, z: number, yaw: number, shirt: number, o: Partial<Outfit> & { seat?: number; arms?: [number, number, number, number]; nod?: number } = {}) {
+export function person(g: THREE.Object3D, x: number, z: number, yaw: number, shirt: number, o: Partial<Outfit> & { seat?: number; arms?: [number, number, number, number]; nod?: number; apron?: number } = {}) {
   const i = folk++;
   const rig = buildHuman({
-    skin: M.skin(i * 2 + 1), shirt: color(shirt, 0.85), longSleeves: i % 2 === 0, legs: 'trousers', legMat: color([0x2a2c38, 0x3b4a66, 0x4a3a2c][i % 3], 0.85),
-    shoes: color(0x1a1614, 0.6), hair: color([0x2a1a10, 0x6b3a1c, 0xb98a44, 0x8a8a8a, 0x141012][i % 5], 0.9), hairStyle: (['short', 'long', 'bun', 'short', 'wild'] as const)[i % 5],
+    skin: M.skin(i * 2 + 1 + (i > 7 ? 3 : 0)), shirt: color(half && x * x > 0.5 ? SHIRTS[i % 6] : shirt, 0.85), longSleeves: i % 2 === 0, legs: 'trousers', legMat: color([0x2a2c38, 0x3b4a66, 0x4a3a2c][i % 3], 0.85),
+    shoes: color(0x1a1614, 0.6), hair: color([0x2a1a10, 0x6b3a1c, 0xb98a44, 0x8a8a8a, 0x141012][(i + (i > 7 ? 2 : 0)) % 5], 0.9), hairStyle: (['short', 'long', 'bun', 'short', 'wild'] as const)[(i + (i > 7 ? 3 : 0)) % 5],
     height: 1.62 + (i % 3) * 0.05, build: 0.94 + (i % 4) * 0.05,
     hat: XMAS && i % 2 === 0 ? 'santa' : null, ...o,
   });
+  if (o.apron) apron(rig, o.apron);
   const s = rig.height / 1.75;
   if (o.seat !== undefined) {
     rig.root.position.y = o.seat + 0.1 - BODY.pelvisY * s;
@@ -235,13 +244,13 @@ function person(g: THREE.Object3D, x: number, z: number, yaw: number, shirt: num
 
 // ------------------------------------------------------------------ fittings
 /** A bottle standing on `at`, `h` tall, with a label. */
-function bottle(p: Parts, at: V3, glass: THREE.Material, h = 0.29) {
+export function bottle(p: Parts, at: V3, glass: THREE.Material, h = 0.29) {
   const k = h / 0.29;
   p.add(lathe([[0.034, 0], [0.037, 0.015], [0.037, 0.165], [0.03, 0.19], [0.014, 0.215], [0.013, 0.262], [0.017, 0.265], [0.017, 0.288], [0.0001, 0.29]], 10, { cap: 'none' }), glass, at, null, [1, k, 1]);
   p.add(cyl(0.0385, 0.0385, 0.075, 10, true), color(0xeadfc2, 0.8), [at[0], at[1] + 0.09 * k, at[2]]);
 }
 /** A chair facing local +Z, its seat at 0.45. */
-function chair(p: Parts, x: number, z: number, yaw: number, wood: THREE.Material) {
+export function chair(p: Parts, x: number, z: number, yaw: number, wood: THREE.Material) {
   const s = new Parts();
   s.add(rbox(0.38, 0.045, 0.38, 0.015), wood, [0, 0.45, 0]);
   for (const sx of [-1, 1]) {
@@ -252,7 +261,7 @@ function chair(p: Parts, x: number, z: number, yaw: number, wood: THREE.Material
   p.sub(s, [x, 0, z], [0, yaw, 0]);
 }
 /** A framed picture on a wall: a wee view of hills, or a stag if you squint. */
-function picture(p: Parts, at: V3, yaw: number, w: number, h: number, sky: number, hill: number) {
+export function picture(p: Parts, at: V3, yaw: number, w: number, h: number, sky: number, hill: number) {
   const s = new Parts(), gilt = color(0xb8923a, 0.4, 0.6);
   s.add(rbox(w + 0.09, h + 0.09, 0.04, 0.015), gilt, [0, 0, 0]);
   s.add(UNIT, color(sky, 0.8), [0, 0, 0.018], null, [w, h, 0.01]);
@@ -264,7 +273,7 @@ function picture(p: Parts, at: V3, yaw: number, w: number, h: number, sky: numbe
 const BULBS = [0xff3b30, 0x3ddc5a, 0xffd23f, 0x4a90ff, 0xff6ad5];
 
 /** A room dressed for Christmas: the tree, what's under it, and lights and greenery all round. */
-function festoon(g: THREE.Object3D, treeX: number, treeZ: number) {
+export function festoon(g: THREE.Object3D, treeX: number, treeZ: number) {
   if (!XMAS) return;
   const D = ROOM_D, W = ROOM_W, H = ROOM_H;
   const green = color(0x1d5a30, 0.95), lo = color(0x143f22, 0.95);
@@ -490,7 +499,7 @@ function cafe() {
   box(g, 1.7, 0.86, 0.04, -0.65, 2.05, -D + 0.04, boardTex(['FLAT WHITE £3.80', 'TABLET · SCONES', 'SOUP OF THE DAY', '(IT\'S LENTIL)'], '#1d1d1d', '#f4f1ea'));
   p.add(rbox(1.8, 0.05, 0.05, 0.01), wood, [-0.65, 2.5, -D + 0.05]);
   p.add(rbox(1.8, 0.05, 0.05, 0.01), wood, [-0.65, 1.6, -D + 0.05]);
-  person(g, 0.1, -2.9, 0.05, 0xf4f1ea, { arms: [0.7, 0.8, 0.5, 1.1] });
+  person(g, 0.1, -2.9, 0.05, 0xcfc4ae, { apron: 0x2f5a4a, arms: [0.7, 0.8, 0.5, 1.1] });
   // a table down each side
   for (const [sx, z] of [[-1, -1.25], [1, -1.35]]) {
     const x = sx * (X - 0.42);
@@ -569,7 +578,7 @@ function kiltShop() {
   p.add(rbox(0.7, 1.9, 0.06, 0.02), gilt, [-0.2, 1.25, -D + 0.05]);
   box(g, 0.58, 1.78, 0.02, -0.2, 1.25, -D + 0.09, new THREE.MeshStandardMaterial({ map: mt, roughness: 0.3 }));
   box(g, 1.15, 0.36, 0.04, 0.95, 2.45, -D + 0.05, boardTex(['KILT HIRE'], '#f2c14e', '#5a1420'));
-  person(g, 0.12, -2.95, -0.1, 0xf4f1ea, { arms: [0.4, 1.4, 0.4, 1.4] });
+  person(g, 0.12, -2.95, -0.1, 0xb9c4d2, { arms: [0.4, 1.4, 0.4, 1.4] });
   p.add(rbox(1.0, 0.05, 0.42, 0.012), color(0x7a5432, 0.5), [0.1, 0.84, -2.5]);
   p.add(UNIT, wood, [0.1, 0.42, -2.5], null, [0.92, 0.8, 0.34]);
   for (let i = 0; i < 3; i++) p.add(cyl(0.055, 0.055, 0.44, 12), M.tartan(names[i]), [-0.12 + i * 0.13, 0.92, -2.5], [HALF, 0, 0]);
@@ -581,23 +590,40 @@ function kiltShop() {
 /** Which room goes behind a shop's window, going by what's over the door. */
 export function roomFor(name: string): number {
   const n = name.toUpperCase();
-  if (/CAF|BISTRO|HAGGIS|EGG|FRIED|GRILL|CHIPPY|KEBAB|FISH|DELI|ROAST|CHEESE|FUDGE|TABLET|TOFFEE|SHORTBREAD|FILMHOUSE/.test(n)) return 2;
-  if (/\b(PUB|BAR|INN|ARMS|WHISKY|DROP|BULL|DEN|SHAKESPEARE|PIER|HOTEL|CALEDONIAN|PEACOCK|DICKSON'S|HALL)\b/.test(n)) return 0;
-  if (/TARTAN|KILT|CASHMERE|SPORRAN|CLAN|BRAWS|TWEED|\bHAT\b|VINTAGE|CHARITY|BAGPIPE LOFT/.test(n)) return 3;
+  if (/\b(PUB|BAR|INN|ARMS|WHISKY|DRAM|DROP|BULL|DEN|SHAKESPEARE|OLD CHAIN PIER|HOTEL|CALEDONIAN|PEACOCK|DICKSON'S|ORDERS|JUDGE|REST|TOP DECK|MONKEY|BIDDY.S|STARBANK|CLARET|CLUB|WINE)\b|TODDY|UNICORN/.test(n) && !/FUDGE JUDGE|LUNCH/.test(n)) return 0;
+  if (/CAF|BISTRO|HAGGIS|EGG|FRIED|GRILL|GRUB|CHIPPY|CHIPS|KEBAB|FISH BAR|ROAST|TABLET|TOFFEE|SHORTBREAD|SCONE|SARNIE|FLAT WHITE|LUNCH|NOODLE|BAO|PHO |WOK|THAI|PIZZA|SLICE|BURRITO|BURGER|SPOON|ELEVENSES|OYSTER|LOBSTER|DOUGHNUT|ICE CREAM|STOVIES|OINK|ROLLS|KIPPER|COD ALM|HADDOCK|PEAR TREE|TEA/.test(n)) return 2;
+  if (/TARTAN|KILT|SPORRAN|CLAN|BRAWS|TWEED|BAGPIPE LOFT|WOOLLEN|PLAID|TAILOR|BREEKS|KNOT SHOP/.test(n)) return 3;
+  if (/BOOK|LIBRARY|WRITERS|QUILLS|TOME|CHAPTER|MAPS|STAMPS|VINYL|VIDEO|FILM|GALLERY|SOLICIT|LETTING|BANK|MARGIN|INSURANCE|OFFICE|MUSEUM|CURIOUS|WIZARD|WAND|MAGIC|GHOST|SPOOKY|POSTCARD|TICKETS|GAME|MONEY|CLOCKS|LAND\b|CONDUCTOR|USHER|ANTIQ|FURNITURE|PAWN|MOUSE|CRYPT|HERITAGE|STAIR|SHELF|TOURS/.test(n)) return 4;
+  if (/HAIR|FADES|CURL UP|TATTOO|TANNING|GYM|PILATES|NAILS|BONES|GOTH|FRANKENSTEIN|BARBER|CLOSE ENC/.test(n)) return 5;
+  if (/OPTICIAN|SPECS|MONOCLE|SHOES|BOOTS|SOCKS|CLOTHES|CLOSET|CASHMERE|GOWNS|PRIMARNI|JENN|VINTAGE|CHARITY|HAT\b|BOATER|UMBRELLA|PHONE|QUILT|RUG|CARPET|LAUNDER|DEPARTMENT|ST JAMES|OMNI|THREADS|BOBS|GROOMS|YARN|OUTLET|FASHION|SECONDS/.test(n)) return 6;
+  if (/CORNER|NEWSAGENT|CHANDLER|FISH|CREEL|NETS|LOAF|BAKER|BISCUIT|BUTTER|CHEESE|DELI|ORGANIC|SKLEP|FLOWER|HARDWARE|ROPES|SAILOR|LIFEBOAT|BUOYS|ELECTRIC|JUNK|REPAIR|KEYS|LOCKS|VAPE|BOOKIES|BIKE|M\.O\.T|TOLL|JUNCTION|DOCK|SHORE|IMPORTED|LOCAL|GREGGS|MARKET|FARRIER|LIVERY|FUDGE|TAT\b/.test(n)) return 7;
   return 1;
 }
 
 /** Build the rooms and render them into cubemaps (once; they survive restarts). */
 export function initInteriors(renderer: THREE.WebGLRenderer) {
   if (cubes.length) return;
-  const builders = [pub, giftShop, cafe, kiltShop], sharp = QUALITY.detail >= 1;
-  for (const build of builders) {
+  const builders = [pub, giftShop, cafe, kiltShop, bookshop, barber, boutique, grocer], sharp = QUALITY.detail >= 1;
+  // each shop has two halves, the second the other way round, so that windows side by side don't show
+  // the same thing twice. The shader turns most of them; the ones with words in are built again
+  const jobs: [number, () => THREE.Scene][] = [...builders.map((b): [number, () => THREE.Scene] => [0, b]), ...WORDY.map((k): [number, () => THREE.Scene] => [1, builders[k]])];
+  for (const [turned, build] of jobs) {
+    half = turned;
     const scene = dry(build);
+    if (half) {
+      const other = new THREE.Group();
+      for (const o of [...scene.children]) {
+        if (o.userData.words) o.position.x *= -1;
+        else other.add(o);
+      }
+      other.scale.x = -1;
+      scene.add(other);
+    }
     scene.traverse((o: any) => {
       if (o.material) [o.material].flat().forEach((m: THREE.Material) => (m.userData.win ??= 'dry'));
       if (o.isMesh && o.material.length === undefined) o.castShadow = o.receiveShadow = !o.material.emissive || o.material.emissive.getHex() === 0;
     });
-    const rt = new THREE.WebGLCubeRenderTarget(sharp ? 384 : 256, { type: THREE.HalfFloatType });
+    const rt = new THREE.WebGLCubeRenderTarget(sharp ? 384 : 200, sharp ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType });
     const cam = new THREE.CubeCamera(0.05, 20, rt);
     cam.position.set(0, ROOM_H / 2, -ROOM_D / 2);
     scene.add(cam);
@@ -613,14 +639,8 @@ export function initInteriors(renderer: THREE.WebGLRenderer) {
   }
 }
 
-/** The haze that glows towards the west, as on everything else (see Winter.ts). */
-const HAZE_FOG = `
-    float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-    vec3 fc = winHaze(vWorld - cameraPosition);
-    #ifdef TONE_MAPPING
-      fc = toneMapping(fc);
-    #endif
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(fc, 1.0)).rgb, ff);`;
+/** Every room there's a picture of: one of each kind, then the wordy ones turned round. */
+const ROOMS = Array.from({ length: KINDS + WORDY.length }, (_, i) => i);
 
 const vert = /* glsl */ `
   varying vec3 vWorld;
@@ -639,16 +659,13 @@ const vert = /* glsl */ `
 `;
 
 const frag = /* glsl */ `
-  ${XMAS ? HAZE_GLSL : ''}
-  uniform samplerCube uRoom0;
-  uniform samplerCube uRoom1;
-  uniform samplerCube uRoom2;
-  uniform samplerCube uRoom3;
-  uniform vec3 uGlass;
+${ROOMS.map((_, i) => `uniform samplerCube uRoom${i};`).join('\n  ')}
   varying vec3 vWorld;
   varying vec3 vN;
   varying vec2 vUv;
   #include <fog_pars_fragment>
+  ${LIGHT_GLSL}
+  ${SKY_GLSL}
   void main() {
     const float W = ${ROOM_W.toFixed(2)}, H = ${ROOM_H.toFixed(2)}, D = ${ROOM_D.toFixed(2)};
     vec3 N = normalize(vN);
@@ -667,24 +684,33 @@ const frag = /* glsl */ `
     vec3 dir = vec3(hit.x, hit.y - H * 0.5, hit.z + D * 0.5);
     // which room it is comes in with the UVs
     float kind = floor(vUv.x / (W * 8.0) + 0.001);
-    vec3 c = kind < 0.5 ? textureCube(uRoom0, dir).rgb : kind < 1.5 ? textureCube(uRoom1, dir).rgb : kind < 2.5 ? textureCube(uRoom2, dir).rgb : textureCube(uRoom3, dir).rgb;
-    c *= 0.95;
-    // the glass: a little of the sky at glancing angles
-    float fr = pow(1.0 - abs(d.z), 4.0);
-    c = mix(c, uGlass, 0.1 + fr * 0.55);
+    bool turned = mod(tile, 2.0) > 0.5;
+    if (turned && !(kind > ${WORDY[0]}.0 - 0.5 && kind < ${WORDY[1]}.0 + 0.5)) dir.x = -dir.x;
+    vec3 c;
+${ROOMS.map((_, i) => `    ${i ? 'else ' : ''}if (${i < KINDS ? `abs(kind - ${i}.0) < 0.5${WORDY.includes(i) ? ' && !turned' : ''}` : `abs(kind - ${WORDY[i - KINDS]}.0) < 0.5`}) c = textureCube(uRoom${i}, dir).rgb;`).join('\n')}
+    // what the glass mirrors: the sky over the roofs opposite, or the front of them
+    vec3 R = reflect(V, N);
+    // old plate glass ripples a little
+    vec2 wob = textureLod(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.09, 5.0).gb - 0.5;
+    R = normalize(R + T * wob.x * 0.09 + vec3(0.0, wob.y * 0.07, 0.0));
+    vec4 sl = streetLight(vWorld, normalize(vec3(R.x, 0.0, R.z) + 1e-4));
+    float roofs = 1.0 - sl.x, seenSky = smoothstep(roofs - 0.05, roofs + 0.05, R.y);
+    float bay = texture2D(uNoise, vec2((R.x / max(0.2, abs(dot(R, N))) + vWorld.x + vWorld.z) * 0.05, R.y * 0.8)).r;
+    vec3 mirror = mix(sl.yzw * (0.7 + 0.9 * bay) * (R.y < 0.0 ? 0.8 : 1.0), skyRaw(R), seenSky);
+    float fr = 0.085 + 0.915 * pow(1.0 - abs(dot(V, N)), 5.0);
+    c = mix(c * ${XMAS ? '1.7' : '0.62'}, mirror, fr);
     // glazing bars between the rooms and a transom across the top
     float lx = abs(vUv.x - tile * W - W * 0.5);
-    if (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03) c = vec3(0.04);
+    if (mod(tile, 8.0) < 3.5 && (lx > W * 0.5 - 0.045 || abs(vUv.y - 1.45) < 0.03)) c = vec3(0.02) + sl.yzw * 0.04;
     ${XMAS ? `// frost creeping in from the corners of each pane, and the snow it stands on
     vec2 q = vec2(W * 0.5 - lx, min(vUv.y, vUv.y > 1.45 ? 9.0 : 1.45 - vUv.y + 0.25));
     float fern = 0.5 + 0.5 * sin(vUv.x * 31.0 + sin(vUv.y * 23.0) * 2.0) * sin(vUv.y * 37.0 + sin(vUv.x * 19.0) * 2.5);
     float fr2 = smoothstep(0.62, 0.0, q.x * 0.9 + q.y * 1.5 + fern * 0.22);
     c = mix(c, vec3(0.62, 0.74, 0.95) * (0.5 + 0.35 * fern), fr2 * 0.8);
     if (vUv.y < 0.05 + 0.02 * sin(vUv.x * 5.0)) c = vec3(0.55, 0.60, 0.72);` : ''}
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(throughAir(c), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    ${XMAS ? HAZE_FOG : '#include <fog_fragment>'}
   }
 `;
 
@@ -695,31 +721,15 @@ export function windowMaterial() {
   material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uRoom0: { value: null }, uRoom1: { value: null }, uRoom2: { value: null }, uRoom3: { value: null }, uGlass: { value: new THREE.Color(XMAS ? 0x35426b : 0xb7c4cc) } },
+      Object.fromEntries(ROOMS.map((i) => [`uRoom${i}`, { value: null }])),
     ]),
     vertexShader: vert,
     fragmentShader: frag,
     fog: true,
   });
-  if (XMAS) for (const k of ['uWinHaze', 'uWinGlow', 'uWinDusk'] as const) material.uniforms[k] = winterUniforms[k];
-  for (let i = 0; i < KINDS; i++) material.uniforms[`uRoom${i}`].value = cubes[i] ?? fallback;
+  for (const i of ROOMS) material.uniforms[`uRoom${i}`].value = cubes[i] ?? fallback;
+  Object.assign(material.uniforms, lightUniforms, { uSky: skyUniforms.uSky });
   return material;
-}
-
-/**
- * A shop window `w` x `h` metres, as a plane facing +Z (its bottom edge at y = 0), with room `kind`
- * (see `roomFor`) behind it. UVs are in room-space metres, each kind of room 8 tiles along from the last.
- */
-export function shopWindow(w: number, h: number, kind: number) {
-  const geo = new THREE.PlaneGeometry(w, h);
-  geo.translate(0, h / 2, 0);
-  const n = Math.max(1, Math.round(w / 3));
-  const stretch = ROOM_W / (w / n);
-  const offset = (((kind % KINDS) + KINDS) % KINDS) * ROOM_W * 8;
-  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, offset + (pos.getX(i) + w / 2) * stretch, pos.getY(i));
-  return new THREE.Mesh(geo, windowMaterial());
 }
 
 export function interiorsReady() {

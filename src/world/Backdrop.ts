@@ -5,8 +5,7 @@ import { QUALITY } from '../core/Platform';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roof } from '../art/Architecture';
 import { XMAS } from '../season/Season';
-import { DUSK } from '../season/Winter';
-import { winterSky } from '../season/Sky';
+import { AIR } from '../art/Shade';
 import { Bulb, bulbPoints } from '../season/Bulbs';
 
 /**
@@ -14,58 +13,7 @@ import { Bulb, bulbPoints } from '../season/Bulbs';
  * spires falling away on both sides, and hazy far-off Edinburgh landmarks (Calton Hill, Arthur's
  * Seat, the Firth of Forth and Fife, the Pentlands).
  */
-export const HAAR = XMAS ? DUSK.haze.clone() : new THREE.Color(0xb7bfc7);
-
-const skyVert = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    vec4 p = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * p;
-    gl_Position.z = gl_Position.w; // always at the far plane
-  }
-`;
-
-const skyFrag = /* glsl */ `
-  uniform vec3 uTop;
-  uniform vec3 uHorizon;
-  uniform vec3 uSunDir;
-  uniform float uTime;
-  varying vec3 vDir;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-  }
-  float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-    return v;
-  }
-  void main() {
-    vec3 d = normalize(vDir);
-    float h = clamp(d.y, -0.2, 1.0);
-    vec3 col = mix(uHorizon, uTop, pow(max(h, 0.0), 0.55));
-    // clouds projected onto a dome
-    if (d.y > 0.0) {
-      vec2 uv = d.xz / (d.y + 0.12) * 1.4 + vec2(uTime * 0.012, uTime * 0.004);
-      float c = fbm(uv);
-      float cover = smoothstep(0.42, 0.78, c);
-      float shade = fbm(uv * 1.7 + 3.0);
-      vec3 cloud = mix(vec3(0.62, 0.65, 0.69), vec3(0.93, 0.94, 0.95), shade);
-      col = mix(col, cloud, cover * smoothstep(0.0, 0.25, d.y) * 0.9);
-    }
-    // weak sun glow through the overcast
-    float s = max(dot(d, normalize(uSunDir)), 0.0);
-    col += vec3(1.0, 0.85, 0.6) * pow(s, 24.0) * 0.35 + vec3(1.0, 0.9, 0.75) * pow(s, 4.0) * 0.08;
-    // fade into the haar at the horizon so the land meets the sky
-    col = mix(uHorizon, col, smoothstep(-0.02, 0.12, d.y));
-    gl_FragColor = vec4(col, 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`;
+export const HAAR = AIR.haze;
 
 function haze(hex: number, k: number) {
   return new THREE.Color(hex).lerp(HAAR, k);
@@ -89,33 +37,12 @@ function snowyHill(geo: THREE.BufferGeometry, mat: THREE.MeshBasicMaterial, squa
 }
 
 export class Backdrop {
-  sky: THREE.Mesh;
-  private skyMat: THREE.ShaderMaterial;
-  private t = 0;
 
   /** World spots the city must leave alone (gardens, the sea). */
   private keepOut: (x: number, z: number) => boolean;
 
-  constructor(private scene: THREE.Scene, sunDir: THREE.Vector3, keepOut?: (x: number, z: number) => boolean) {
+  constructor(private scene: THREE.Scene, keepOut?: (x: number, z: number) => boolean) {
     this.keepOut = keepOut ?? (() => false);
-    this.skyMat = XMAS ? winterSky() : new THREE.ShaderMaterial({
-      vertexShader: skyVert,
-      fragmentShader: skyFrag,
-      uniforms: {
-        uTop: { value: new THREE.Color(0x7d90a6) },
-        uHorizon: { value: HAAR.clone() },
-        uSunDir: { value: sunDir.clone().normalize() },
-        uTime: { value: 0 },
-      },
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-    });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), this.skyMat);
-    this.sky.frustumCulled = false;
-    this.sky.renderOrder = -10;
-    scene.add(this.sky);
-
     this.ground();
     this.city();
     this.landmarks();
@@ -289,11 +216,5 @@ export class Backdrop {
     const p = bulbPoints(list);
     p.frustumCulled = false;
     this.scene.add(p);
-  }
-
-  update(dt: number, camera: THREE.Camera) {
-    this.t += dt;
-    this.skyMat.uniforms.uTime.value = this.t;
-    this.sky.position.copy(camera.position);
   }
 }

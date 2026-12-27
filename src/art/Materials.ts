@@ -1,8 +1,13 @@
 import * as THREE from 'three';
-import { ashlarTex, barrelTex, cobbleTex, graniteTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
+import { barrelTex, tartanTex, TARTANS, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
+import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
+import { skyReflection } from './Sky';
+import { BRONZE } from './Shade';
 
 const cache = new Map<string, THREE.Material>();
+/** Sawn wood. Whatever it's put on gets its texture laid along the grain (see `grained` in Model.ts). */
+const timber = (tint: THREE.ColorRepresentation) => { const x = surfaceMat('timber', { tint }); x.userData.grain = true; return x; };
 
 function m(key: string, make: () => THREE.Material) {
   const dry = isDry();
@@ -30,37 +35,10 @@ export function envReady<T extends THREE.MeshStandardMaterial>(mat: T, strength 
   return mat;
 }
 
-/**
- * A wee sky to reflect: haar overhead, warm stone below, a soft sun. There is no scene-wide
- * environment (it would relight the whole street), only reflections on chrome, paint and glass.
- */
+/** What shiny things reflect: the season's sky (the street's own light is added by Shade.ts). */
 export function makeEnv(renderer: THREE.WebGLRenderer) {
   if (envTex) return envTex;
-  const s = new THREE.Scene();
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(20, 24, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 p;
-        void main(){
-          float h = p.y;
-          vec3 top = vec3(0.50, 0.62, 0.80), hor = vec3(0.86, 0.88, 0.90), gnd = vec3(0.20, 0.18, 0.16);
-          vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.55)) : mix(hor * 0.55, gnd, pow(-h, 0.4));
-          float sun = max(0.0, dot(normalize(p), normalize(vec3(0.45, 0.72, 0.35))));
-          c += vec3(1.0, 0.93, 0.80) * (pow(sun, 60.0) * 6.0 + pow(sun, 6.0) * 0.35);
-          // a row of tenement windows along the horizon gives chrome something to catch
-          float band = smoothstep(0.02, 0.06, h) * (1.0 - smoothstep(0.16, 0.22, h));
-          c = mix(c, vec3(0.34, 0.30, 0.26), band * step(0.5, fract(atan(p.z, p.x) * 3.0)) * 0.8);
-          gl_FragColor = vec4(c, 1.0);
-        }`,
-    }),
-  );
-  s.add(sky);
-  const pm = new THREE.PMREMGenerator(renderer);
-  envTex = pm.fromScene(s, 0.03).texture;
-  pm.dispose();
-  sky.geometry.dispose();
+  envTex = skyReflection(renderer);
   for (const [mat, k] of envMats) {
     mat.envMap = envTex;
     mat.envMapIntensity = k;
@@ -78,46 +56,55 @@ export function color(hex: number | string, rough = 0.8, metal = 0) {
   });
 }
 
+/** What the street is laid with: coloured at its corners (grime, soot), and known to the shader as ground. */
+const street = (name: SurfaceName, ground: string, win: string, bump: number) =>
+  m(`street_${name}`, () => {
+    const mat = surfaceMat(name, { vertexColors: true, bump });
+    mat.userData.ground = ground;
+    mat.userData.win = win;
+    return mat;
+  });
+
 export const M = {
-  stone: (hue = 35, light = 52, seed = 1, rx = 1, ry = 1) =>
-    m(`stone${hue}_${light}_${seed}_${rx}_${ry}`, () => {
-      const t = ashlarTex(hue, light, seed).clone();
-      t.repeat.set(rx, ry);
-      t.needsUpdate = true;
-      return withRelief(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 }));
+  /** Squared and coursed sandstone. Texture coordinates run in eights of metres (see TILE in Architecture.ts). */
+  stone: (hue = 35, light = 52, _seed = 1, rx = 1, ry = 1) =>
+    m(`stone${hue}_${light}_${rx}_${ry}`, () => {
+      const c = new THREE.Color().setHSL(hue / 360, 0.17, (light / 100) * 1.02);
+      const mat = surfaceMat('ashlar', { uv: 8, tint: c });
+      if (rx !== 1 || ry !== 1) for (const t of [mat.map, mat.normalMap]) if (t) t.repeat.set(t.repeat.x * rx, t.repeat.y * ry);
+      return mat;
     }),
-  road: () =>
-    m('road', () => {
-      const t = cobbleTex();
-      const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.05, vertexColors: true });
-      mat.userData.win = 'road';
-      return withRelief(mat);
-    }),
-  pavement: () =>
-    m('pave', () => {
-      const mat = new THREE.MeshStandardMaterial({ map: flagTex(), roughness: 0.85, vertexColors: true });
-      mat.userData.win = 'pave';
-      return withRelief(mat);
-    }),
-  cobbleChunk: () => m('cobchunk', () => new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.8 })),
-  slate: () => m('slate', () => withRelief(new THREE.MeshStandardMaterial({ map: slateTex(), roughness: 0.7 }))),
+  /** Any scanned surface, in metres. */
+  surface: (name: SurfaceName, o: SurfaceOpts = {}) => m(`surf_${name}_${JSON.stringify(o)}`, () => surfaceMat(name, o)),
+  setts: () => street('setts', 'setts', 'road', 1),
+  asphalt: () => street('asphalt', 'tar', 'road', 0.9),
+  pavement: () => street('paving', 'pave', 'pave', 0.8),
+  kerb: () => street('kerb', 'pave', 'pave', 0.8),
+  /** Setts dug out of the road: basalt and granite, no two quite alike. */
+  cobbleChunk: (i = 0) => color([0x66625e, 0x57585c, 0x75695f, 0x4b4c50][i & 3], 0.8),
+  /** Lumps of tarmac, with the paler stone that was under it. */
+  tarChunk: (i = 0) => color([0x35363a, 0x3f4043, 0x2f3033, 0x7d7466][i & 3], 0.95),
+  slate: () => m('slate', () => surfaceMat('slate', { uv: 5 })),
   wood: (hue = 28, light = 30, seed = 5) =>
-    m(`wood${hue}_${light}_${seed}`, () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(hue, light, seed), roughness: 0.85 }))),
-  planks: () => m('planks', () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(34, 45, 8, false), roughness: 0.9 }))),
+    m(`wood${hue}_${light}`, () => timber(new THREE.Color().setHSL(((hue % 360) + 4) / 360, 0.3, (light + 4) / 100, THREE.SRGBColorSpace))),
+  /** Scaffold boards and benches: out in all weathers. */
+  planks: () => m('planks', () => timber('#9b8b74')),
   barrel: () => m('barrel', () => new THREE.MeshStandardMaterial({ map: barrelTex(), roughness: 0.7 })),
   barrelEnd: () => m('barrelEnd', () => new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 })),
-  /** Dressed granite in any colour: plinths, copes, old wall stones. */
-  granite: (hex: number) => m(`granite${hex}`, () => withRelief(new THREE.MeshStandardMaterial({ map: graniteTex(), color: hex, roughness: 0.82 }), 0.7)),
+  /** Dressed stone in any colour: plinths, copes, old wall stones. */
+  granite: (hex: number) => m(`granite${hex}`, () => surfaceMat('dressed', { uv: 1.2, tint: hex })),
   /** A plain colour seen from both sides: linings, cones, anything you can look into. */
   both: (hex: number, rough = 0.8, metal = 0) => m(`both_${hex}_${rough}_${metal}`, () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide })),
   metal: () => color(0x2a2c30, 0.45, 0.7),
   steel: () => color(0x9aa3ad, 0.35, 0.8),
+  /** Statues: the colour is worked out in the shader (see BRONZE in Shade.ts). */
+  bronze: () => color(0x808080, 0.42, BRONZE),
   gold: () => color(0xd8a93a, 0.3, 0.9),
   red: () => color(0xc4161c, 0.45, 0.1),
   white: () => color(0xf2efe8, 0.7),
   black: () => color(0x161616, 0.6),
   glass: () =>
-    m('glass', () => new THREE.MeshStandardMaterial({ color: 0xbad6e6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false })),
+    m('glass', () => new THREE.MeshStandardMaterial({ color: 0x8fa9b2, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false })),
   skin: (i = 0) => color([0xf1c7a5, 0xd9a07a, 0x8d5a3b, 0xf6d6c0, 0xb57a52][i % 5], 0.7),
   tartan: (name: keyof typeof TARTANS) =>
     m(`tartan_${name}`, () => {

@@ -1,5 +1,12 @@
+import { openwork, Sight } from '../art/Sight';
+import { buildFar } from '../city/FarCity';
+import { buildCastle } from '../art/Castle';
+import { buildSkyline } from '../art/Skyline';
+import { breathe } from '../art/Trees';
+import { Forest, glades, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
 import { G } from '../ctx';
+import { Contacts } from '../art/Contact';
 import { Physics, STEP } from '../core/Physics';
 import { Sfx } from '../core/Audio';
 import { Input } from '../core/Input';
@@ -19,9 +26,14 @@ import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
 import { Boot, ARC_R } from '../level/Boot';
 import { bake } from '../world/Batcher';
-import { Backdrop, HAAR } from '../world/Backdrop';
+import { buildCountry, land } from '../world/Country';
+import { buildSea } from '../art/Water';
 import { initInteriors } from '../art/Interiors';
 import { makeEnv } from '../art/Materials';
+import { AIR, EXPOSURE, SUN_DIR, SUN_LIGHT, clearLight } from '../art/Shade';
+import { Sky, skyProbe } from '../art/Sky';
+import { LADDER, Post } from '../art/Post';
+import { TownLight } from '../art/Light';
 import { policeTally, resetWanted } from '../props/Homages';
 import { addRun, Cosmetic, COSMETICS, RunTally, SLOTS } from './Cosmetics';
 import { MobileUI } from '../ui/MobileUI';
@@ -65,10 +77,15 @@ export class Game {
   level!: Level;
   sun!: THREE.DirectionalLight;
   arrow!: THREE.Mesh;
-  backdrop!: Backdrop;
   /** Snow, lights and everything else that's only up for Christmas. */
   festive: Festive | null = null;
   boot!: Boot;
+  sky!: Sky;
+  private country: THREE.Group | null = null;
+  private forest: Forest | null = null;
+  /** The finishing passes, on machines that can take them. */
+  post: Post | null = null;
+  private light: TownLight;
   mobile: MobileUI;
   /** Current render resolution multiplier (lowered on the fly on phones if the frame rate drops). */
   pixelRatio = QUALITY.pixelRatio;
@@ -122,12 +139,17 @@ export class Game {
   skipRender = false;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY.antialias, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    // the film curve in Shade.ts (computers put it on at the very end instead: see Post.ts)
+    this.renderer.toneMapping = THREE.CustomToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
+    this.renderer.info.autoReset = false;
+    if (!PLATFORM.mobile) this.post = new Post(this.renderer);
+    this.recallEffort();
+    this.light = new TownLight(this.renderer);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(CAM.fov, 1, 0.1, 2600);
     this.input = new Input(canvas);
@@ -152,6 +174,8 @@ export class Game {
       // back to whichever screen it was opened from
       if (this.state === 'title' || this.state === 'results') $(this.state).classList.add('show');
     });
+    $('creditsBtn').addEventListener('click', () => $('credits').classList.add('show'));
+    $('creditsDone').addEventListener('click', () => $('credits').classList.remove('show'));
     $('swapBtn').addEventListener('click', () => {
       if (!this.swapTo) return;
       this.career.setVehicle(this.swapTo);
@@ -198,13 +222,14 @@ export class Game {
     Road.setCourse(this.tier >= 2 ? 'diversion' : 'royalmile', this.tier);
 
     const scene = new THREE.Scene();
-    const haar = HAAR.clone();
-    scene.background = haar;
-    scene.fog = new THREE.FogExp2(haar, 0.005);
+    clearLight();
+    scene.fog = new THREE.FogExp2(AIR.haze, AIR.density);
     this.scene = scene;
-    // Christmas: the blue hour, with the snow throwing light back up. Otherwise, dreich.
-    scene.add(XMAS ? new THREE.HemisphereLight(0x93a8dd, 0x5e5d72, 1.4) : new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
-    const sun = XMAS ? new THREE.DirectionalLight(0xbccaff, 1.35) : new THREE.DirectionalLight(0xfff0d8, 2.3);
+    this.sky = new Sky(scene);
+    // the light of the sky for everything; what the street does to it is worked out once it's built
+    scene.add(skyProbe());
+    if (!PLATFORM.mobile) scene.environment = makeEnv(this.renderer);
+    const sun = new THREE.DirectionalLight(SUN_LIGHT, 1);
     sun.castShadow = true;
     sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
     const sc = sun.shadow.camera;
@@ -230,19 +255,23 @@ export class Game {
     });
     if (XMAS) this.festive = new Festive(scene);
     G.fx = new Fx(scene);
+    G.contacts = new Contacts(scene);
     G.destruction = new Destruction(scene, G.physics);
     G.destruction.maxDebris = QUALITY.maxDebris;
     G.scoring = new Scoring(this.hud);
     G.crowd = new Crowd();
     resetWanted();
+    planted.length = glades.length = openwork.length = 0;
     G.terrain = new Terrain(scene, G.physics);
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
     this.festive?.dress(this.tier);
-    this.backdrop = new Backdrop(scene, new THREE.Vector3(-22, 48, -26), this.level.keepOut);
+    this.country = buildCountry(scene);
+    if (!this.level.sea) buildSea(scene, land()?.sea ?? -20, Road.flat((Road.S_MIN + Road.S_MAX) / 2, 0));
     // baked scenery chunks that fade into the haar (the far silhouettes ignore fog and stay)
     this.fogged = bake(scene).filter((m) => (m.material as THREE.Material & { fog?: boolean }).fog !== false);
     this.festive?.finish();
+    this.lightUp();
     this.boot = new Boot(scene, START_S, this.spec);
     this.boot.setAngle(BOOT_REST);
     this.hud.setMarks(this.level.tour.slice(1).filter((t) => t.s < FINISH_S + 5), START_S, FINISH_S);
@@ -279,6 +308,34 @@ export class Game {
     this.rig.goto(this.level.stops[0], 0.01, true);
   }
 
+  /** Work out the light of the finished street (see Light.ts). */
+  private lightUp() {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    const p = new THREE.Vector3();
+    for (let s = Road.S_MIN; s <= Road.S_MAX; s += 5) {
+      Road.flat(s, 0, p);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
+    }
+    const m = 130, box: [number, number, number, number] = [x0 - m, z0 - m, x1 + m, z1 + m];
+    const solid = (o: THREE.Mesh) => !(o.material as THREE.Material).transparent && !o.userData.near;
+    const town = this.fogged.filter(solid);
+    // the rest of the city, wherever there's nothing in the way, and then trees round all of it
+    const far = buildFar(this.scene, this.light.survey(this.scene, town, box), (M) => { buildCastle(M); buildSkyline(M); })?.children ?? [];
+    this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, [...town, ...far], box)), ...planted]);
+    const canopy = this.forest.canopy();
+    this.scene.add(this.forest.group, canopy);
+    const ground = [...G.terrain.look.meshes(), ...(this.country?.children.filter((c) => c.userData.land) ?? [])];
+    this.light.bake(this.scene, { town: [...town, ...far, canopy], ground, box }, !PLATFORM.mobile);
+    this.scene.remove(canopy);
+    canopy.geometry.dispose();
+    canopy.dispose();
+    // what hides what, for leaving out of the picture whatever's behind the houses
+    this.sight = new Sight(this.light.survey(this.scene, [...town, ...far, ...ground], box).map(), openwork);
+    const still = [...G.terrain.look.meshes(), ...(this.country?.children ?? []), ...far, ...this.forest.group.children.filter((m) => m.userData.trees)];
+    this.unfogged = still.filter((m) => !this.fogged.includes(m as THREE.Mesh));
+    this.sight.watch([...this.fogged, ...still]);
+  }
+
   teardown() {
     // bailing out of a run part-way: what the tracker showed him earning is kept
     if (!this.recorded && (this.state === 'run' || this.state === 'ending')) this.career.bankTally(this.runTally());
@@ -287,10 +344,14 @@ export class Game {
     this.sfx.engineHum(false, 0);
     G.fx.clear();
     G.crowd.dispose();
+    G.contacts.dispose();
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
+      if (o.isInstancedMesh) o.dispose();
     });
+    this.sight = undefined;
+    this.fogged = this.unfogged = [];
     G.physics.dispose();
   }
 
@@ -756,36 +817,70 @@ export class Game {
     this.rig.look.lerp(look, 1 - Math.exp(-dt * 1.6));
   }
 
+  private sunX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
+  private sunY = new THREE.Vector3().crossVectors(SUN_DIR, this.sunX);
+  /** Keep the near shadow map round `at`, moving it a whole texel at a time so its edges don't crawl. */
+  private aimSun(at: THREE.Vector3) {
+    const px = 76 / this.sun.shadow.mapSize.x, t = this.sun.target.position;
+    const snap = (d: THREE.Vector3) => Math.round(at.dot(d) / px) * px;
+    t.copy(this.sunX).multiplyScalar(snap(this.sunX)).addScaledVector(this.sunY, snap(this.sunY)).addScaledVector(SUN_DIR, at.dot(SUN_DIR));
+    this.sun.position.copy(t).addScaledVector(SUN_DIR, 70);
+  }
+
   /** Static scenery chunks that the haar swallows at a distance. */
   private fogged: THREE.Mesh[] = [];
+  private unfogged: THREE.Object3D[] = [];
+  private sight?: Sight;
+  private turn = 0;
+
+  /** Whether something out of sight could still throw its shadow on what we're looking at. */
+  private shades(b: THREE.Sphere) {
+    const t = this.sun.target.position, dx = b.center.x - t.x, dy = b.center.y - t.y, dz = b.center.z - t.z, R = 38 + b.radius, X = this.sunX, Y = this.sunY;
+    return Math.abs(dx * X.x + dy * X.y + dz * X.z) < R && Math.abs(dx * Y.x + dy * Y.y + dz * Y.z) < R && dx * SUN_DIR.x + dy * SUN_DIR.y + dz * SUN_DIR.z > -40;
+  }
 
   /** Hide props, tourists and pigeons lost in the haar, and scenery chunks too deep in it to see. */
   private cull() {
     const c = this.camera.position;
+    const cut = !!this.sight?.update(c);
     const fog = this.scene.fog as THREE.FogExp2 | null;
     if (fog) {
       // past this the haar lets through less than 0.5% of anything: not worth drawing
-      const cut = 2.3 / fog.density;
+      const deep = 2.3 / fog.density;
       for (const m of this.fogged) {
         const bs = m.geometry.boundingSphere!;
-        m.visible = bs.center.distanceTo(c) - bs.radius < (m.userData.near || cut);
+        m.visible = bs.center.distanceTo(c) - bs.radius < (m.userData.near || deep) && (!m.userData.unseen || (m.castShadow && this.shades(bs)));
       }
     }
+    for (const m of this.unfogged) m.visible = !m.userData.unseen;
     const R2 = QUALITY.cullDistance * QUALITY.cullDistance;
     const vis = (o: THREE.Object3D) => {
       const dx = o.position.x - c.x, dz = o.position.z - c.z;
       o.visible = dx * dx + dz * dz < R2;
     };
-    for (const p of G.destruction.parts) if (p.state !== 'gone') vis(p.mesh);
-    for (const t of G.crowd.tourists) vis(t.mesh);
-    for (const f of G.crowd.flocks) for (const b of f.birds) vis(b.mesh);
+    // the same for things that move about, an eighth of them at a time
+    const turn = (this.turn = (this.turn + 1) & 7), see = this.sight;
+    let i = 0;
+    const hid = (o: THREE.Object3D, up: number) => {
+      if ((i++ & 7) === turn || cut) { const p = o.position; o.userData.unseen = !!see && !see.clear(c.x, c.y + 0.5, c.z, p.x, p.y + up, p.z); }
+      if (o.userData.unseen) o.visible = false;
+    };
+    for (const p of G.destruction.parts) if (p.state !== 'gone') { vis(p.mesh); hid(p.mesh, Math.max(p.half.x, p.half.y, p.half.z) + 1); }
+    for (const t of G.crowd.tourists) {
+      vis(t.mesh);
+      hid(t.mesh, 2.2);
+      // nobody's face through the lens
+      const p = t.mesh.position, dx = p.x - c.x, dz = p.z - c.z;
+      if (dx * dx + dz * dz < 1.7 && c.y - p.y < 2.6) t.mesh.visible = false;
+    }
+    for (const f of G.crowd.flocks) for (const b of f.birds) { vis(b.mesh); hid(b.mesh, 1.5); if (b.mesh.visible) b.lod(c); }
   }
 
   /** Phones: drop the render resolution when the frame rate sags, raise it again when there's headroom. */
   private adaptResolution(fps: number, dt: number) {
-    // (and computers too at Christmas, if they've already had to give up the glow)
-    const struggling = !!this.festive?.bloom && !this.festive.bloom.on;
-    if (!(QUALITY.dynamicResolution || struggling) || dt > 1.2 || (window as any).__paused) return;
+    if (dt > 1.2 || (window as any).__paused) return;
+    if (this.post) return this.adaptEffort(fps, dt);
+    if (!QUALITY.dynamicResolution) return;
     if (fps < 40) {
       this.slowFor += dt;
       this.fastFor = 0;
@@ -794,7 +889,7 @@ export class Game {
       this.slowFor = 0;
     } else this.slowFor = this.fastFor = 0;
     let pr = this.pixelRatio;
-    if (this.slowFor > 1.5) pr = Math.max(struggling ? 0.7 : 0.55, pr - 0.15);
+    if (this.slowFor > 1.5) pr = Math.max(0.55, pr - 0.15);
     else if (this.fastFor > 5) pr = Math.min(QUALITY.pixelRatio, pr + 0.1);
     if (pr !== this.pixelRatio) {
       this.pixelRatio = pr;
@@ -802,6 +897,55 @@ export class Game {
       this.resize();
       this.slowFor = this.fastFor = 0;
     }
+  }
+
+  private rung = 0;
+  private slips = 0;
+  /** Computers: step down the ladder of effects while the frame rate sags, and back up if there's plenty in hand. */
+  private adaptEffort(fps: number, dt: number) {
+    if (fps < 45) {
+      this.slowFor += dt * (fps < 28 ? 2 : 1);
+      this.fastFor = 0;
+    } else if (fps > 57) {
+      this.fastFor += dt;
+      this.slowFor = 0;
+    } else this.slowFor = this.fastFor = 0;
+    let to = this.rung;
+    if (this.slowFor > 2) to++;
+    // a step up that didn't hold is waited on longer each time
+    else if (this.fastFor > 12 * 2 ** this.slips) to--;
+    to = Math.max(0, Math.min(LADDER.length - 1, to));
+    if (to !== this.rung) {
+      if (to > this.rung && this.fastFor === 0) this.slips = Math.min(5, this.slips + 1);
+      this.setEffort(to);
+      this.slowFor = this.fastFor = 0;
+      try {
+        // start there next time, rather than stuttering down to it again
+        localStorage.setItem('downhillbam.effort', String(to));
+      } catch {}
+    }
+  }
+
+  /** Pick up at the effort this machine settled on last time. */
+  private recallEffort() {
+    if (!this.post || location.search.includes('debug')) return;
+    try {
+      const r = Math.floor(+(localStorage.getItem('downhillbam.effort') ?? 0));
+      if (r > 0 && r < LADDER.length) {
+        this.rung = r;
+        this.post.effort = LADDER[r];
+        this.pixelRatio = Math.min(QUALITY.pixelRatio, LADDER[r].scale);
+        this.renderer.setPixelRatio(this.pixelRatio);
+      }
+    } catch {}
+  }
+
+  setEffort(rung: number) {
+    this.rung = rung;
+    this.post!.effort = LADDER[rung];
+    this.pixelRatio = Math.min(QUALITY.pixelRatio, LADDER[rung].scale);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.resize();
   }
 
   private toScreen(p: THREE.Vector3) {
@@ -979,8 +1123,7 @@ export class Game {
     }
     // keep the sun's shadow box around what we're looking at
     const focus = this.state === 'tour' || this.state === 'title' ? this.rig.look : tp;
-    this.sun.target.position.copy(focus);
-    this.sun.position.copy(focus).add(new THREE.Vector3(-22, 48, -26));
+    this.aimSun(focus);
 
     if (this.state === 'run' || this.state === 'ending') this.trackKit(dt);
     this.hud.update(dt);
@@ -988,18 +1131,21 @@ export class Game {
     this.input.endFrame();
 
     this.cull();
-    this.backdrop.update(dt, this.camera);
+    G.contacts.update(this.camera.position);
+    this.sky.update(dt);
+    breathe(dt);
+    this.forest?.update(this.camera.position);
     this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
     if (!this.skipRender) {
-      this.renderer.render(this.scene, this.camera);
-      this.festive?.bloom?.render(this.renderer);
+      this.renderer.info.reset();
+      if (this.post) this.post.render(this.scene, this.camera);
+      else this.renderer.render(this.scene, this.camera);
     }
 
     this.frames++;
     this.fpsT += dtReal;
     if (this.fpsT > 0.5) {
       this.adaptResolution(this.frames / this.fpsT, this.fpsT);
-      this.festive?.bloom?.watch(this.frames / this.fpsT, this.fpsT);
       this.hud.fps.textContent = `${Math.round(this.frames / this.fpsT)} fps · ${this.renderer.info.render.calls} draws · ${G.destruction.debris.length} debris`;
       this.frames = 0;
       this.fpsT = 0;

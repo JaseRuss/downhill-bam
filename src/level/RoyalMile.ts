@@ -1,9 +1,15 @@
+import { OBSCURA } from '../city/Obscura';
+import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { G } from '../ctx';
-import { buildStreet, plainFronts, bayFacades, guideWalls, Reserved } from './Buildings';
+import { buildTown, rails, Reserved } from '../city/Town';
+import { trafficJam } from '../city/Queue';
+import { closeAt } from '../city/Closes';
+import { ESPLANADE, gatehouse } from '../city/Gatehouse';
+import { FORECOURT, palace } from '../city/Palace';
 import * as SP from './SetPieces';
 import { scaffold } from '../props/Props';
-import { toWorld } from '../world/Road';
+import { baseH, toWorld } from '../world/Road';
 import { skooshCan } from '../props/Pickups';
 import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages';
 
@@ -27,7 +33,7 @@ export const TOUR: TourInfo[] = [
   { name: 'Fringe Festival Stage', pts: '1,500 FRINGE BENEFIT', blurb: 'Hit the ramp, fly off the stage, land in the front row. Five stars.', s: 293, cam: [277, 1, 3.5], look: [294, -4.5, 1.6] },
   { name: 'Tron Kirk Market', pts: 'HAGGIS HAT-TRICK 1,200 · PHONE BOX', blurb: 'Swing right into Hunter Square: haggis stall, red phone box, fudge. Three haggis is a hat-trick.', s: 350, cam: [328, 1, 4.5], look: [350, 5.5, 1.4] },
   { name: "The World's End", pts: '1,200 THROUGH THE WALL', blurb: 'The old Flodden Wall. In 1513 it was the edge of the world. Now it is in your way.', s: 425, cam: [412, 0.5, 2.6], look: [425, 0, 0.8] },
-  { name: 'Canongate Tolbooth Clock', pts: '2,000 CLOCK', blurb: 'Branch right, hit the ramp (hop for extra height) and clock the clock.', s: 484, cam: [470, 2.5, 3], look: [484, 8, 3] },
+  { name: 'Canongate Tolbooth Clock', pts: '2,000 CLOCK', blurb: 'Branch left, hit the ramp (hop for extra height) and clock the clock.', s: 492, cam: [476, -2.5, 3], look: [492, -8, 3] },
   { name: 'Palace of Holyroodhouse', pts: '1,500 per GATE · FINISH', blurb: 'Burst through the royal gates to finish. The King is not in. Probably.', s: 585, cam: [566, 0, 4], look: [590, 0, 2] },
 ];
 
@@ -36,8 +42,8 @@ export interface Level {
   name: string;
   tour: TourInfo[];
   stops: { cam: THREE.Vector3; look: THREE.Vector3 }[];
-  /** World spots the backdrop city must stay clear of (gardens, the sea...). */
-  keepOut?: (x: number, z: number) => boolean;
+  /** The level has laid its own sea. */
+  sea?: boolean;
 }
 
 export function tourStops(tour: TourInfo[]) {
@@ -46,20 +52,32 @@ export function tourStops(tour: TourInfo[]) {
 
 export function buildRoyalMile(): Level {
   const reserved: Reserved[] = [
-    { side: 1, s0: 36, s1: 56 },
-    { side: -1, s0: 88, s1: 106 },
-    // side bays on the right (built by bayFacades)
-    { side: 1, s0: 134, s1: 222 },
-    { side: -1, s0: 336, s1: 368 },
-    { side: -1, s0: 415, s1: 433 },
-    { side: 1, s0: 332, s1: 372 },
-    { side: 1, s0: 466, s1: 506 },
+    { side: 1, s0: HUB.s0, s1: HUB.tip }, // the Hub, and the fork in the road
+    { side: 1, s0: 142, s1: 198 }, // St Giles'
+    { side: 1, s0: 340, s1: 364 }, // the Tron Kirk
+    { side: -1, s0: SP.TOLBOOTH[0], s1: SP.TOLBOOTH[1] }, // the Canongate Tolbooth
   ];
-  plainFronts.length = 0;
-  plainFronts.push({ side: -1, s0: 286, s1: 303 }); // the Fringe stage
-  buildStreet(reserved, -4, 570);
-  bayFacades([[142, 198], [478, 498]]);
-  guideWalls(-4, 570);
+  buildTown({
+    from: -4, to: 570, reserved, look: () => 'oldtown', close: closeAt,
+    named: [
+      { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
+      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
+    ],
+    corners: {
+      'RAMSAY LANE|hi': OBSCURA,
+      "ST MARY'S STREET|lo": { name: "THE WORLD'S END", kind: 'pub', wall: 'rubble', floors: 4, noAwning: true } },
+    plain: [{ side: -1, s0: 286, s1: 303 }],
+    plots: [HUB_PLOT],
+    walls: [...ESPLANADE, ...FORECOURT, HUB_WALL],
+    also: (city) => {
+      city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      SP.theHub(city);
+      SP.kirks(city);
+      city.floodlit(0xffc080, 1.9, 10, baseH(SP.PALACE_S), () => void palace(city, SP.PALACE_S));
+    },
+  });
+  trafficJam(-10, SP.PALACE_S);
+  rails(-4, SP.PALACE_S);
 
   SP.castleEsplanade();
   SP.whiskyPyramid(47, 1.0);
@@ -71,20 +89,20 @@ export function buildRoyalMile(): Level {
   SP.fringeStage();
   SP.tronKirk();
   SP.worldsEnd(425);
-  SP.tolbooth(488);
+  SP.tolbooth(492);
   SP.holyrood();
   // a can of SKOOSH for the long run down from the Tron to the World's End
   skooshCan(318, 0);
   // nods to the local games industry: wee marchers, the polis, an arcade cabinet
   marchers(252, 8);
-  marchers(445, 7);
+  marchers(456, 7);
   policeCar(120, -4.2);
   policeBox(172, -6.6);
-  policeBox(395, 6.5);
+  policeBox(398, 6.5);
   policeCar(540, 4.2);
   policeCar(574, -4.4, 0.4);
   arcadeCabinet(266, -6.7);
-  arcadeCabinet(452, 6.6);
+  arcadeCabinet(468, 6.6);
 
   // more buskers working the Mile: mimes and pipers out by the kerb
   G.crowd.tourist(150, 5.2, 'mime');
@@ -93,13 +111,13 @@ export function buildRoyalMile(): Level {
   G.crowd.tourist(520, 5.0, 'piper');
 
   // extra scaffolding on a couple of ordinary lands
-  scaffold(116, 124, -6.7, 6);
+  scaffold(232, 240, -6.7, 6);
   scaffold(256, 262, 6.7, 6);
-  scaffold(462, 470, -6.7, 6);
+  scaffold(510, 514, 6.7, 6);
 
-  SP.scatter([
-    [-60, 6], [38, 56], [88, 106], [140, 200], [203, 214], [224, 232], [280, 310], [334, 368], [418, 434], [484, 506], [565, 700],
-  ]);
+  SP.furnish(10, 570, {
+    shut: [[38, 56], [88, 106], [140, 200], [203, 214], [224, 232], [280, 310], [334, 368], [418, 434], [482, 502], [565, 700]],
+  });
 
   return { name: 'The Royal Mile', tour: TOUR, stops: tourStops(TOUR) };
 }

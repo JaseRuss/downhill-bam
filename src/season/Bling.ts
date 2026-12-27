@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../art/Shade';
 import { color, M } from '../art/Materials';
 import { ball, cyl, lathe, loft, Parts, pipe, q, V3 } from '../art/Model';
 import type { VehicleId } from '../vehicle/Vehicles';
@@ -196,7 +197,7 @@ function pool(r: number) {
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }),
+    new THREE.MeshBasicMaterial({ map: t, ...GLOWING, premultipliedAlpha: true, opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }),
   );
   m.renderOrder = 1;
   return m;

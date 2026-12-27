@@ -1,4 +1,5 @@
 import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
 import * as THREE from 'three';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
@@ -7,13 +8,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { color } from '../art/Materials';
 import { ball, cyl, loft, model, Parts, q, rbox } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
-import { bakeFigure, buildHuman, carollerOutfit, cyclistOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
-import { bagpipes, bicycle, bumbag, camera, helmet, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
+import { bakeFigure, buildHuman, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
+import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
-export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller';
+export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman' | 'vendor';
 
 /** How a wee marcher behaves: walking back and forth across the street, blocking, or floating down. */
 export type MarchRole = 'walker' | 'blocker' | 'floater';
+
+const grip = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
 export class Tourist implements Entity {
   kind = 'tourist';
@@ -29,7 +32,10 @@ export class Tourist implements Entity {
   bob = Math.random() * 10;
   seed = Math.random() * 10;
   half: number;
-  photographer = Math.random() < 0.35;
+  photographer = Math.random() < 0.2;
+  /** How they stand about, and on which leg. */
+  idle: Idle = IDLES[Math.floor(Math.random() * IDLES.length)];
+  private lefty = Math.random() < 0.5;
   /** Influencers: the phone screen that flashes. */
   private flash: THREE.Mesh | null = null;
   private flashT = 1 + Math.random() * 4;
@@ -52,12 +58,12 @@ export class Tourist implements Entity {
 
   constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0) {
     const fan = type === 'hearts' || type === 'hibs';
-    const outfit = type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
+    const outfit = type === 'workie' ? workerOutfit(0xd6e420, Math.random) : type === 'warden' ? workerOutfit(0xd8e82a, Math.random) : type === 'doorman' ? doormanOutfit(Math.random) : type === 'caroller' ? carollerOutfit(Math.random) : type === 'cyclist' ? cyclistOutfit(Math.random) : type === 'marcher' ? marcherOutfit() : type === 'wizard' ? wizardOutfit(Math.random) : type === 'influencer' ? influencerOutfit(Math.random) : fan ? fanOutfit(type, Math.random) : type === 'ghost' ? ghostOutfit() : type === 'mime' ? mimeOutfit() : type === 'piper' ? piperOutfit() : touristOutfit(Math.random);
     this.rig = buildHuman(outfit);
     this.half = this.rig.height / 2;
     const p = toWorld(s, u, this.half + yOff + 0.03);
     // face roughly towards the middle of the street (figures face +X)
-    const d = forward(s).multiplyScalar((Math.random() - 0.5) * 1.6).add(right(s).multiplyScalar(-Math.sign(u || 1)));
+    const d = forward(s).multiplyScalar((Math.random() - 0.5) * (type === 'vendor' ? 0.5 : 1.6)).add(right(s).multiplyScalar(-Math.sign(u || 1)));
     this.faceYaw = Math.atan2(-d.z, d.x);
     this.body = G.physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).lockRotations().setLinearDamping(0.4).setCcdEnabled(true),
@@ -75,7 +81,16 @@ export class Tourist implements Entity {
     this.rig.root.position.y = -this.half;
     this.mesh.add(this.rig.root);
     this.props();
+    if (this.type === 'doorman') this.idle = 'behind';
+    if (this.type === 'vendor') this.idle = (['chat', 'folded', 'hips', 'ease'] as const)[Math.floor(Math.random() * 4)];
+    if (this.stands) poseIdle(this.rig, this.idle, this.seed, this.lefty);
     G.scene.add(this.mesh);
+    G.contacts?.add(this.mesh, this.bike ? 0.4 : 0.17, this.bike ? 0.3 : 0.22, this.half, 0.78, () => this.mesh.parent !== null);
+  }
+
+  /** Just standing about, rather than performing. */
+  private get stands() {
+    return this.type === 'tourist' || this.type === 'vendor' || this.type === 'workie' || this.type === 'warden' || this.type === 'doorman';
   }
 
   /** Bits and bobs: bagpipes, a lantern, a camera. */
@@ -91,6 +106,9 @@ export class Tourist implements Entity {
       const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#f4f1ea', '#b3121c']][Math.floor(Math.random() * 3)];
       scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
     }
+    else if (this.type === 'vendor') apron(r, [0x1f3a2c, 0x23304e, 0x7a1f24, 0x2b2b2e, 0xd8cfb8][Math.floor(Math.random() * 5)]);
+    else if (this.type === 'workie') hiVis(r, 0xf2c21a, true);
+    else if (this.type === 'warden') hiVis(r, 0x1c1c22);
     else if (this.type === 'ghost') lantern(r);
     else if (this.type === 'wizard') {
       specs(r);
@@ -100,8 +118,7 @@ export class Tourist implements Entity {
       scarf(r, a, b, -1);
       wand(r);
       // a pointy hat on some
-      if (Math.random() < 0.4) {
-        if (r.hat) r.hat.visible = false;
+      if (r.outfit.covered) {
         pointyHat(r, Math.random() < 0.5);
       }
     } else if (this.type === 'influencer') {
@@ -112,9 +129,10 @@ export class Tourist implements Entity {
       // a two-colour bar scarf round the neck
       scarf(r, this.type === 'hearts' ? '#7a1f3d' : '#0b6b3a', '#f2f2f2', 1);
     } else if (this.type === 'tourist') {
-      camera(r, this.photographer);
-      if (Math.random() < 0.4) bumbag(r);
-      if (XMAS && Math.random() < 0.55) {
+      if (this.idle === 'phone' && !this.photographer) (this.lefty = false), phone(r, false);
+      else if (this.photographer || Math.random() < 0.3) camera(r, this.photographer);
+      if (Math.random() < 0.12 && r.outfit.top !== 'coat') bumbag(r, [0x31508a, 0x1c1c20, 0x8a2f3a][Math.floor(Math.random() * 3)]);
+      if (XMAS && (Math.random() < 0.5 || (r.outfit.top === 'coat' && r.outfit.sex === 'f'))) {
         const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#1b3f7a', '#f4f1ea'], ['#5a2a6a', '#d8c2e8']][Math.floor(Math.random() * 4)];
         scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
       }
@@ -333,21 +351,20 @@ export class Tourist implements Entity {
       if (this.lod) this.lod.visible = false;
       rig.root.visible = true;
     }
-    poseStand(rig, this.bob + this.seed);
+    if (this.stands) poseIdle(rig, this.idle, this.bob * 0.7 + this.seed, this.lefty);
+    else poseStand(rig, this.bob + this.seed);
     if (this.type === 'piper') {
-      rig.shoulderL.rotation.set(-0.3, 0, 0.9);
-      rig.shoulderR.rotation.set(0.3, 0, 1.0);
-      rig.elbowL.rotation.z = 1.5;
-      rig.elbowR.rotation.z = 1.4 + Math.sin(this.bob * 8) * 0.08;
+      // both hands on the chanter, the left one uppermost, fingers going
+      const k = rig.height / 1.75, f = Math.sin(this.bob * 8) * 0.004;
+      reach(rig, true, [0.262 * k, (-0.05 + f) * k, 0.03 * k], [-0.1, -0.5, 1], 0.085);
+      reach(rig, false, [0.275 * k, (-0.14 - f) * k, -0.02 * k], [-0.2, -0.6, -1], 0.085);
+      rig.head.rotation.set(0, 0.06, -0.06);
       rig.chest.rotation.z = Math.sin(this.bob * 3) * 0.05; // swaying to the tune
       rig.kneeL.rotation.z = -Math.max(0, Math.sin(this.bob * 3)) * 0.3; // tapping a foot
     } else if (this.type === 'caroller') {
       // book up in both hands, swaying to the tune, chin up on the high notes
       const ph = this.bob * 1.9;
-      rig.shoulderL.rotation.set(-0.12, 0.35, 0.62);
-      rig.shoulderR.rotation.set(0.12, -0.35, 0.62);
-      rig.elbowL.rotation.z = 1.05;
-      rig.elbowR.rotation.z = 1.05;
+      for (const z of [1, -1]) reach(rig, z > 0, [0.36, 0.11, z * 0.12], [-0.5, -1, z * 0.7], 0.08);
       rig.chest.rotation.x = Math.sin(ph) * 0.05;
       rig.head.rotation.set(-Math.sin(ph) * 0.06, 0, 0.06 + Math.max(0, Math.sin(ph * 0.5 + this.seed)) * 0.22);
     } else if (this.type === 'mime') {
@@ -407,10 +424,6 @@ export class Tourist implements Entity {
       rig.pelvis.rotation.z = -0.32;
       rig.chest.rotation.z = -0.25;
       rig.head.rotation.z = 0.35;
-      rig.shoulderL.rotation.set(-0.12, 0, 1.15);
-      rig.shoulderR.rotation.set(0.12, 0, 1.15);
-      rig.elbowL.rotation.z = 0.25;
-      rig.elbowR.rotation.z = 0.25;
       rig.hipL.rotation.set(0, 0, 1.0 + Math.sin(ph) * 0.42);
       rig.hipR.rotation.set(0, 0, 1.0 - Math.sin(ph) * 0.42);
       rig.kneeL.rotation.set(0, 0, -1.35 - Math.cos(ph) * 0.4);
@@ -418,9 +431,18 @@ export class Tourist implements Entity {
       const crank = this.bike?.getObjectByName('crank');
       if (crank) crank.rotation.z = -ph;
       rig.root.position.y = -this.half + 0.06 * (rig.height / 1.75);
+      // hands on the grips, wherever that leaves the arms
+      if (this.bike) for (const z of [1, -1]) {
+        grip.set(0.36, 1.02, z * 0.24).applyMatrix4(this.bike.matrix);
+        grip.sub(rig.pelvis.position).applyAxisAngle(Z, 0.32).sub(rig.chest.position).applyAxisAngle(Z, 0.25);
+        reach(rig, z > 0, [grip.x, grip.y, grip.z], [-0.4, -1, z * 0.6], 0.07);
+      }
     } else if (this.photographer) {
-      rig.shoulderR.rotation.set(0.1, 0, 1.55);
-      rig.elbowR.rotation.z = 1.9;
+      // the camera up to one eye, the other hand under the lens
+      const k = rig.height / 1.75;
+      reach(rig, false, [0.17 * k, 0.46 * k, -0.07 * k], [0.1, -1, -0.55], 0.08);
+      reach(rig, true, [0.2 * k, 0.4 * k, 0.03 * k], [0.1, -1, 0.5], 0.08);
+      rig.head.rotation.set(0, 0, 0.02);
     }
   }
 
@@ -457,9 +479,9 @@ export class Tourist implements Entity {
       if (!l) byMat.set(mat, (l = []));
       l.push(g);
     };
-    // the body and head, posed as they stand, at a fraction of the detail
+    // the figure, posed as it stands, at a fraction of the detail
     const fig = bakeFigure(this.rig, inv);
-    for (const g of fig.geos) push(fig.mat, g);
+    push(fig.mat, fig.geo);
     // and whatever they're wearing or carrying
     root.traverseVisible((o: any) => {
       if (!o.isMesh || o.userData.fig || Array.isArray(o.material)) return;
@@ -514,53 +536,105 @@ export class Tourist implements Entity {
  * something with wheels arrives.
  */
 export function bird(gull: boolean) {
-  return model(`bird|${gull}`, () => {
+  return model(`bird|${gull}`, () => dry(() => {
     const g = new THREE.Group();
-    const coat = color(gull ? 0xf4f4f0 : 0x7d8590, 0.62), wingC = color(gull ? 0xa9b0b8 : 0x6a727d, 0.62);
-    const neck = color(gull ? 0xffffff : 0x4c7a6a, 0.62), beak = color(gull ? 0xf2b630 : 0x3a3a3a, 0.62), leg = color(gull ? 0xe8a23a : 0xc9566a, 0.62);
-    const k = gull ? 1.25 : 1;
+    const c = (hex: number, r = 0.62) => color(hex, r);
+    const coat = c(gull ? 0xf6f6f2 : 0x6d7681), back = c(gull ? 0xa3abb4 : 0x7d8791), dark = c(gull ? 0x17181a : 0x23262b);
+    const beak = c(gull ? 0xf0b52c : 0x2a2a2c, 0.45), leg = c(gull ? 0xe3a08a : 0xb0525c), hood = c(gull ? 0xfafaf6 : 0x3d454f);
+    const s = q(14, 7), k = gull ? 1.3 : 1;
+    // tail, belly and breast all in one, then the folded back over the top
     const body = new Parts();
     body.add(loft([
-      { t: -0.21, w: 0.035, d: 0.005, x: 0.035 },
-      { t: -0.12, w: 0.046, d: [0.02, 0.012], x: 0.022 },
-      { t: -0.05, w: 0.075, d: [0.056, 0.05] },
-      { t: 0.03, w: 0.082, d: [0.06, 0.062] },
-      { t: 0.1, w: 0.062, d: [0.056, 0.05], x: 0.012 },
-      { t: 0.145, w: 0.03, d: [0.034, 0.026], x: 0.034 },
-    ], { axis: 'x', seg: q(10, 6), sub: 1, cap: 'round', dome: 0.012 }), coat);
-    for (const z of [-0.03, 0.03]) {
-      body.add(cyl(0.006, 0.005, 0.06, 4), leg, [0.0, -0.075, z]);
-      body.add(rbox(0.05, 0.006, 0.03, 0.002, 1), leg, [0.014, -0.1, z]);
+      { t: -0.125, w: 0.022, d: [0.012, 0.012], x: 0.03 },
+      { t: -0.08, w: 0.046, d: [0.032, 0.03], x: 0.017 },
+      { t: -0.02, w: 0.06, d: [0.05, 0.05], x: 0.002 },
+      { t: 0.045, w: 0.065, d: [0.056, 0.058], x: 0 },
+      { t: 0.092, w: 0.054, d: [0.05, 0.05], x: 0.016 },
+      { t: 0.12, w: 0.03, d: [0.034, 0.03], x: 0.036 },
+    ], { axis: 'x', seg: s, sub: 2, cap: 'round', dome: 0.012 }), coat);
+    body.add(loft([
+      { t: -0.215, w: 0.036, d: [0.004, 0.004], x: 0.026 },
+      { t: -0.15, w: 0.03, d: [0.007, 0.006], x: 0.03 },
+      { t: -0.09, w: 0.028, d: [0.014, 0.01], x: 0.03 },
+    ], { axis: 'x', seg: 8, sub: 1, cap: 'flat' }), gull ? coat : back);
+    if (!gull) body.add(rbox(0.028, 0.0095, 0.074, 0.003, 1), dark, [-0.202, 0.026, 0]);
+    for (const z of [-0.026, 0.026]) {
+      body.add(cyl(0.0045, 0.0045, 0.062, 5), leg, [0.006, -0.073, z]);
+      for (const a of [-0.45, 0, 0.45]) body.add(rbox(0.034, 0.005, 0.0065, 0.002, 1), leg, [0.006 + Math.cos(a) * 0.016, -0.1015, z - Math.sin(a) * 0.016], [0, a, 0]);
     }
     g.add(body.build(new THREE.Group()));
-    const head = new Parts();
-    head.add(ball(0.047, q(10, 6)), neck);
-    head.add(loft([{ t: 0.035, w: 0.014, d: 0.012 }, { t: gull ? 0.095 : 0.075, w: 0.002, d: 0.003, x: -0.006 }], { axis: 'x', seg: 5, cap: 'flat' }), beak);
-    for (const z of [-1, 1]) head.add(ball(0.008, 5), color(0x111111, 0.62), [0.026, 0.014, z * 0.036]);
-    head.add(cyl(0.034, 0.042, 0.07, q(8, 5)), neck, [-0.022, -0.04, 0], [0, 0, 0.5]);
+    // neck and head as one, so there's no join; it bobs up and down as they peck
+    const head = new Parts(), sheen = gull ? hood : c(0x3f6152, 0.38);
+    head.add(loft([
+      { t: -0.115, w: 0.03, d: 0.03, x: -0.034 },
+      { t: -0.085, w: 0.0535, d: 0.05, x: -0.034 },
+      { t: -0.05, w: 0.043, d: 0.041, x: -0.019 },
+      { t: -0.02, w: 0.0325, d: 0.032, x: -0.003 },
+      { t: 0.004, w: 0.031, d: 0.032, x: 0.003 },
+    ], { axis: 'y', seg: s, sub: 2, cap: 'none' }), sheen);
+    head.add(ball(0.033, s, 0.94, 1.12, 0.94), hood, [0.004, 0.0, 0]);
+    head.add(loft([{ t: 0.03, w: 0.0095, d: [0.01, 0.008], x: -0.003 }, { t: gull ? 0.062 : 0.05, w: 0.006, d: [0.007, 0.006], x: -0.004 }, { t: gull ? 0.079 : 0.062, w: 0.002, d: [0.003, 0.004], x: -0.009 }], { axis: 'x', seg: 6, sub: 1, cap: 'round', dome: 0.002 }), beak);
+    if (gull) head.add(ball(0.0045, 5), c(0xc8241c), [0.066, -0.008, 0]);
+    else {
+      head.add(loft([{ t: -0.094, w: 0.0535, d: 0.05, x: -0.034 }, { t: -0.077, w: 0.0525, d: 0.049, x: -0.031 }, { t: -0.064, w: 0.0485, d: 0.0462, x: -0.0255 }], { axis: 'y', seg: s, sub: 1, cap: 'none' }), c(0x65486c, 0.38));
+      head.add(ball(0.0065, 6), c(0xe4e2da), [0.036, 0.004, 0]);
+    }
+    for (const z of [-1, 1]) {
+      head.add(ball(0.0062, 7), c(gull ? 0xe9d26a : 0xd4622a, 0.3), [0.0165, 0.007, z * 0.0262]);
+      head.add(ball(0.0042, 6), c(0x08080a, 0.12), [0.0178, 0.007, z * 0.0296]);
+    }
     const h = head.build(new THREE.Group());
-    h.position.set(0.13, 0.08, 0);
+    h.position.set(0.118, 0.1, 0);
     g.add(h);
     for (const z of [-1, 1]) {
       const wing = new Parts();
       wing.add(loft([
-        { t: 0, w: 0.07, d: 0.008 },
-        { t: 0.1, w: 0.062, d: 0.006, z: -0.006 },
-        { t: 0.19, w: 0.04, d: 0.004, z: -0.02, sh: gull ? 0.25 : 0.6 },
-        { t: 0.24, w: 0.012, d: 0.003, z: -0.04, sh: gull ? 0.15 : 0.5 },
-      ], { axis: 'z', seg: 6, cap: 'flat' }), wingC, null, null, [1, 1, z]);
+        { t: -0.032, w: 0.022, d: [0.003, 0.004], x: -0.006 },
+        { t: -0.014, w: 0.045, d: [0.009, 0.005], x: -0.002 },
+        { t: 0.02, w: 0.057, d: [0.013, 0.006], x: 0 },
+        { t: 0.07, w: 0.06, d: [0.012, 0.006], x: 0.002 },
+        { t: 0.14, w: 0.047, d: [0.009, 0.005], x: -0.008 },
+        { t: 0.19, w: 0.028, d: 0.004, x: -0.024 },
+      ], { axis: 'z', seg: 10, sub: 1, cap: 'flat' }), back, null, null, [1, 1, z]);
+      wing.add(loft([
+        { t: 0.182, w: 0.029, d: 0.0045, x: -0.022 },
+        { t: 0.225, w: 0.016, d: 0.0035, x: -0.036 },
+        { t: 0.25, w: 0.004, d: 0.002, x: -0.044 },
+      ], { axis: 'z', seg: 8, sub: 1, cap: 'flat' }), dark, null, null, [1, 1, z]);
+      // two dark bars across a pigeon's wing
+      if (!gull) for (const [t, n] of [[0.098, 0.0575], [0.132, 0.05]]) wing.add(loft([{ t: t - 0.007, w: n, d: 0.0122, x: -0.001 }, { t: t + 0.007, w: n * 0.96, d: 0.0112, x: -0.003 }], { axis: 'z', seg: 10, cap: 'flat' }), dark, null, null, [1, 1, z]);
       const w = wing.build(new THREE.Group());
       w.name = 'wing';
-      w.position.set(-0.01, 0.036, z * 0.06);
-      w.rotation.y = -z * 1.42; // folded
+      w.position.set(0.056, 0.024, z * 0.064);
+      w.rotation.set(z * 0.1, -z * 1.74, -1.0, 'YXZ'); // folded along the flank, front edge down
       g.add(w);
     }
     g.scale.setScalar(k);
     return g;
-  });
+  }));
+}
+
+/** The same from further off, where it's a few pixels: one wee mesh. */
+function farBird(gull: boolean) {
+  return model(`farbird|${gull}`, () => dry(() => {
+    const p = new Parts(), k = gull ? 1.3 : 1, coat = color(gull ? 0xf6f6f2 : 0x6d7681, 0.62), back = color(gull ? 0xa3abb4 : 0x7d8791, 0.62), hood = color(gull ? 0xfafaf6 : 0x3d454f, 0.62), dark = color(gull ? 0x17181a : 0x23262b, 0.62);
+    p.add(loft([{ t: -0.13, w: 0.03, d: 0.02, x: 0.03 }, { t: 0.02, w: 0.066, d: 0.054 }, { t: 0.12, w: 0.03, d: 0.034, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), coat);
+    p.add(loft([{ t: -0.215, w: 0.03, d: 0.005, x: 0.026 }, { t: -0.02, w: 0.069, d: 0.02, x: 0.034 }, { t: 0.06, w: 0.05, d: 0.02, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), back);
+    p.add(rbox(0.04, 0.012, 0.09, 0.002, 1), dark, [-0.19, 0.026, 0]);
+    p.add(loft([{ t: 0, w: 0.045, d: 0.044, x: 0.084 }, { t: 0.09, w: 0.032, d: 0.033, x: 0.12 }], { axis: 'y', seg: 6, cap: 'round' }), hood);
+    p.add(cyl(0.001, 0.009, 0.045, 4), color(gull ? 0xf0b52c : 0x2a2a2c, 0.5), [0.17, 0.095, 0], [0, 0, -Math.PI / 2]);
+    p.add(cyl(0.006, 0.006, 0.07, 3), color(0xb0525c, 0.6), [0.006, -0.07, 0.02]);
+    p.add(cyl(0.006, 0.006, 0.07, 3), color(0xb0525c, 0.6), [0.006, -0.07, -0.02]);
+    const g = p.build();
+    g.scale.setScalar(k);
+    return g;
+  }));
 }
 
 interface Pigeon {
+  /** Shows the wee one or the good one, going by how far off the camera is. */
+  lod(cam: THREE.Vector3): void;
+  near: THREE.Object3D;
   mesh: THREE.Object3D;
   vel: THREE.Vector3;
   flying: boolean;
@@ -576,12 +650,17 @@ class Flock {
   constructor(s: number, u: number, n: number, public gulls = false) {
     this.center = toWorld(s, u, 0);
     for (let i = 0; i < n; i++) {
-      const g = bird(gulls);
+      const g = new THREE.Group(), near = bird(gulls), far = farBird(gulls);
+      g.add(near, far);
       const p = toWorld(s + (Math.random() - 0.5) * 3, u + (Math.random() - 0.5) * 2.5, 0.1);
       g.position.copy(p);
       g.rotation.y = Math.random() * 6;
       G.scene.add(g);
-      this.birds.push({ mesh: g, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5 });
+      const b: Pigeon = {
+        mesh: g, near, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5,
+        lod: (c) => { near.visible = b.flying || g.position.distanceToSquared(c) < 100; far.visible = !near.visible; },
+      };
+      this.birds.push(b);
     }
   }
 
@@ -607,12 +686,12 @@ class Flock {
         b.vel.y += dt * 1.5;
         b.mesh.position.addScaledVector(b.vel, dt);
         b.mesh.rotation.y = Math.atan2(-b.vel.z, b.vel.x);
-        b.mesh.children.forEach((c) => {
+        b.near.children.forEach((c) => {
           if (c.name === 'wing') c.rotation.set(Math.sin(b.t * 40) * 0.9 * (c.position.z > 0 ? 1 : -1), 0, 0);
         });
       } else {
         // peck peck
-        b.mesh.children[1].position.y = 0.08 - Math.max(0, Math.sin(b.t * 6)) * 0.07;
+        b.near.children[1].position.y = 0.08 - Math.max(0, Math.sin(b.t * 6)) * 0.07;
       }
     }
   }
@@ -637,7 +716,19 @@ export class Crowd {
   /** A loose group of tourists, often gathered round something. */
   group(s: number, u: number, n: number, spread = 1.6) {
     n = Math.max(QUALITY.crowd < 1 && Math.random() > QUALITY.crowd ? 0 : 1, Math.round(n * QUALITY.crowd));
-    for (let i = 0; i < n; i++) this.tourist(s + (Math.random() - 0.5) * spread * 2, u + (Math.random() - 0.5) * spread);
+    const at: [number, number][] = [], p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      // not on top of each other, or with a lamp post through the middle of them
+      for (let k = 0; k < 10; k++) {
+        const a = s + (Math.random() - 0.5) * spread * (2 + k * 0.2), b = u + (Math.random() - 0.5) * spread * (1 + k * 0.1);
+        toWorld(a, b, 0, p);
+        if (at.some(([x, z]) => (x - p.x) ** 2 + (z - p.z) ** 2 < 0.55)) continue;
+        if (G.destruction.parts.some((q) => (q.mesh.position.x - p.x) ** 2 + (q.mesh.position.z - p.z) ** 2 < 0.5)) continue;
+        at.push([p.x, p.z]);
+        this.tourist(a, b);
+        break;
+      }
+    }
   }
 
   pigeons(s: number, u: number, n = 7, gulls = false) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../art/Shade';
 import { G } from '../ctx';
 import { M, color } from '../art/Materials';
 import { ball, cyl, extrude, loft, model, Parts, pipe, q, rbox, V3 } from '../art/Model';
@@ -143,7 +144,7 @@ export class Sleigh {
     tg.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
     tg.setAttribute('aT', new THREE.BufferAttribute(this.trailAge, 1));
     this.tm = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
+      ...GLOWING, uniforms: { uT: { value: 0 } },
       vertexShader: `uniform float uT; attribute float aT; varying float vK;
         void main(){ float a = uT - aT; vK = clamp(1.0 - a / 3.2, 0.0, 1.0); vec3 p = position; p.y -= a * a * 0.5;
         vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;

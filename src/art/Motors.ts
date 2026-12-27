@@ -3,9 +3,8 @@ import { M, color } from './Materials';
 import { ball, cyl, lathe, loft, model, Parts, pipe, q, rbox, Ring, V3 } from './Model';
 
 /**
- * Things with engines that aren't Hamish's: parked cars, the polis, the tram, the digger.
- * Road vehicles face +X and sit with the ground 0.85 m below their origin; the tram runs along Z
- * with its origin on the rails.
+ * Big things with engines: the tram and the digger (ordinary traffic is in Cars.ts). The digger faces
+ * +X with the ground 1.1 m below its origin; the tram runs along Z with its origin on the rails.
  */
 const AXLE: V3 = [Math.PI / 2, 0, 0];
 const GLASS = () => color(0x1c2730, 0.12, 0.5);
@@ -21,70 +20,6 @@ export function roadWheel(p: Parts, r: number, width: number, at: V3, hub: THREE
   w.add(lathe([[0.0001, -h * 0.8], [r * 0.2, -h * 0.84], [r * 0.3, -h * 0.66], [r * 0.64, -h * 0.72], [r * 0.64, h * 0.72], [r * 0.3, h * 0.66], [r * 0.2, h * 0.84], [0.0001, h * 0.8]], q(14, 8), { cap: 'none' }), hub, null, AXLE);
   for (let i = 0; i < spokes; i++) w.add(rbox(r * 0.5, r * 0.12, width * 0.8, r * 0.03, 1), hub, new THREE.Matrix4().makeRotationZ((i / spokes) * Math.PI * 2).multiply(new THREE.Matrix4().makeTranslation(r * 0.38, 0, 0)), null, null, 0.8);
   p.sub(w, at);
-}
-
-/** A family hatchback, from bumper to bumper. */
-function carBody(p: Parts, paint: THREE.Material) {
-  const glass = GLASS(), black = color(0x101012, 0.7), chrome = color(0xc4c9cf, 0.28, 0.85);
-  // the body up to the waistline
-  p.add(loft([
-    sec(-2.02, 0.74, -0.42, -0.02), sec(-1.9, 0.86, -0.55, 0.16), sec(-1.2, 0.88, -0.56, 0.2), sec(0.7, 0.88, -0.56, 0.18),
-    sec(1.5, 0.87, -0.56, 0.1), sec(1.92, 0.84, -0.55, 0.0), sec(2.03, 0.72, -0.42, -0.1),
-  ], { axis: 'x', seg: q(20, 10), sub: 1, cap: 'round', dome: 0.04 }), paint);
-  // glass all round, a roof on top, pillars between
-  p.add(loft([sec(-1.72, 0.8, 0.12, 0.3, 3), sec(-1.3, 0.76, 0.12, 0.78, 3), sec(-0.2, 0.74, 0.12, 0.84, 3), sec(0.35, 0.74, 0.12, 0.8, 3), sec(1.0, 0.8, 0.12, 0.22, 3)], { axis: 'x', seg: q(16, 8), cap: 'round', dome: 0.02 }), glass);
-  p.add(loft([sec(-1.34, 0.71, 0.77, 0.815, 4), sec(-0.2, 0.7, 0.83, 0.875, 4), sec(0.39, 0.7, 0.79, 0.835, 4)], { axis: 'x', seg: q(12, 6), cap: 'round', dome: 0.03 }), paint);
-  for (const z of [1, -1]) {
-    p.add(pipe([[1.02, 0.2, z * 0.8], [0.38, 0.8, z * 0.72], [-0.2, 0.845, z * 0.715], [-1.3, 0.785, z * 0.735], [-1.74, 0.28, z * 0.8]], 0.04, { seg: 5, bend: 0.08 }), paint);
-    p.add(rbox(0.09, 0.64, 0.035, 0.012, 1), paint, [-0.42, 0.5, z * 0.752]);
-    // arches, wheels, mirrors, handles
-    for (const x of [-1.3, 1.3]) {
-      p.add(cyl(0.42, 0.42, 0.04, q(16, 8)), black, [x, -0.5, z * 0.868], AXLE);
-      roadWheel(p, 0.33, 0.22, [x, -0.52, z * 0.8]);
-    }
-    p.add(rbox(0.1, 0.075, 0.17, 0.025), paint, [0.86, 0.22, z * 0.95]);
-    for (const x of [0.25, -0.75]) p.add(rbox(0.15, 0.028, 0.02, 0.008, 1), chrome, [x, 0.06, z * 0.885]);
-    // lamps
-    p.add(rbox(0.07, 0.13, 0.36, 0.03), M.emissive(0xfff2c0, 0.8), [1.975, -0.07, z * 0.58], [0, -z * 0.35, 0]);
-    p.add(rbox(0.06, 0.14, 0.34, 0.03), color(0xc01018, 0.2), [-1.985, 0.02, z * 0.6], [0, z * 0.3, 0]);
-  }
-  // bumpers, grille, plates
-  p.add(rbox(0.1, 0.2, 1.52, 0.04), black, [2.0, -0.38, 0]);
-  p.add(rbox(0.1, 0.2, 1.52, 0.04), black, [-2.0, -0.38, 0]);
-  p.add(rbox(0.04, 0.11, 0.72, 0.02), black, [2.035, -0.14, 0]);
-  p.add(ball(0.035, 8, 1, 0.4), chrome, [2.055, -0.14, 0]);
-  p.add(rbox(0.02, 0.11, 0.46, 0.006, 1), color(0xf2f2ee, 0.5), [2.055, -0.38, 0]);
-  p.add(rbox(0.02, 0.11, 0.46, 0.006, 1), color(0xf2c81e, 0.5), [-2.055, -0.2, 0]);
-}
-
-export function carModel(tint: number) {
-  return model(`car|${tint}`, () => {
-    const p = new Parts();
-    carBody(p, color(tint, 0.25, 0.4));
-    return p.build();
-  });
-}
-
-/** The polis: the same car in white, with battenburg checks and a light bar. Returns the two lamps. */
-export function policeCarModel(checks: THREE.Material) {
-  const p = new Parts();
-  carBody(p, color(0xf4f4f2, 0.25, 0.3));
-  const band = (z: number) => {
-    const g = new THREE.PlaneGeometry(3.3, 0.3);
-    p.add(g, checks, [0, -0.1, z], [0, z > 0 ? 0 : Math.PI, 0]);
-  };
-  band(0.893);
-  band(-0.893);
-  p.add(rbox(0.34, 0.05, 1.1, 0.02), color(0x101012, 0.6), [-0.2, 0.895, 0]);
-  const g = p.build();
-  const lamps = [-1, 1].map((z) => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x2a5bff, emissive: 0x2a5bff, emissiveIntensity: 2, roughness: 0.3 });
-    const m = new THREE.Mesh(rbox(0.3, 0.12, 0.5, 0.045), mat);
-    m.position.set(-0.2, 0.965, z * 0.28);
-    g.add(m);
-    return mat;
-  });
-  return { group: g, lamps };
 }
 
 /** The tram: `n` articulated cars along Z, a cab at each end, a pantograph in the middle. */

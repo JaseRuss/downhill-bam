@@ -1358,6 +1358,39 @@ export function clockTex() {
   });
 }
 
+/** The Royal Standard of Scotland: a red lion on gold, inside its double border. */
+export function lionTex() {
+  return memo('lion', () => {
+    const c = canvas(256, 160), g = c.getContext('2d')!, red = '#b8122a';
+    g.fillStyle = '#efb920';
+    g.fillRect(0, 0, 256, 160);
+    g.strokeStyle = red;
+    g.lineWidth = 3.4;
+    g.strokeRect(14, 13, 228, 134);
+    g.strokeRect(21, 20, 214, 120);
+    g.fillStyle = red;
+    for (let i = 0; i < 10; i++) for (const y of [9, 151]) { g.beginPath(); g.ellipse(26 + i * 22.6, y, 3.4, 5.4, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 6; i++) for (const x of [9, 247]) { g.beginPath(); g.ellipse(x, 25 + i * 22, 5.4, 3.4, 0, 0, 7); g.fill(); }
+    // the lion, up on his hind legs, facing the staff
+    g.lineCap = g.lineJoin = 'round';
+    const limb = (w: number, ...p: number[]) => { g.strokeStyle = red; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
+    const lump = (x: number, y: number, a: number, b: number, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
+    lump(122, 66, 17, 22, 0.35); lump(135, 92, 13, 20, -0.45);
+    lump(108, 42, 13, 12); lump(97, 44, 8, 6, 0.2); for (let i = 0; i < 7; i++) lump(113 + Math.cos(i * 0.75 - 1.5) * 12, 44 + Math.sin(i * 0.75 - 1.5) * 14, 6, 5, i * 0.75);
+    limb(9, 112, 62, 96, 58, 86, 48); limb(9, 114, 72, 96, 76, 80, 70); limb(11, 134, 102, 116, 106, 112, 124); limb(8, 112, 124, 104, 130, 97, 128); limb(12, 142, 100, 158, 112, 148, 126); limb(8, 148, 126, 144, 134, 134, 133);
+    limb(6, 146, 92, 172, 96, 168, 72, 164, 52, 178, 42); lump(178, 40, 8, 6, -0.7); lump(170, 52, 6, 4, 0.6);
+    for (const [x, y] of [[84, 46], [79, 69], [95, 128], [131, 133]]) for (const a of [-0.5, 0.1, 0.7]) lump(x - 5 * Math.cos(a), y + 6 * Math.sin(a), 4.4, 2, a);
+    g.fillStyle = '#efb920'; lump(103, 40, 1.8, 1.8); g.fillRect(90, 47, 9, 1.8);
+    // the weave of the bunting
+    g.fillStyle = 'rgba(80,40,0,.07)';
+    for (let y = 0; y < 160; y += 3) g.fillRect(0, y, 256, 1);
+    for (let x = 0; x < 256; x += 3) g.fillRect(x, 0, 1, 160);
+    g.fillStyle = '#e9e6dc';
+    g.fillRect(0, 0, 6, 160);
+    return tex(c, 1, 1);
+  });
+}
+
 export function saltireTex() {
   return memo('saltire', () => {
     const c = canvas(256, 160);

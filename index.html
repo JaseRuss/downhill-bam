@@ -81,7 +81,17 @@
     #careerBar .goal { font-family: 'Special Elite', monospace; font-size: 15px; margin-top: 2px; }
     .meter { height: 10px; background: rgba(255,255,255,.2); border-radius: 5px; margin-top: 6px; overflow: hidden; }
     .meter div { height: 100%; background: var(--gold); }
-    #resetBtn { pointer-events: auto; cursor: pointer; font-size: 12px; opacity: .6; text-decoration: underline; margin-top: 2px; }
+    #resetBtn, #creditsBtn { pointer-events: auto; cursor: pointer; font-size: 12px; opacity: .6; text-decoration: underline; margin-top: 2px; }
+    #creditsBtn { position: fixed; top: 8px; right: 12px; margin: 0; z-index: 1; opacity: .75; }
+    #credits { z-index: 9; background: rgba(10,12,18,.93); justify-content: safe center; align-items: center; overflow-y: auto; padding: 20px 5vw; font-family: 'Special Elite', monospace; }
+    #credits h2 { margin: 0 0 6px; font-family: 'Lilita One', cursive; font-size: 30px; color: var(--gold); letter-spacing: 1px; }
+    #credits p { margin: 6px 0; width: min(90vw, 760px); font-size: 15px; line-height: 1.45; }
+    #credits p b { color: var(--gold); font-weight: 400; }
+    #credits p.sub { opacity: .7; }
+    #credits a { color: inherit; pointer-events: auto; }
+    body.mobile #credits { padding: 8px 5vw; justify-content: flex-start; }
+    body.mobile #credits p { font-size: 11.5px; margin: 3px 0; }
+    body.mobile #credits h2 { font-size: 20px; }
     #results .wrap { display: flex; gap: 22px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
     #results .careerBox { width: min(92vw, 300px); background: rgba(20,18,16,.85); border: 3px solid var(--gold); border-radius: 12px; padding: 14px 16px; font-size: 17px; line-height: 1.4; }
     #results .careerBox h3 { margin: 0 0 6px; color: var(--gold); letter-spacing: 1px; }
@@ -215,6 +225,8 @@
     body.mobile .meter { height: 6px; margin-top: 3px; }
     body.mobile #careerBar .goal { font-size: 12px; }
     body.mobile #garage { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; padding: 4px 2px 8px; touch-action: pan-x; }
+    body.mobile #garage .car:first-child { margin-left: auto; }
+    body.mobile #garage .car:last-child { margin-right: auto; }
     body.mobile .car { flex: 0 0 132px; font-size: 11px; padding: 4px 7px; line-height: 1.15; border-width: 3px; }
     body.mobile .car h4 { font-size: 13px; margin-bottom: 2px; }
     body.mobile .car .stats { font-size: 10px; }
@@ -285,6 +297,7 @@
         <b>A / D</b> or <b>◀ ▶</b> steer &nbsp;·&nbsp; <b>SPACE</b> hop &nbsp;·&nbsp; <b>R</b> restart
       </div>
       <div id="resetBtn">reset progress</div>
+      <div id="creditsBtn">credits &amp; map data</div>
     </div>
   </div>
 
@@ -304,6 +317,18 @@
     <div class="sub">Optional extras from side objectives. Purely for show: nothing here makes you faster.</div>
     <div id="kitSlots"></div>
     <button class="btn" id="kitDone">DONE</button>
+  </div>
+
+  <div id="credits" class="screen">
+    <h2>CREDITS</h2>
+    <p><b>The lie of the land.</b> Streets, buildings and rooflines: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, by way of the Overture Maps Foundation, under the Open Database Licence. Heights: Scottish Public Sector LiDAR, contains public sector information licensed under the Open Government Licence v3.0; Mapzen / Tilezen terrain tiles from open elevation data.</p>
+    <p><b>People.</b> Bodies and clothes start from MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier) and its community packs by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront and wdg, all CC0.</p>
+    <p><b>Trees.</b> Grown with EZ-Tree by Daniel Greenheck, MIT licence.</p>
+    <p><b>Textures.</b> The stone, setts, slate, bark and timber are made from scans by Poly Haven, CC0. The skies were rendered for the game.</p>
+    <p><b>Lettering.</b> Cinzel, Playfair Display, Oswald, Abril Fatface, Lobster, Josefin Sans, Rye, Bebas Neue, Bangers, Lilita One and Special Elite, SIL Open Font Licence and Apache Licence.</p>
+    <p><b>Engine.</b> three.js and Rapier.</p>
+    <p class="sub">Every shop, pub and business in the game is made up, and any that isn't has our apologies about the trolley.</p>
+    <button class="btn" id="creditsDone">DONE</button>
   </div>
 
   <div id="loading">Loading Edinburgh…</div>

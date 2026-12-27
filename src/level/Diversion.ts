@@ -1,37 +1,56 @@
+import * as WE from '../city/WestEnd';
+import { landAt } from '../world/Country';
+import { glades } from '../world/Forest';
+import { openwork } from '../art/Sight';
+import { streetTree } from '../world/StreetTree';
+import { OBSCURA } from '../city/Obscura';
+import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { dry, dryOf } from '../season/Winter';
+import { stall, Wares } from '../props/Stall';
 import { floodlight } from '../season/Flood';
 import { addLamp } from '../season/Lamps';
 import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
+import { buildSea } from '../art/Water';
+import { AIR } from '../art/Shade';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { chevronTex, clockTex, diversionTex, facadeTex, signTex, checkerTex, rng } from '../art/Textures';
-import { hiVis } from '../art/Accessories';
-import { carModel, diggerModel, tramModel } from '../art/Motors';
-import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
+import { saltireTex, chevronTex, diversionTex, signTex, checkerTex, rng } from '../art/Textures';
+import { diggerModel, tramModel } from '../art/Motors';
+import { car as carModel, carLength, carWidth, CarKind } from '../art/Cars';
+import { ball, crease, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox, torus, V3 } from '../art/Model';
 import * as Road from '../world/Road';
+import { LONG } from '../world/StreetMap';
 import { QUALITY } from '../core/Platform';
 import {
-  MARKS, JOIN_S, HALF_ROAD, HALF_STREET, baseH, theta, toWorld, toWorldAbs, toRoad, roadGroup, right, forward, edgeL, edgeR, H,
+  MARKS, JOIN_S, HALF_STREET, baseH, theta, toWorld, toWorldAbs, toRoad, roadGroup, right, forward, edgeL, edgeR, halfRoad, inMouth, pavement, H,
 } from '../world/Road';
-import { backLand, buildStreet, plainFronts, guideWalls, landFace, sideStreet, tenement, staticBox, Reserved, SideStreetOpts, StreetStyle } from './Buildings';
+import type { Look } from '../world/StreetMap';
+import { buildTown, rails, Reserved } from '../city/Town';
+import { trafficJam } from '../city/Queue';
+import { academy, gallery } from '../city/Monuments';
+import { ESPLANADE, gatehouse } from '../city/Gatehouse';
+import { balmoral } from '../city/Balmoral';
+import type { City } from '../city/Mesher';
+import { staticBox } from './Buildings';
 import * as SP from './SetPieces';
-import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
-import { barrier, bench, bollard, communalBin, lampPost, aBoard, cone as coneProp, scaffold, yawQ } from '../props/Props';
+import { bx, cyl, once, crenellate, staticRamp, kicker, pitch, hoist } from './SetPieces';
+import { barrier, bench, bollard, lampPost, cone as coneProp, scaffold, yawQ } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { TOUR as RM_TOUR, TourInfo, Level, tourStops } from './RoyalMile';
-import { princesGardens, inGardens, GARDEN_START } from './Gardens';
 import { skooshCan } from '../props/Pickups';
 import { marchers, policeCar, policeBox, arcadeCabinet } from '../props/Homages';
-import { roomFor, shopWindow } from '../art/Interiors';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
 import * as F from '../art/Fixtures';
+import { gardens } from './Gardens';
 import { Parts as MParts } from '../art/Model';
-import { UNIT, battlements, moulding, roof as aroof, sbox } from '../art/Architecture';
+import { battlements, cast, planar, sbox, statue as figure } from '../art/Architecture';
+import { poseStand, reach } from '../art/Humanoid';
 const mbox = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
 /**
@@ -59,54 +78,9 @@ function trigger(s: number, fn: () => void) {
   });
 }
 
-/** Hi-vis and a cap for traffic wardens and workies. */
-function dressUp(t: { rig: any }, vest: number, cap: number) {
-  hiVis(t.rig, vest, cap);
-}
-
 // =====================================================================
 // helpers: blocked side streets, road-closed walls, finish lines
 // =====================================================================
-
-/** A side street off the route, shut with council barriers. `dir` is the world direction it runs. */
-/** The mouths of the shut side streets, so the direction signs keep out of them. */
-const MOUTHS: { side: number; s0: number; s1: number }[] = [];
-
-/** A round two-sided sign, axis up, for [rim, face, face]: a plain cylinder has the picture on its bottom end upside down. */
-function signDisc(r: number, thick: number) {
-  const g = new THREE.CylinderGeometry(r, r, thick, 20);
-  const uv = g.attributes.uv, end = g.groups[2];
-  const verts = new Set<number>();
-  for (let i = end.start; i < end.start + end.count; i++) verts.add(g.index!.getX(i));
-  for (const v of verts) uv.setXY(v, 1 - uv.getX(v), 1 - uv.getY(v));
-  return g;
-}
-
-function blocked(s: number, side: 1 | -1, name: string, dir?: THREE.Vector3, width = 9, opts?: SideStreetOpts) {
-  if (!on(s + 6)) return;
-  MOUTHS.push({ side, s0: s, s1: s + width });
-  let angle = 90;
-  if (dir) {
-    // measured where sideStreet will turn it back into a direction
-    const sm = s + width / 2;
-    const out = right(sm).multiplyScalar(side);
-    angle = (Math.atan2(dir.dot(out), dir.dot(forward(sm))) * 180) / Math.PI;
-  }
-  // `width` is the mouth along the route; a street carried on from its own centre line keeps its own width
-  sideStreet(s + width / 2, side, name, angle, opts?.origin ? 2 * HALF_STREET : width, Math.round(s), opts);
-  // barriers across the mouth, inside the guide rail so they can be skittled
-  const e = edge(s + width / 2, side);
-  for (let k = 0; 1.4 + k * 2.2 < width; k++) barrier(s + 1.4 + k * 2.2, side * (e - 0.5), 0);
-  const sg = roadGroup(s + width / 2, side * (e - 0.9), 0);
-  sg.add(cyl(0.04, 0.04, 1.3, M.steel(), 0, 0.65, 0, 6));
-  const face = mapMat(signTex(['ROAD', 'CLOSED'], '#c4161c', '#fff', 128, 128));
-  const disc = new THREE.Mesh(signDisc(0.42, 0.04), [M.white(), face, face]);
-  disc.rotation.z = Math.PI / 2;
-  disc.rotation.y = Math.PI / 2;
-  disc.position.y = 1.55;
-  sg.add(disc);
-  add(sg);
-}
 
 function finishLine(s: number, text: string) {
   const w = edgeL(s) + edgeR(s);
@@ -139,44 +113,15 @@ function roadClosed(s: number, next: string) {
   // the street carries on beyond, just closed
 }
 
-/** Lamp posts, bins, benches, tourists and pigeons along a stretch. */
-function scatterAlong(from: number, to: number, exclude: [number, number][], gulls = false, excludeRight: [number, number][] = []) {
-  const free = (s: number) => on(s + 2) && !exclude.some(([a, b]) => s > a && s < b);
-  // stretches where the right-hand side is furnished by a set piece of its own
-  const freeR = (s: number) => !excludeRight.some(([a, b]) => s > a && s < b);
-  let k = 0;
-  for (let s = from; s < to; s += 23) {
-    for (const side of [-1, 1] as const) {
-      const ss = s + side * 3;
-      if (free(ss) && !(side > 0 && (ss > Road.SEA_S0 || !freeR(ss)))) lampPost(ss, side * Math.min(6.9, edge(ss, side) - 0.7));
-    }
-  }
-  for (let s = from + 2; s < to; s += 7 + Math.random() * 7) {
-    if (!free(s)) continue;
-    const side = Math.random() < 0.5 || !freeR(s) ? -1 : 1;
-    const e = edge(s, side);
-    const r = Math.random();
-    k++;
-    if (r < 0.2) {
-      bollard(s, side * 4.95);
-      bollard(s + 1.4, side * 4.95);
-    } else if (r < 0.33) communalBin(s, side * Math.min(6.6, e - 1));
-    else if (r < 0.5) aBoard(s, side * Math.min(6.3, e - 1.3), k);
-    else if (r < 0.6) bench(s, side * Math.min(6.8, e - 0.8));
-    else if (r < 0.7) coneProp(s, (Math.random() - 0.5) * 6);
-    else if (r < 0.9) G.crowd.group(s, side * (5.4 + Math.random() * Math.min(1.4, e - 6.2)), 1 + Math.floor(Math.random() * 3), 1.2);
-    else G.crowd.tourist(s, (Math.random() - 0.5) * 6);
-  }
-  for (let s = from + 10; s < to; s += 36 + Math.random() * 22) if (free(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5), gulls);
-}
-
 // =====================================================================
 // direction signs: a DIVERSION sign before each big turn, chevrons round the outside of it
 // =====================================================================
 /** Where each big turn leads, for the sign before it (the junction has its own). */
 const TURN_SIGNS: Record<string, string> = {
-  victoria: 'GRASSMARKET', westend: 'PRINCES ST', eastend: 'LEITH WALK', foot: 'NEWHAVEN', newhaven: 'THE SHORE',
+  victoria: 'GRASSMARKET', bowturn: 'WEST END', westend: 'PRINCES ST', leithst: 'LEITH WALK', foot: 'NEWHAVEN', newhaven: 'THE SHORE',
 };
+/** Sweeping bends that show you where they're going without any chevrons. */
+const PLAIN_BENDS = ['vicmid', 'bow'];
 
 /** A yellow diversion sign on a post, facing the oncoming vehicle; it can be skittled. */
 function advanceSign(s: number, u: number, dir: 1 | -1, place: string) {
@@ -226,7 +171,7 @@ function directionSigns(): [number, number][] {
     return Math.abs(r.s - s) < 1.8 && Math.abs(r.u - u) < 1.0;
   });
   let s0 = JOIN_S, prevLen = 0;
-  for (const [len, turn, , name] of Road.DIVERSION) {
+  for (const { len, turn, name } of LONG) {
     const start = s0;
     s0 += len;
     const before = prevLen;
@@ -243,11 +188,11 @@ function directionSigns(): [number, number][] {
         taken.push([s - 2.5, s + 2.5]);
       }
     }
-    const n = Math.max(2, Math.round(len / 12));
+    const n = PLAIN_BENDS.includes(name) ? 0 : Math.max(2, Math.round(len / 12));
     for (let i = 0; i < n; i++) {
       const s = start + (len * (i + 0.5)) / n;
       if (!on(s + 2)) continue;
-      if (MOUTHS.some((m) => m.side === outside && s > m.s0 - 1.5 && s < m.s1 + 1.5)) continue;
+      if (inMouth(s, outside, 1.5)) continue;
       if (!clear(s, outside * (edge(s, outside) - 0.45))) continue;
       chevron(s, outside);
       taken.push([s - 1.8, s + 1.8]);
@@ -259,74 +204,10 @@ function directionSigns(): [number, number][] {
 // =====================================================================
 // the castle (it can't sit where the Royal Mile's rock does: King's Stables Road runs under it)
 // =====================================================================
-function castleHill() {
-  const stone = M.stone(34, 46, 11);
-  const g = roadGroup(-50, 0, 0);
-  g.position.y = baseH(-50) - 0.5;
-  const rock = LM.cragModel(0, 29, 23, 22);
-  rock.position.set(12, -6, -22);
-  g.add(rock);
-  const keep = LM.castleKeepModel(0.62);
-  keep.position.x = 10;
-  g.add(keep);
-  floodlight(g, 0xffa860, 1.6, 14);
-  add(g);
-
-  // the cliff along King's Stables Road: crags rising from the pavement to the castle walls
-  const s0 = MARKS.westport + 4, s1 = MARKS.lothian - 2;
-  const r = rng(77);
-  let ci = 0;
-  for (let s = s0; s < s1 && on(s - 10); s += 7, ci++) {
-    const e = edgeR(s);
-    const k = Math.sin(((s - s0) / (s1 - s0)) * Math.PI);
-    const R = 7 + r() * 4;
-    // crags stretched upwards only, and kept slim enough that their ledges never reach the street
-    const m = LM.cragModel(ci, R * 0.8, R * (1.3 + k * 1.6), R * 0.8, r() * 3);
-    const p = toWorld(s, e + R * 1.05, 0);
-    m.position.set(p.x, baseH(s) - 2 + R * (0.3 + k * 0.9), p.z);
-    add(m);
-    // a higher tier of rock behind
-    const m2 = LM.cragModel(ci + 1, R * 1.3, R * 1.3 * 1.4, R * 1.3, r() * 3);
-    const p2 = toWorld(s, e + R * 2.2, 0);
-    m2.position.set(p2.x, baseH(s) + 6 + k * 16, p2.z);
-    add(m2);
-  }
-  // castle curtain wall along the top of the crags
-  for (let s = s0 + 20; s < s1 - 10 && on(s - 10); s += 10) {
-    const k = Math.sin(((s - s0) / (s1 - s0)) * Math.PI);
-    const wg = roadGroup(s, edgeR(s) + 17, 0);
-    wg.position.y = baseH(s) + 18 + k * 18;
-    const wp = new MParts();
-    wp.add(sbox(3, 7, 10.4), stone, [0, 3.5, 0]);
-    battlements(wp, stone, [1.2, 7, -5.2], [1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
-    battlements(wp, stone, [-1.2, 7, -5.2], [-1.2, 7, 5.2], { h: 0.8, t: 0.6, w: 1.0, gap: 0.7 });
-    wp.build(wg);
-    floodlight(wg, 0xffb060, 2.0, 9);
-    add(wg);
-  }
-  // low stone wall at the foot of the cliff
-  for (let s = s0; s < s1 && on(s); s += 6) {
-    const wg = roadGroup(s + 3, edgeR(s + 3) + 0.3, 0);
-    wg.add(bx(0.6, 1.2, 6.1, M.stone(30, 40, 4), 0, 0.5, 0));
-    add(wg);
-  }
-}
-
 // =====================================================================
 // 1. The diversion at the George IV Bridge junction
 // =====================================================================
-/**
- * The mouth of the Royal Mile on the left of the bend: from where the bend's building line leaves
- * the Royal Mile's left-hand building line to where it crosses its right-hand one.
- */
-const RM_MOUTH = [JOIN_S + 12, JOIN_S + 35];
-
 function diversionJunction() {
-  // the Royal Mile carries straight on, shut: the street itself, on its own centre line and at its
-  // own width, so its left-hand lands pick up right where the bend's lands peel away from them
-  const origin = toWorld(JOIN_S, 0, 0), dir = forward(JOIN_S);
-  const peel = toWorld(RM_MOUTH[0], -edgeL(RM_MOUTH[0]), 0).sub(origin).dot(dir);
-  blocked(RM_MOUTH[0], -1, 'ROYAL MILE', dir, RM_MOUTH[1] - RM_MOUTH[0], { origin, len: 70, start: { 1: peel }, joinU: -Road.U_MIN });
   // yellow diversion signs pointing right
   const yellow = signTex(['DIVERSION', '→ → →'], '#f2c14e', '#161616', 256, 160);
   for (const [s, u] of [[96, -5.8], [106, -6.2], [114, -5.6]] as [number, number][]) {
@@ -350,98 +231,32 @@ function diversionJunction() {
 // =====================================================================
 // 2. Victoria Street: painted shopfronts, Victoria Terrace and the broom shop
 // =====================================================================
-const VIC_TINTS = [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60, 0x8e44ad, 0xe67e22, 0x16a085, 0xd35400];
-const VIC_NAMES = ['BIBLIOMANIA BOOKS', 'THE CHEESE CAVE', 'MOODY MAGIC CO.', 'OINK HOG ROAST', 'THE BAGPIPE LOFT', 'TARTAN TOFFEE', 'CURIOUS OWL GIFTS', 'THE HAT SHOP'];
+const VIC_NAMES = ['BIBLIOMANIA BOOKS', 'THE CHEESE CAVE', 'MOODY MAGIC CO.', 'OINK HOG ROAST', 'THE BAGPIPE LOFT', 'TARTAN TOFFEE', 'CURIOUS OWL GIFTS', 'THE HAT SHOP', 'QUILLS & QUIBBLES', 'WAND ON THE RUN', 'BUTTER, BEER & CO', 'THE RED DOOR (BLUE)', "THE UPSIDE DOON BAR", "BROOMS & GROOMS", "THE PAINTED STAIR", "MADAME TWEED"];
+/** Victoria Terrace, on the outside of the bend, and the broom shop across from it. */
+const TERRACE = () => [MARKS.vicmid - 1, MARKS.bow + 20] as const;
+const BROOMS = () => [MARKS.vicmid + 14, MARKS.vicmid + 25] as const;
 
-function victoriaStreet() {
-  const sA = MARKS.victoria + 6, sB = MARKS.westbow - 4;
-  // Victoria Terrace: a raised walkway over a row of wee shops on the outside of the bend
-  for (let s = sA; s < sB; s += 6) {
-    const e = edgeL(s + 3);
-    // no two the same side by side
-    const i = Math.round((s - sA) / 6), tint = VIC_TINTS[(i * 3 + 1) % VIC_TINTS.length], name = VIC_NAMES[(i * 5 + 4) % VIC_NAMES.length];
-    const g = roadGroup(s + 3, -(e + 2.2), 0);
-    g.position.y = baseH(s + 3) - 0.4;
-    const d = i % 2 ? 1 : -1;
-    const paint = color(tint, 0.6), trim = color(new THREE.Color(tint).multiplyScalar(0.55).getHex(), 0.55), dark = color(0x1c1c1c, 0.6);
-    const X = -2.2, vp = new MParts();
-    vp.add(UNIT, color(tint, 0.85), [0, 2.4, 0], null, [4.4, 4.8, 6.2]);
-    // the window on one side: a panelled stall riser, a sill, and a room behind the glass
-    const wz = -d * 0.62, ww = 3.9;
-    const win = shopWindow(ww, 2.1, roomFor(name));
-    win.position.set(X - 0.015, 1.0, wz);
-    win.rotation.y = -Math.PI / 2; // facing the street (local -x on this side)
-    g.add(win);
-    vp.add(UNIT, trim, [X - 0.03, 0.68, wz], null, [0.08, 0.6, ww + 0.16]);
-    for (let k = 0; k < 4; k++) vp.add(F.block(0.05, 0.38, ww / 4 - 0.16, 0.015), paint, [X - 0.065, 0.7, wz + ((k + 0.5) / 4 - 0.5) * ww]);
-    vp.add(F.block(0.2, 0.07, ww + 0.24, 0.02), trim, [X - 0.08, 0.985, wz]);
-    for (const z of [-1, 1]) vp.add(UNIT, trim, [X - 0.04, 2.05, wz + (z * (ww + 0.08)) / 2], null, [0.1, 2.16, 0.08]);
-    vp.add(UNIT, trim, [X - 0.04, 3.12, wz], null, [0.1, 0.08, ww + 0.16]);
-    // the door on the other, half glazed, with a fanlight and a step
-    const dz = d * 2.22;
-    vp.add(UNIT, dark, [X - 0.005, 1.78, dz], null, [0.05, 2.76, 1.06]);
-    vp.add(F.block(0.07, 2.06, 0.92, 0.015), trim, [X - 0.03, 1.44, dz]);
-    vp.add(F.block(0.05, 0.62, 0.66, 0.015), paint, [X - 0.05, 0.86, dz]);
-    vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.055, 1.82, dz], null, [0.03, 0.95, 0.62]);
-    vp.add(UNIT, M.emissive(0xffd9a0, XMAS ? 0.8 : 0.3), [X - 0.035, 2.82, dz], null, [0.03, 0.42, 0.86]);
-    for (const w of [[1.82, 0.03, 0.62], [1.82, 0.95, 0.03], [2.82, 0.42, 0.03]]) vp.add(UNIT, trim, [X - 0.066, w[0], dz], null, [0.03, w[1], w[2]]);
-    vp.add(ball(0.035, 8), M.gold(), [X - 0.1, 1.38, dz - d * 0.36]);
-    vp.add(F.block(0.34, 0.14, 1.1, 0.03), M.granite(0x9a948a), [X - 0.16, 0.44, dz]);
-    // pilasters on plinths, the name on its fascia, a cornice
-    for (const z of [-2.96, 2.96]) {
-      vp.add(UNIT, paint, [X - 0.05, 2.3, z], null, [0.14, 3.8, 0.28]);
-      vp.add(UNIT, trim, [X - 0.08, 0.7, z], null, [0.2, 0.6, 0.34]);
-      vp.add(F.block(0.26, 0.62, 0.32, 0.05), trim, [X - 0.1, 3.64, z]);
-    }
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 0.62), mapMat(signTex([name], '#1c1c1c', '#f2c14e', 512, 58)));
-    sign.position.set(X - 0.075, 3.62, 0);
-    sign.rotation.y = -Math.PI / 2;
-    g.add(sign);
-    vp.add(UNIT, dark, [X - 0.02, 3.62, 0], null, [0.1, 0.72, 5.62]);
-    vp.add(moulding(6.3, 0.3, 0.22), trim, [X, 4.0, 0], null, [-1, 1, 1]);
-    vp.add(UNIT, trim, [X - 0.02, 0.3, 0], null, [0.06, 0.2, 6.2]);
-    // an awning here, a painted sign there
-    if (i % 3 === 0) {
-      const aw = F.awningModel(ww + 0.1, 0.95, ['#a8262c', '#1f5a3c', '#23407a'][(i / 3) % 3], '#f4ecd8');
-      aw.position.set(X - 0.09, 3.2, wz);
-      g.add(aw);
-    } else if (i % 3 === 1) {
-      const hs = F.hangingSign(signTex([name.split(' ')[name.startsWith('THE') ? 1 : 0], '★'], '#5a1420', '#e8c45a', 128, 128, 'Georgia'), 0.72, 0.82);
-      hs.position.set(X - 0.06, 3.3, d * 2.96);
-      g.add(hs);
-    }
-    // the terrace deck, with a moulded edge and iron railings
-    vp.add(sbox(4.6, 0.3, 6.3), M.stone(36, 58, 3), [0, 4.95, 0]);
-    vp.add(moulding(6.3, 0.16, 0.2), M.stone(36, 58, 3), [-2.3, 4.72, 0], null, [-1, 1, 1]);
-    LM2.railing(vp, 6.3, 0.98, [-2.18, 5.1, 0], Math.PI / 2, { gap: 0.21, tip: M.black() });
-    // the lands behind the terrace: two shops to a land, windows from the terrace up, a slate roof
-    const land = Math.floor(i / 2), [fm, fe] = facadeTex(28 + (land % 3) * 4, 44 + ((land * 2) % 3) * 4, 1 + (land % 3));
-    const plain = M.stone(30, 40 + (land % 3) * 5, 3, 1, 2), front = landFace(fm, fe, 6.3, 16);
-    g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(8, 16, 6.3), [plain, front, plain, plain, plain, plain]), { castShadow: true }).translateX(6.2).translateY(8));
-    vp.add(moulding(6.3, 0.35, 0.35), plain, [2.2, 15.65, 0], null, [-1, 1, 1]);
-    vp.add(aroof(8.4, 3.2, 6.3, { ends: false }), M.slate(), [6.2, 16.2, 0]);
-    if (i % 2) {
-      vp.add(sbox(1.0, 2.2, 2.2), plain, [6.2, 19.6, 2.0]);
-      for (let k = 0; k < 4; k++) vp.add(mcyl(0.13, 0.16, 0.55, 8), color(0xc27a4e, 0.9), [6.2, 20.95, 1.25 + k * 0.5]);
-    }
-    vp.build(g);
-    add(g);
-    staticBox(s + 3, -(e + 2.2), g.position.y + 4.95, 2.3, 0.15, 3.15);
+function victoriaStreet(deck: number) {
+  const sA = MARKS.victoria + 34, sB = MARKS.bow + 22;
+  // somebody always leans on the terrace railings
+  const [tA, tB] = TERRACE();
+  for (let s = tA + 4; s < tB - 3; s += 8) {
+    const u = edgeR(s) + 1.0;
+    G.crowd.tourist(s, u, 'tourist', deck - H(s, u));
   }
-  for (let s = sA + 4; s < sB - 4; s += 9) G.crowd.tourist(s, -(edgeL(s) + 1.4), 'tourist', baseH(s + 3) - 0.4 + 5.12 - H(s, -(edgeL(s) + 1.4)));
-  G.crowd.pigeons((sA + sB) / 2, -(edgeL((sA + sB) / 2) + 1.4), 6);
+  G.crowd.pigeons((sA + sB) / 2, -(edgeL((sA + sB) / 2) - 1.6), 6);
 
   // the street the wizard films borrowed from: fans in robes waving wands, and influencers
   // posing for selfies (a few of them in the middle of the road, naturally)
   const people = rng(1997);
-  const bsAt = MARKS.victoria + 26;
+  const bs = (BROOMS()[0] + BROOMS()[1]) / 2;
   const wizards: { scored: boolean }[] = [], influencers: { scored: boolean }[] = [];
   const spot = (inRoad: boolean): [number, number] => {
     for (let k = 0; k < 20; k++) {
       const s = sA + 2 + people() * (sB - sA - 4);
       const side = people() < 0.5 ? -1 : 1;
-      const u = inRoad ? side * (0.8 + people() * 2.6) : side * (5.3 + people() * Math.min(1.6, edge(s, side) - 6.2));
-      if (!inRoad && side > 0 && Math.abs(s - bsAt) < 6) continue; // leave the brooms clear
+      const u = inRoad ? side * (0.8 + people() * 2.6) : side * (halfRoad(s) + 0.7 + people() * Math.max(0.3, edge(s, side) - halfRoad(s) - 1.7));
+      if (!inRoad && side < 0 && Math.abs(s - bs) < 7) continue; // leave the brooms clear
       return [s, u];
     }
     return [sA + 10, 5.6];
@@ -474,19 +289,19 @@ function victoriaStreet() {
   });
 
   // the broom shop, with a rack of besoms on the pavement
-  const bs = MARKS.victoria + 26;
-  tenement(bs - 6, 12, 1, 13, 4711, 'BROOMS & BESOMS · EST. 1692', edgeR(bs), 0x6b3f8a, 9);
   let swept = 0;
   const award = once(() => {
-    G.scoring.award('BROOM BROOM!', 1200, toWorld(bs, 5, 2.5), true, 'brooms');
+    G.scoring.award('BROOM BROOM!', 1200, toWorld(bs, -5, 2.5), true, 'brooms');
     G.commentary.show('Brooms everywhere! Hamish has always wanted tae fly.', 3);
   });
-  const rack = pitch(roadGroup(bs - 0.3, edgeR(bs) - 0.78, 0), bs - 0.3, edgeR(bs) - 0.78, 8.6);
+  const rack = pitch(roadGroup(bs - 0.3, -(edgeL(bs) - 0.78), 0), bs - 0.3, -(edgeL(bs) - 0.78), 8.6);
+  rack.rotation.y += Math.PI;
+  rack.rotation.x *= -1;
   rack.add(F.broomRackModel(8.6));
   add(rack);
   for (let i = 0; i < 7; i++) {
     const s = bs - 4.2 + i * 1.3;
-    G.destruction.add(toWorld(s, edgeR(s) - 0.9, 1.05), theta(s), [0.08, 1.0, 0.08], {
+    G.destruction.add(toWorld(s, -(edgeL(s) - 0.9), 1.05), theta(s), [0.08, 1.0, 0.08], {
       shape: 'cyl', visual: F.besomModel(), dynamic: true, density: 120, points: 120, label: 'Broomstick', sound: 'wood',
       onHit: (p) => {
         if (!(p as any).swept) {
@@ -543,8 +358,8 @@ function grassmarket() {
     G.crowd.tourist(s + 1.2, u - 1.3, 'tourist', 0, 'Drinker Spilled', 150);
   }
 
-  // the Covenanters' Memorial: a round of setts behind railings, a saltire in stone, out on the square
-  const cs = MARKS.grassmarket + 66, cu = 12;
+  // the Covenanters' Memorial: a round of setts behind railings, a saltire in stone, at the east end of the square
+  const cs = MARKS.grassmarket + 14, cu = 12;
   const cg = roadGroup(cs, cu, 0);
   cg.add(F.memorialGroundModel(1.95));
   add(cg);
@@ -566,50 +381,6 @@ function grassmarket() {
 // ---------------------------------------------------------------- the Grassmarket's square
 /** Where the square is full width (the north building line splays out to it either side). */
 const SQ = () => [MARKS.grassmarket + 10, MARKS.westport - 10] as const;
-
-/**
- * The square's paving. The street surface stops at U_MAX, so beyond that the square gets a strip
- * of its own, flagged like the pavement, at pavement height and with a collider of its own.
- */
-function squareSurface() {
-  const s0 = MARKS.grassmarket - 4, s1 = MARKS.westport + 4;
-  const uIn = Road.U_MAX, COLS = 14, DS = 0.5;
-  const pos: number[] = [], uv: number[] = [], col: number[] = [];
-  const r = rng(41);
-  let rows = 0;
-  for (let s = s0; s <= s1 + 1e-6; s += DS, rows++) {
-    // out to well under the lands' fronts; nothing where the building line is inside the street's own surface
-    const uOut = Math.max(uIn, edgeR(s) + 3);
-    for (let j = 0; j <= COLS; j++) {
-      const u = uIn + ((uOut - uIn) * j) / COLS;
-      const p = toWorld(s, u, 0);
-      pos.push(p.x, p.y, p.z);
-      uv.push(u / 2, s / 2);
-      const c = 0.92 + r() * 0.12;
-      col.push(c, c, c * 1.02);
-    }
-  }
-  const idx: number[] = [];
-  for (let i = 0; i < rows - 1; i++) {
-    for (let j = 0; j < COLS; j++) {
-      const a = i * (COLS + 1) + j, b = a + 1, c = a + COLS + 1, d = c + 1;
-      idx.push(a, b, c, b, d, c);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  // vertex-tinted like the street surface, which the static batcher can't keep: straight into the scene
-  const mesh = new THREE.Mesh(geo, M.pavement());
-  mesh.receiveShadow = true;
-  G.scene.add(mesh);
-  // it's part of the ground as far as anything landing on it is concerned
-  const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9);
-  G.physics.register(G.physics.world.createCollider(desc, G.terrain.body), G.terrain);
-}
 
 /**
  * A café bench table: a slatted top with a bench fixed either side, and a parasol through the middle
@@ -646,20 +417,24 @@ const PARASOLS = [0xa8232e, 0x1d5c3a, 0xf1e6c8, 0x1b3d6e];
 function grassmarketSquare() {
   const g0 = MARKS.grassmarket;
   const [a, b] = SQ();
-  squareSurface();
 
   // where the road ends and the square begins: a line of bollards along the kerb, with gaps
   // a trolley will fit through
-  for (let s = a - 6; s < b + 6; s += 4.6) bollard(s, HALF_ROAD + 0.65);
-  for (const s of [g0 + 13, g0 + 37, g0 + 63, g0 + 80]) lampPost(s, 8.2);
-  bench(g0 + 60, 8.4);
-  bench(g0 + 72, 8.4);
+  for (let s = a - 6; s < b + 6; s += 4.6) bollard(s, halfRoad(s) + 0.65);
+  for (const s of [g0 + 20, g0 + 37, g0 + 60, g0 + 80]) lampPost(s, 8.2);
+  bench(g0 + 26, 8.4);
+  bench(g0 + 70, 8.4);
+
+  // the big trees the square's known for
+  ([[30.5, 9.8, 10.6, 1], [48.6, 9.0, 11.4, 0], [65.5, 10.6, 11.8, 1], [75.5, 9.6, 10.2, 2], [87, 10.4, 11.2, 1]] as const).forEach(([s, u, h, k], i) => {
+    if (!XMAS || i !== 4) streetTree(g0 + s, u, h, k, i); // (the big fir goes up where the last one stands)
+  });
 
   // the market: a row of stalls down the middle of the square
   stall(g0 + 38, 10.6, 'fudge', 'GRASSMARKET FUDGE', ['#8e2c48', '#f4ecd8']);
   stall(g0 + 45, 10.6, 'haggis', 'HAGGIS TO TAKE AWAY', ['#1d5c3a', '#f4ecd8']);
   stall(g0 + 52, 10.6, 'scarf', 'CASHMERE (ISH)', ['#1b4f9c', '#f4ecd8']);
-  stall(g0 + 58.5, 10.6, 'fudge', 'TABLET & TOFFEE', ['#c46a1a', '#f4ecd8']);
+  stall(g0 + 58.5, 10.6, 'fudge', 'MACAROON BARS', ['#c46a1a', '#f4ecd8']);
   for (const [s, u] of [[41.5, 9.1], [48.6, 12.4], [55.2, 9.0]]) G.crowd.tourist(g0 + s, u);
 
   // café terraces out front of the pubs on the north side: bench tables, parasols and diners
@@ -688,26 +463,30 @@ function grassmarketSquare() {
       }
     });
   };
-  terrace(g0 + 14.5, 6, [13.0, 15.7, 18.4], PARASOLS[0]);
-  terrace(g0 + 38.5, 6, [15.7, 18.4], PARASOLS[1]);
-  terrace(g0 + 62.5, 5, [15.7, 18.4], PARASOLS[2]);
+  terrace(g0 + 21, 5, [13.0, 15.7, 18.4], PARASOLS[0]);
+  terrace(g0 + 40.5, 6, [15.7, 18.4], PARASOLS[1]);
+  terrace(g0 + 63.5, 5, [15.7, 18.4], PARASOLS[2]);
 }
 
 // =====================================================================
 // 4. King's Stables Road: parked cars and a traffic warden
 // =====================================================================
-function car(s: number, u: number, tint: number, seed: number) {
-  const v = carModel(tint);
+function car(s: number, u: number, kind: CarKind, tint: number, seed: number) {
+  // parked on the left, so facing the way we're going (one or two facing the other way, tut tut)
+  const v = new THREE.Group(), m = carModel(kind, tint, seed), H = kind === 'van' ? 1.1 : 0.8;
+  m.position.y = -H;
+  if (seed % 5 === 3) m.rotation.y = Math.PI;
+  v.add(m);
   if (seed % 3 === 0) {
     // a parking ticket on the windscreen, naturally
-    const ticket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.14), color(0xf2c14e, 0.8));
-    ticket.position.set(0.78, 0.44, 0.3);
-    ticket.rotation.z = 0.75;
-    v.add(ticket);
+    const ticket = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.17, 0.12), color(0xf2c14e, 0.8)), at: Record<CarKind, [number, number, number]> = { hatch: [0.62, 1.16, 0.34], suv: [0.72, 1.36, 0.34], van: [1.6, 1.62, 0.4], taxi: [0.86, 1.34, 0.34] };
+    ticket.position.set(...at[kind]);
+    ticket.rotation.z = kind === 'taxi' ? 0.45 : 0.9;
+    m.add(ticket);
   }
   let honked = false;
-  G.destruction.add(toWorld(s, u, 0.85), theta(s) - Math.PI / 2, [2.0, 0.85, 0.88], {
-    visual: v, dynamic: true, density: 115, points: 400, label: 'Parked Car', sound: 'metal', restitution: 0.25, friction: 0.9,
+  G.destruction.add(toWorld(s, u, H), theta(s) - Math.PI / 2, [carLength(kind) / 2 - 0.03, H, carWidth(kind) / 2 - 0.02], {
+    visual: v, dynamic: true, density: kind === 'van' ? 90 : 115, points: 400, label: kind === 'taxi' ? 'Black Cab' : kind === 'van' ? 'White Van' : 'Parked Car', sound: 'metal', restitution: 0.25, friction: 0.9,
     onHit: () => {
       if (honked) return;
       honked = true;
@@ -718,17 +497,16 @@ function car(s: number, u: number, tint: number, seed: number) {
 }
 
 function kingsStables() {
-  const tints = [0xb3122e, 0x1b4f9c, 0xdcdcdc, 0x222222, 0x2e7d32, 0xf2c14e];
+  const lot: [CarKind, number][] = [['hatch', 0x8e1220], ['suv', 0x24272b], ['van', 0xe9eae8], ['hatch', 0xb9bdc0], ['taxi', 0x0b0c0e], ['hatch', 0x1b3d73], ['suv', 0x7d858a], ['hatch', 0x15181b], ['hatch', 0xd9dbd8], ['suv', 0x1f3a2c]];
   let i = 0;
-  for (let s = MARKS.ksr + 8; s < MARKS.lothian - 6 && on(s + 3); s += 9 + (i % 3) * 3) {
-    if (i % 4 !== 3) car(s, -3.4, tints[i % tints.length], i);
+  for (let s = MARKS.ksr + 8; s < MARKS.lothianbend - 6 && on(s + 3); s += 9 + (i % 3) * 3) {
+    if (i % 4 !== 3) car(s, -(halfRoad(s) - 1.05), ...lot[(i * 3) % lot.length], i);
     i++;
   }
   // the warden, ticketing the lot
   const ws = MARKS.ksrbend + 16;
   if (on(ws)) {
-    const w = G.crowd.tourist(ws, -(edgeL(ws) - 1.4), 'tourist', 0, 'Traffic Warden', 2500);
-    dressUp(w, 0xd8f020, 0x1c1c1c);
+    const w = G.crowd.tourist(ws, -(edgeL(ws) - 1.4), 'warden', 0, 'Traffic Warden', 2500);
     const say = once(() => G.commentary.say('warden', true));
     const orig = w.onForce?.bind(w);
     w.onForce = (f: number, o: any) => {
@@ -742,23 +520,36 @@ function kingsStables() {
 // 5. The West End: the Caledonian Hotel
 // =====================================================================
 function caledonian() {
-  const s = MARKS.westend + 22;
+  const s = MARKS.westend - 9;
   if (!on(s)) return;
-  // corner turret and dome above the hotel frontage (the frontage itself comes from buildStreet)
-  const e = edgeL(s);
-  const g = roadGroup(s, -(e + 6), 0);
-  g.position.y = baseH(s) - 0.5;
-  g.add(LM2.caledonianModel());
-  floodlight(g, 0xffb27a, 1.6, 16);
-  const sm = mapMat(signTex(['THE CALEDONIAN'], '#5a1420', '#f2c14e', 512, 80, 'Georgia'));
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), sm);
-  sign.position.set(-4.25, 9, 0);
-  sign.rotation.y = -Math.PI / 2;
-  g.add(sign);
-  add(g);
-  const d = G.crowd.tourist(s - 5, -(e - 1.2), 'tourist', 0, 'Hotel Doorman', 500);
-  dressUp(d, 0x5a1420, 0x111111);
-  trigger(MARKS.westend - 6, () => G.commentary.say('caley', true));
+  G.crowd.tourist(s, -(edgeL(s) - 1.4), 'doorman', 0, 'Hotel Doorman', 500);
+  trigger(MARKS.lothian + 26, () => G.commentary.say('caley', true));
+}
+
+// =====================================================================
+// The West End: two kirks and a kirkyard
+// =====================================================================
+function westEnd(city: City) {
+  const J = WE.ST_JOHN, C = WE.ST_CUTHBERT, m = Road.MARKS;
+  city.floodlit(0xffd09a, 1.5, 11, J.y, () => WE.stJohns(city));
+  city.floodlit(0xffbf82, 1.5, 11, C.y, () => SP.clocks(WE.stCuthberts(city)));
+  const s = m.lothianbend - 6, at = toWorld(s, edgeR(s) + 3.4, 0), g = Math.max(landAt(at.x, at.z), baseH(s) - 0.5);
+  city.floodlit(0xffd9a8, 0.95, 5, g, () => WE.watchTower(city, at.x, at.z, g, Road.theta(s)));
+  const off = (x: number, z: number, b: { x: number; z: number; W: number; D: number }, e: number) => Math.abs(x - b.x) > b.D / 2 + e || Math.abs(z - b.z) > b.W / 2 + e + 3;
+  WE.kirkyard(city, [60, -224], [106, -186], (x, z) => off(x, z, J, 4.4) && off(x, z, C, 2.6) && Math.hypot(x - at.x, z - at.z) > 4);
+  for (const [b, h] of [[J, 12], [C, 12]] as const) {
+    solid(b.x, b.y + h / 2, b.z, b.D / 2 + 0.4, h / 2, b.W / 2 + 0.6);
+    // keep the trees off them, and out of the way of the view from the road
+    for (let z = -b.W / 2 - 5; z <= b.W / 2 + 4; z += 6) glades.push({ x: b.x, z: b.z + z, r: b.D / 2 + 4 });
+  }
+  solid(J.x, J.y + 11, J.z - J.W / 2 - 1.5, 3.3, 11, 3.3);
+  solid(at.x, g + 4, at.z, 2.5, 4, 2.5);
+  glades.push({ x: at.x, z: at.z, r: 7 }, { x: 80, z: -224, r: 9 }, { x: 68, z: -226, r: 8 }, { x: 96, z: -222, r: 8 }, { x: 62, z: -222, r: 6 });
+}
+/** Something square with the map that you'd bounce off. */
+function solid(x: number, y: number, z: number, hx: number, hy: number, hz: number) {
+  const b = G.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  G.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.05).setRestitution(0.25), b);
 }
 
 // =====================================================================
@@ -767,16 +558,22 @@ function caledonian() {
 function scottMonument(s: number, u: number) {
   if (!on(s - 40)) return;
   const g = roadGroup(s, u, 0);
-  g.position.y = baseH(s) - 7;
+  g.position.y = baseH(s) - 0.4;
   g.add(LM.scottMonumentModel());
-  floodlight(g, 0x9db4ff, 2.0, 30);
+  openwork.push({ x: g.position.x, z: g.position.z, r: 11 });
+  // it stands on a terrace built out over the valley
+  const t = new MParts();
+  t.add(sbox(18.4, 10, 18.4), M.surface('ashlar', { uv: 8 }), [0, -4.85, 0]);
+  t.add(sbox(18.9, 0.3, 18.9), M.stone(34, 44), [0, 0.02, 0]);
+  t.build(g);
+  floodlight(g, 0xffd9b0, 0.85, 26);
   add(g);
   trigger(s - 30, () => G.commentary.say('scott'));
 }
 
 /** The tram: it comes the other way down Princes Street, slowly, inevitably. */
 function tram() {
-  const sStart = MARKS.princes + 250, sGo = MARKS.princes + 40, sStop = MARKS.princes + 4;
+  const sStart = MARKS.eastend - 34, sGo = MARKS.princes + 60, sStop = MARKS.princes + 4;
   if (!on(sStart)) return;
   const u = 2.4;
   const world = G.physics.world;
@@ -818,13 +615,6 @@ function tram() {
   vis.traverse((o: any) => o.isMesh && (o.castShadow = true));
   vis.visible = false;
   G.scene.add(vis);
-  // tracks (both lanes)
-  const rail = XMAS ? dryOf(new THREE.MeshStandardMaterial({ color: 0x7d8694, roughness: 0.32, metalness: 0.35 })) : color(0x6b6b6b, 0.3, 0.8);
-  for (let s = MARKS.princes + 2; s < Math.min(MARKS.eastend, LIMIT); s += 6) {
-    const g = roadGroup(s + 3, 0, 0);
-    for (const uu of [-u, u]) for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -(uu + d), 0.0, 0));
-    add(g);
-  }
   let s = sStart;
   let moving = false;
   G.updaters.push((dt) => {
@@ -848,24 +638,24 @@ function tram() {
 
 /** The Christmas market on the gardens pavement, and the big wheel that breaks loose. */
 function christmasMarket() {
-  const mA = MARKS.princes + 95;
+  const mA = MARKS.princes + 268; // on the garden pavement, just past the galleries
   if (!on(mA)) return;
-  const kinds: ['fudge' | 'scarf' | 'haggis', string, [string, string]][] = [
-    ['fudge', 'GLÜHWEIN', ['#8e1c1c', '#f4ecd8']],
-    ['scarf', 'WOOLLY HATS', ['#1d5c3a', '#f4ecd8']],
+  const kinds: [Wares, string, [string, string]][] = [
+    ['wine', 'GLÜHWEIN', ['#8e1c1c', '#f4ecd8']],
+    ['hat', 'WOOLLY HATS', ['#1d5c3a', '#f4ecd8']],
     ['haggis', 'HAGGIS BRATWURST', ['#c4161c', '#f2c14e']],
-    ['fudge', 'CHURROS', ['#f2c14e', '#8e1c1c']],
-    ['scarf', 'BAUBLES', ['#1b4f9c', '#f4ecd8']],
+    ['churro', 'CHURROS', ['#f2c14e', '#8e1c1c']],
+    ['bauble', 'BAUBLES', ['#1b4f9c', '#f4ecd8']],
   ];
   kinds.forEach(([k, name, stripe], i) => {
-    const s = mA + i * 8;
+    const s = mA + i * 6.3;
     stall(s, edgeR(s) - 2.6, k, name, stripe);
   });
   trigger(mA - 8, () => G.commentary.say('market'));
-  for (let i = 0; i < 6; i++) G.crowd.group(mA + 4 + i * 7, edgeR(mA) - 4.5, 2, 1.0);
+  for (let i = 0; i < 5; i++) G.crowd.group(mA + 3 + i * 6.3, edgeR(mA) - 4.7, 2, 1.0);
 
   // the big wheel: a fixed part held up by two A-frames; knock a leg out and away it rolls
-  const ws = mA + 50, wu = edgeR(ws) - 2.2;
+  const ws = mA + 43, wu = edgeR(ws) - 2.2;
   const R = 8.5;
   const rv = new THREE.Group(), turning = dry(() => LM2.bigWheelModel(R));
   rv.add(turning);
@@ -911,39 +701,36 @@ function christmasMarket() {
 // =====================================================================
 // 7. The East End: the Balmoral and its clock
 // =====================================================================
-function balmoral() {
-  const s = MARKS.eastend + 6;
-  if (!on(s - 20)) return;
-  const e = edgeR(s);
-  const g = roadGroup(s, e + 12, 0);
-  g.position.y = baseH(s) - 0.6;
-  g.add(LM2.balmoralModel());
-  floodlight(g, 0xffb870, 1.5, 22);
-  // back lands round the outside of the turn into Leith Street, behind the Balmoral and the
-  // Playhouse corner, so the gaps between their straight fronts show buildings, not sky
-  backLand(s + 10, e + 16, 22, 18, 22, 1);
-  backLand(MARKS.leithst + 6, edgeR(MARKS.leithst + 6) + 15, 20, 18, 21, 2);
-  backLand(MARKS.leithst + 18, edgeR(MARKS.leithst + 18) + 17, 16, 18, 20, 3);
-  const sm = mapMat(signTex(['THE BALMORAL'], '#14284a', '#f2c14e', 512, 80, 'Georgia'));
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), sm);
-  sign.position.set(11.05, 8, 0);
-  sign.rotation.y = Math.PI / 2;
-  g.add(sign);
-  add(g);
-  trigger(s - 22, () => G.commentary.say('balmoral'));
+function hotel(city: City) {
+  const s0 = MARKS.princes + 365.5, s1 = MARKS.princes + 407;
+  city.floodlit(0xffd0a0, 1.6, 14, baseH(s0), () => {
+    const h = balmoral(city, s0, s1, 12.4), up = new THREE.Vector3();
+    for (const d of h.dials) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
+      c.position.copy(d.pos);
+      c.lookAt(up.copy(d.pos).add(d.dir));
+      addStatic(c);
+    }
+    const g = new THREE.Group();
+    g.position.copy(h.mast);
+    hoist(g, saltireTex(), 2.6, 1.6, [0.05, -0.75, 0], -0.5);
+  });
+}
+function balmoralTrigger() {
+  const s = MARKS.princes + 381;
+  if (on(s - 20)) trigger(s - 22, () => G.commentary.say('balmoral'));
 }
 
 // =====================================================================
 // 8. Leith Street: the "Walnut Whip"
 // =====================================================================
 function walnutWhip() {
-  const s = MARKS.leithst + 30;
+  const s = MARKS.leithst + 34;
   if (!on(s)) return;
-  const e = edgeR(s);
-  const g = roadGroup(s, e + 14, 0);
+  const g = roadGroup(s, -(edgeL(s) + 21.5), 0);
   g.position.y = baseH(s) - 0.6;
   g.add(LM2.walnutWhipModel());
-  floodlight(g, 0xffa050, 0.8, 30, 24);
+  floodlight(g, 0xffcf96, 0.9, 30, 24);
   add(g);
   trigger(s - 20, () => G.commentary.say('walnut'));
 }
@@ -1039,7 +826,7 @@ function derby() {
  * face goes black if it's near one of the icosahedron's twelve corners), stitched with dark seams.
  */
 function footballModel(big: boolean) {
-  return model(`football|${big}`, () => {
+  return model(`football|${big}`, () => dry(() => {
     const r = big ? 1.0 : 0.16;
     const geo = new THREE.IcosahedronGeometry(r, big ? 4 : 3).toNonIndexed();
     const pos = geo.getAttribute('position');
@@ -1074,7 +861,7 @@ function footballModel(big: boolean) {
     p.add(mk(black), color(0x121212, 0.45));
     p.add(mk(white), color(0xf4f4f0, 0.4));
     return p.build();
-  });
+  }));
 }
 
 /** A football (or a fan zone's giant inflatable one): light and bouncy, it flies. */
@@ -1086,54 +873,9 @@ function football(s: number, u: number, big = false) {
   });
 }
 
-/** A green cycle lane down the left of Leith Walk, bike symbols painted on, cyclists in it. */
+/** Cyclists in the green lane down the left of Leith Walk (which is painted on with the rest of the road's lines: see Shade.ts). */
 function cycleLane(sA: number, sB: number, crowdAt: number) {
-  const uIn = -(HALF_ROAD - 1.75), uOut = -HALF_ROAD;
-  const green = new THREE.MeshStandardMaterial({ color: 0x2f8a4a, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const paint = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  // the lane: a strip that follows the road surface, in 6 m lengths
-  for (let s = sA; s < sB && on(s); s += 6) {
-    const len = Math.min(6, sB - s);
-    const quad = (u0: number, u1: number, y = 0.012) => {
-      const pts: number[] = [];
-      const ref = toWorld(s, 0, 0);
-      for (const [ss, uu] of [[s, u0], [s, u1], [s + len, u0], [s + len, u1]]) {
-        const w = toWorld(ss, uu, y);
-        pts.push(w.x - ref.x, w.y - ref.y, w.z - ref.z);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      g.setIndex([0, 2, 1, 1, 2, 3]);
-      g.computeVertexNormals();
-      if (g.getAttribute('normal').getY(0) < 0) g.setIndex([0, 1, 2, 1, 3, 2]);
-      g.computeVertexNormals();
-      return g;
-    };
-    // plain meshes, not merged into vertex colour: they need their polygon offset to sit on the road
-    const g = new THREE.Group();
-    g.position.copy(toWorld(s, 0, 0));
-    g.add(new THREE.Mesh(quad(uOut, uIn), green), new THREE.Mesh(quad(uIn, uIn + 0.12, 0.014), paint));
-    g.children.forEach((m) => (m.receiveShadow = true));
-    add(g);
-  }
-  // a bike painted every 20 m
-  for (let s = sA + 8; s < sB - 2 && on(s); s += 20) {
-    const g = roadGroup(s, (uIn + uOut) / 2, 0);
-    g.position.y = H(s, (uIn + uOut) / 2) + 0.016;
-    for (const z of [-0.35, 0.35]) {
-      const w = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.24, 16), paint);
-      w.rotation.x = -Math.PI / 2;
-      w.position.z = z;
-      g.add(w);
-    }
-    for (const [len, z, yaw] of [[0.6, 0, 0], [0.42, 0.1, 0.9]] as const) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), paint);
-      bar.rotation.set(-Math.PI / 2, 0, yaw);
-      bar.position.z = z;
-      g.add(bar);
-    }
-    add(g);
-  }
+  const hw = halfRoad(sA + 40), uIn = -(hw - 1.75), uOut = -hw;
   // commuters: they set off when they see the trolley coming, and keep going
   const r = rng(1902);
   for (let s = sA + 6; s < sB - 30 && on(s); s += 22 + r() * 14) {
@@ -1200,8 +942,7 @@ function matchDay() {
   taper(w0 + 48, 1);
   taper(w0 + 70, -1);
   for (const [s, side] of [[w0 + 33, -1], [w0 + 55, 1], [w0 + 77, -1]] as const) {
-    const st = G.crowd.tourist(s, side * 4.2, 'tourist', 0, 'Steward', 300);
-    dressUp(st, 0xd8ff2a, 0x161616);
+    G.crowd.tourist(s, side * 4.2, 'warden', 0, 'Steward', 300);
   }
   // a sack of footballs, burst across the road, and the fan zone's giant inflatables
   for (let k = 0; k < 10; k++) football(w0 + 60 + r() * 14, (r() - 0.5) * 9);
@@ -1218,19 +959,11 @@ function matchDay() {
   // after the final whistle: the polis, the pie stalls, a slalom of cones to the Foot of the Walk
   policeCar(sD + 32, -(edgeL(sD + 32) - 1.6), 0.1);
   stall(sD + 60, -(edgeL(sD + 60) - 2.4), 'scarf', 'HALF & HALF SCARVES £10', ['#7a1f3d', '#0b6b3a']);
-  stall(sD + 72, edgeR(sD + 72) - 2.4, 'haggis', 'PIES & BOVRIL', ['#c4161c', '#f4ecd8']);
+  stall(sD + 72, edgeR(sD + 72) - 2.4, 'pie', 'PIES & BOVRIL', ['#c4161c', '#f4ecd8']);
   for (let s = sD + 40, k = 0; s < sEnd - 20 && on(s); s += 3.6, k++) coneProp(s, (k % 2 ? 1 : -1) * 1.6);
   for (let k = 0; k < 6; k++) football(sD + 90 + r() * 10, (r() - 0.5) * 8);
   // and one for the highlights reel, just before the statue
   kicker(sEnd - 14, 3.2, 3.2, 0.7, ['HIGHLIGHTS', 'REEL'], 0.95);
-
-  // the new tram line down the middle, nearly finished (honest)
-  const rail = color(0x6b6b6b, 0.3, 0.8);
-  for (let s = MARKS.leithwalk + 4; s < Math.min(MARKS.foot - 4, LIMIT); s += 6) {
-    const g = roadGroup(s + 3, 0, 0);
-    for (const d of [-0.72, 0.72]) g.add(bx(0.08, 0.05, 6.05, rail, -d, 0.0, 0));
-    add(g);
-  }
 }
 
 // =====================================================================
@@ -1238,29 +971,69 @@ function matchDay() {
 // =====================================================================
 function queenVictoria(s: number, u: number) {
   if (!on(s)) return;
-  const bronze = color(0x4e5d4a, 0.42, 0.7);
+  const bronze = M.bronze();
   const plinthH = 2.6;
-  // the Queen in bronze: a bell of skirts, a veil down her back, a wee crown, orb and sceptre
+  // the Queen in her robes of state: a full gown, a mantle off the shoulders with a train, orb and sceptre
   const fig = model('victoria', () => {
-    const p = new Parts();
-    const gold = M.gold();
-    const folds = (a: number, v: number) => 1 + 0.035 * Math.sin(a * 10) * (1 - v);
-    p.add(loft([{ t: -1.3, w: 0.76, d: [0.68, 0.9] }, { t: -1.1, w: 0.72, d: [0.64, 0.84] }, { t: -0.3, w: 0.42, d: [0.36, 0.44] }, { t: 0.0, w: 0.26, d: [0.2, 0.22] }], { seg: mq(24, 10), sub: 1, mod: folds }), bronze);
-    p.add(loft([{ t: -0.02, w: 0.25, d: [0.2, 0.2] }, { t: 0.3, w: 0.33, d: [0.25, 0.22] }, { t: 0.52, w: 0.36, d: [0.2, 0.2] }, { t: 0.62, w: 0.14, d: 0.12 }], { seg: mq(16, 8), sub: 1, cap: 'round' }), bronze);
-    for (const z of [1, -1]) p.add(pipe([[0, 0.5, z * 0.34], [0.1, 0.2, z * 0.4], [0.3, 0.14, z * 0.3]], [0.1, 0.085, 0.06], { curve: true, seg: mq(8, 5) }), bronze);
-    p.add(ball(0.16, mq(14, 8), 1.15), bronze, [0.02, 0.86, 0]);
-    p.add(ball(0.09, 8), bronze, [-0.13, 0.9, 0]);
-    p.add(loft([{ t: -0.2, w: 0.3, d: [0.02, 0.1] }, { t: 0.5, w: 0.24, d: [0.02, 0.1] }, { t: 0.98, w: 0.12, d: [0.02, 0.08] }], { seg: mq(10, 6), sub: 1, cap: 'round' }), bronze, [-0.18, 0, 0]);
-    p.add(lathe([[0.1, 1.0], [0.12, 1.04], [0.1, 1.12], [0.125, 1.17], [0.0001, 1.2]], mq(10, 6), { cap: 'none' }), gold, [0.02, 0, 0]);
-    p.add(mcyl(0.02, 0.02, 0.95, 6), bronze, [0.33, 0.42, 0.3], [0, 0, -0.18]);
-    p.add(ball(0.05, 8), gold, [0.415, 0.89, 0.3]);
-    p.add(ball(0.075, mq(10, 6)), gold, [0.33, 0.2, -0.3]);
-    p.add(rbox(0.018, 0.09, 0.018, 0.005), gold, [0.33, 0.31, -0.3]);
-    p.add(rbox(0.018, 0.018, 0.06, 0.005), gold, [0.33, 0.32, -0.3]);
-    return p.build();
+    const out = new THREE.Group(), H = 2.6, k = H / 1.75, foot = -H / 2, orb: V3 = [0, 0, 0], hand: V3 = [0, 0, 0];
+    const her = figure(cast(bronze, H - 0.16, { sex: 'f', hairStyle: 'bun', legs: 'trousers', top: 'long', build: 1.2 }), (r) => {
+      poseStand(r, 1);
+      reach(r, false, [0.42, 0.1, -0.36], [-0.2, -1, -0.7]);
+      reach(r, true, [0.46, 0.13, 0.16], [-0.3, -0.8, 0.8]);
+      r.head.rotation.set(0, 0.1, -0.05);
+      // where that's put her hands
+      r.root.updateMatrixWorld(true);
+      const palm = (el: THREE.Object3D, o: V3) => new THREE.Vector3(0, -0.345 * r.height / 1.75, 0).applyMatrix4(el.matrixWorld).toArray(o);
+      palm(r.elbowL, orb);
+      palm(r.elbowR, hand);
+    });
+    her.position.y = foot;
+    out.add(her);
+    const p = new Parts(), ang = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    // folds that deepen towards the hem, never quite evenly spaced
+    const drape = (n: number, amp: number, ph: number) => (a: number, v: number) => 1 + amp * (1 - v) ** 0.7 * (Math.sin(a * n + 1.3 * Math.sin(a * 3 + ph) + ph) + 0.35 * Math.sin(a * (n * 2 + 1) + v * 3));
+    p.add(loft([
+      { t: 0, w: 0.44, d: [0.4, 0.5] }, { t: 0.05, w: 0.445, d: [0.4, 0.5] }, { t: 0.3, w: 0.38, d: [0.33, 0.4] }, { t: 0.62, w: 0.3, d: [0.25, 0.3] },
+      { t: 0.86, w: 0.235, d: [0.19, 0.22] }, { t: 1.0, w: 0.18, d: [0.15, 0.15] }, { t: 1.08, w: 0.155, d: [0.135, 0.12] },
+    ], { seg: mq(110, 40), sub: 3, cap: ['flat', 'none'], mod: drape(17, 0.055, 0.4) }), bronze, [0, foot, 0], null, k);
+    // the pointed front of the bodice, and a belt of lace over it
+    p.add(loft([{ t: 1.03, w: 0.165, d: [0.15, 0.13] }, { t: 1.06, w: 0.172, d: [0.156, 0.135] }, { t: 1.09, w: 0.163, d: [0.146, 0.128] }], { seg: mq(40, 16), sub: 1, cap: 'none' }), bronze, [0, foot, 0], null, k);
+    // the mantle: open down the front, gathered at the shoulders, its train down over the back of the plinth
+    const open = (a: number) => Math.max(0, 1 - ang(a, 0) / 0.95) ** 1.5;
+    const m0 = drape(13, 0.07, 2.1);
+    p.add(loft([
+      { t: 0.015, w: 0.52, d: [0.42, 0.72], x: -0.07 }, { t: 0.1, w: 0.5, d: [0.4, 0.64], x: -0.07 }, { t: 0.5, w: 0.4, d: [0.3, 0.42], x: -0.05 }, { t: 0.95, w: 0.3, d: [0.22, 0.25], x: -0.035 },
+      { t: 1.25, w: 0.262, d: [0.17, 0.18], x: -0.025 }, { t: 1.4, w: 0.215, d: [0.125, 0.145], x: -0.02 }, { t: 1.47, w: 0.12, d: [0.08, 0.1], x: -0.02 },
+    ], { seg: mq(110, 40), sub: 3, cap: 'none', mod: (a, v) => m0(a, v) * (1 - open(a) * 0.62) }), bronze, [0, foot, 0], null, k);
+    // ermine round the collar
+    p.add(loft([{ t: 1.36, w: 0.235, d: [0.15, 0.165], x: -0.02 }, { t: 1.4, w: 0.225, d: [0.145, 0.16], x: -0.02 }, { t: 1.46, w: 0.15, d: [0.1, 0.12], x: -0.02 }, { t: 1.48, w: 0.105, d: [0.07, 0.09], x: -0.02 }], { seg: mq(60, 24), sub: 2, cap: 'none', mod: (a, v) => 1 + 0.03 * Math.sin(a * 23 + v * 6) }), bronze, [0, foot, 0], null, k);
+    her.updateMatrixWorld(true);
+    const top = new THREE.Box3().setFromObject(her).max.y;
+    // the wee crown, with its arches, on a veil that falls behind
+    p.add(loft([{ t: -0.62, w: 0.17, d: [0.02, 0.06], x: -0.2 }, { t: -0.3, w: 0.145, d: [0.02, 0.07], x: -0.15 }, { t: -0.1, w: 0.125, d: [0.06, 0.09], x: -0.05 }, { t: 0.02, w: 0.075, d: [0.08, 0.06], x: 0 }], { seg: mq(40, 16), sub: 2, cap: 'round', mod: drape(9, 0.06, 1) }), bronze, [0.0, top, 0]);
+    p.add(lathe([[0.066, 0], [0.076, 0.012], [0.076, 0.035], [0.07, 0.045]], mq(24, 12), { cap: 'none' }), bronze, [0.0, top + 0.01, 0]);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4, c = Math.cos(a) * 0.07, z = Math.sin(a) * 0.07;
+      p.add(pipe([[c, 0.04, z], [c * 0.9, 0.1, z * 0.9], [0, 0.115, 0], [-c * 0.9, 0.1, -z * 0.9], [-c, 0.04, -z]], 0.009, { curve: true, seg: mq(6, 4) }), bronze, [0, top, 0]);
+    }
+    p.add(ball(0.02, 8), bronze, [0, top + 0.135, 0]);
+    // the orb in her left hand and the sceptre in her right, wherever those have got to
+    orb[1] += foot + 0.115;
+    hand[1] += foot;
+    p.add(ball(0.095, mq(18, 10)), bronze, orb);
+    p.add(torus(0.096, 0.01, mq(24, 12), 6), bronze, orb, [Math.PI / 2, 0, 0]);
+    p.add(rbox(0.018, 0.12, 0.018, 0.005), bronze, [orb[0], orb[1] + 0.15, orb[2]]);
+    p.add(rbox(0.018, 0.018, 0.075, 0.005), bronze, [orb[0], orb[1] + 0.165, orb[2]]);
+    p.add(mcyl(0.017, 0.021, 1.35, 8), bronze, [hand[0], hand[1] + 0.25, hand[2]]);
+    for (const [y, r] of [[-0.42, 0.034], [0.3, 0.03], [0.9, 0.032]] as const) p.add(ball(r, 8, 0.6), bronze, [hand[0], hand[1] + y, hand[2]]);
+    p.add(ball(0.05, 10, 1.15), bronze, [hand[0], hand[1] + 0.96, hand[2]]);
+    p.add(rbox(0.016, 0.08, 0.016, 0.004), bronze, [hand[0], hand[1] + 1.05, hand[2]]);
+    p.add(rbox(0.016, 0.016, 0.055, 0.004), bronze, [hand[0], hand[1] + 1.055, hand[2]]);
+    p.build(out);
+    return out;
   });
   const statue = G.destruction.add(toWorld(s, u, plinthH + 1.3), theta(s), [0.6, 1.3, 0.6], {
-    visual: fig, density: 1100, release: 9999, points: 2500, label: 'Queen Victoria', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
+    visual: fig, density: 1100, release: 9999, points: 2500, label: 'Queen Victoria', sound: 'metal',
   });
   const pg = roadGroup(s, u, 0);
   pg.add(F.plinthModel(1.7, plinthH, 0xa89a94));
@@ -1268,6 +1041,14 @@ function queenVictoria(s: number, u: number) {
   plaque.position.set(0.8, 1.32, 0);
   plaque.rotation.y = Math.PI / 2;
   pg.add(plaque);
+  // the island she stands on: a ring of kerbs, paved inside
+  const isle = new Parts(), R = 2.15;
+  isle.add(lathe([[R - 0.16, 0.1], [R - 0.03, 0.1], [R, 0.07], [R + 0.02, -0.3]], mq(40, 20), { cap: 'none' }), M.surface('kerb'));
+  const top = new THREE.CircleGeometry(R - 0.14, mq(40, 20));
+  const tuv = top.getAttribute('uv') as THREE.BufferAttribute, tp = top.getAttribute('position');
+  for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tp.getX(i), tp.getY(i));
+  isle.add(top, M.surface('paving'), [0, 0.09, 0], [-Math.PI / 2, 0, 0]);
+  isle.build(pg);
   add(pg);
   const topple = once(() => {
     const dir = right(s).multiplyScalar(-Math.sign(u)).add(forward(s).multiplyScalar(0.6)).normalize();
@@ -1311,6 +1092,7 @@ function shore() {
   // the sea wall along Starbank: low enough to hop, and it hides the drop to the water
   const sA = Road.SEA_S0, sB = MARKS.end + 0.5;
   const body = G.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const ribbon: [THREE.Vector3, number][] = [];
   for (let s = sA; s < sB; s += 2) {
     const s2 = Math.min(sB, s + 2);
     const A = toWorld(s, edgeR(s) + 0.25, 0), B = toWorld(s2, edgeR(s2) + 0.25, 0);
@@ -1319,13 +1101,13 @@ function shore() {
     const yaw = Math.atan2(d.x, d.z);
     const c = A.clone().add(B).multiplyScalar(0.5);
     const top = (A.y + B.y) / 2 + 0.55;
-    const h = top - (Road.SEA_Y - 3.5);
     // coursed stone up to a run of rounded copes
-    const cope = 0.15, m = new THREE.Group(), face = new THREE.Mesh(sbox(0.5, h - cope, len + 0.04), M.stone(30, 44, 92));
-    face.position.y = -cope - (h - cope) / 2;
+    const cope = 0.15, m = new THREE.Group();
+    if (!ribbon.length) ribbon.push([A, A.y + 0.55 - cope]);
+    ribbon.push([B, B.y + 0.55 - cope]);
     const top_ = F.copingModel(len + 0.02, 0.66, cope, 0x9a9184, 2);
     top_.position.y = -cope;
-    m.add(face, top_);
+    m.add(top_);
     m.position.set(c.x, top, c.z);
     m.rotation.y = yaw;
     add(m);
@@ -1334,6 +1116,29 @@ function shore() {
       RAPIER.ColliderDesc.cuboid(0.25, 0.4, len / 2 + 0.03).setTranslation(c.x, top - 0.4, c.z).setRotation({ x: qq.x, y: qq.y, z: qq.z, w: qq.w }).setFriction(0.1),
       body,
     );
+  }
+  // the face of it, all in one: towards the road, and down into the sea
+  for (const side of [-1, 1]) {
+    const pos: number[] = [], uv: number[] = [], ix: number[] = [];
+    let run = 0;
+    ribbon.forEach(([p, top], i) => {
+      const a = ribbon[Math.max(0, i - 1)][0], b = ribbon[Math.min(ribbon.length - 1, i + 1)][0], l = Math.hypot(b.x - a.x, b.z - a.z), nx = (-(b.z - a.z) / l) * 0.25 * side, nz = ((b.x - a.x) / l) * 0.25 * side;
+      if (i) run += Math.hypot(p.x - ribbon[i - 1][0].x, p.z - ribbon[i - 1][0].z);
+      const foot = side > 0 ? Road.SEA_Y - 3.5 : top - 1.2;
+      pos.push(p.x + nx, foot, p.z + nz, p.x + nx, top, p.z + nz);
+      uv.push(run / 3.2, foot / 3.2, run / 3.2, top / 3.2);
+      const k = i * 2;
+      if (i) ix.push(...(side > 0 ? [k - 2, k - 1, k, k, k - 1, k + 1] : [k - 2, k, k - 1, k, k + 1, k - 1]));
+    });
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(ix);
+    geo.computeVertexNormals();
+    // whichever way round the road runs, out is out
+    const nn = geo.getAttribute('normal'), r = right(sA);
+    if ((nn.getX(0) * r.x + nn.getZ(0) * r.z) * side < 0) { geo.setIndex(ix.map((_, i) => ix[i - (i % 3) + [0, 2, 1][i % 3]])); geo.computeVertexNormals(); }
+    const m = new THREE.Mesh(geo, M.surface('ashlar'));
+    m.castShadow = m.receiveShadow = true;
+    add(new THREE.Group().add(m));
   }
   for (let s = sA + 6; s < sB - 10; s += 22) G.crowd.pigeons(s, edgeR(s) - 1.0, 6, true);
   for (let s = sA + 12; s < sB - 14; s += 26) bench(s, edgeR(s) - 1.0);
@@ -1362,21 +1167,21 @@ function shore() {
   trigger(sA - 25, () => G.commentary.show("Golden hour on Starbank Road. Every influencer in Leith is out for the sunset. Oh no.", 3.5));
 
   // the slipway: a full-width ramp at the very end, straight into the Forth
-  const sEnd = MARKS.end - 1.5;
-  staticRamp(sEnd - 6.5, sEnd, -HALF_ROAD - 0.6, HALF_ROAD + 0.6, 1.25, F.slipwayModel);
-  for (const u of [-HALF_ROAD - 0.85, HALF_ROAD + 0.85]) {
+  const sEnd = MARKS.end - 1.5, hw = halfRoad(sEnd);
+  staticRamp(sEnd - 6.5, sEnd, -hw - 0.6, hw + 0.6, 1.25, F.slipwayModel);
+  for (const u of [-hw - 0.85, hw + 0.85]) {
     const g = roadGroup(sEnd - 0.3, u, 0);
     g.add(F.mooringModel());
     add(g);
   }
-  const sg = roadGroup(sEnd - 10, -(HALF_ROAD + 1.4), 0);
+  const sg = roadGroup(sEnd - 10, -(hw + 1.4), 0);
   sg.add(F.siteSign(signTex(['SLIPWAY', 'NO VEHICLES', '(SERIOUSLY)'], '#f4f1e6', '#c4161c', 256, 192), 1.3, 0.98, 0, 1.75));
   add(sg);
   for (let u = -4; u <= 4; u += 2.3) barrier(sEnd - 12, u);
   // a harbour wall on the left of the slipway
-  for (let s = Road.WALL_S1 - 1; s < MARKS.end + 6; s += 4) {
+  for (let s = Road.WALL_S1 - 1; s < MARKS.end - 0.5; s += 4) {
     const g = roadGroup(s + 2, -(edgeL(s) + 0.6), 0);
-    const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.stone(30, 44, 94));
+    const hw = new THREE.Mesh(sbox(1.2, 3.1, 4.1), M.surface('ashlar', { uv: 3.2 }));
     hw.position.y = 0.75;
     const cope = F.copingModel(4.1, 1.36, 0.2, 0x9a9184, 3);
     cope.position.y = 2.3;
@@ -1384,99 +1189,112 @@ function shore() {
     add(g);
     staticBox(s + 2, -(edgeL(s) + 0.6), baseH(s) + 0.9, 0.6, 1.6, 2.05);
   }
+  endOfRoad();
   // banner over the end of the road
   const bg = roadGroup(sEnd - 4, 0, 0);
   bg.add(F.gantryModel(-6.6, 6.6, 6.35, signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), { by: 5.4, bw: 12.4, bh: 1.28 }));
   add(bg);
 }
 
-/** A chop on the Forth: a tiling normal map, from a dozen waves going different ways. */
-function seaTex() {
-  const N = 256, r = rng(1859), px = new Uint8Array(N * N * 4), T = Math.PI * 2;
-  const waves = Array.from({ length: 16 }, (_, i) => {
-    const k = 2 + Math.floor(i * 1.3), a = (r() - 0.5) * 1.7 + 1.57;
-    return { x: Math.round(Math.cos(a) * k), y: Math.round(Math.sin(a) * k), p: r() * T, h: 1 / (1.5 + i * 0.55) };
-  });
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      let dx = 0, dy = 0;
-      for (const w of waves) {
-        const c = Math.cos(((x * w.x + y * w.y) / N) * T + w.p) * w.h;
-        dx += c * w.x * 0.12;
-        dy += c * w.y * 0.12;
+/** What holds the end of the road up out of the sea, the boulders heaped against it, and the Forth Bridge away in the distance. */
+function endOfRoad() {
+  const s = MARKS.end + 0.42, l = edgeL(MARKS.end) + 1.3, r = edgeR(MARKS.end) + 0.5, y = baseH(MARKS.end), deep = Road.SEA_Y - 3.5, g = roadGroup(s, 0, 0), p = new MParts();
+  g.position.y = 0;
+  const wall = M.surface('ashlar', { uv: 3.2 }), cope = M.surface('dressed', { uv: 1.6 }), iron = color(0x3a2a20, 0.8, 0.3), wood = M.surface('timber', { uv: 1.2 }), weed = color(0x23261a, 0.75);
+  p.add(sbox(l + r, y + 0.02 - deep, 0.7), wall, [(l - r) / 2, (y + 0.02 + deep) / 2, 0.1]);
+  p.add(sbox(l + r + 0.04, 1.1, 0.76), weed, [(l - r) / 2, Road.SEA_Y + 0.1, 0.1]);
+  for (let x = -r, i = 0; x < l - 0.1; i++) {
+    const w = Math.min(l - x, 1.3 + 0.4 * Math.abs(Math.sin(i * 2.1)));
+    p.add(sbox(w - 0.02, 0.3, 0.95, 1), cope, [x + w / 2, y - 0.08, 0.1]);
+    x += w;
+  }
+  for (let x = -r + 1.2; x < l; x += 3.1) p.add(sbox(0.28, y - Road.SEA_Y + 0.6, 0.26, 1), wood, [x, (y + Road.SEA_Y) / 2 - 0.4, 0.55]);
+  for (let x = -r + 2.7; x < l; x += 3.1) p.add(torus(0.16, 0.025, 12, 5), iron, [x, y - 1.1, 0.5], [0.25, 0, 0]);
+  p.build(g);
+  add(g);
+
+  // boulders tipped against the foot of the wall and the corner of the bluff
+  const rr = rng(1914), at: [number, number, number][] = [];
+  for (let k = Road.SEA_S0 + 22; k < MARKS.end; k += 0.62) at.push([k, edgeR(k) + 1.0 + rr() ** 1.6 * 2.6, 0.42 + rr() * 0.6]);
+  for (let k = 0; k < 26; k++) at.push([MARKS.end + 1.4 + rr() * 5, -(l + 1.5 - rr() * 5.5), 0.45 + rr() * 0.75]);
+  const rock = M.surface('crag', { uv: 2.6, vertexColors: true }), shape = [0, 1, 2, 3].map((k) => {
+    const b = new THREE.IcosahedronGeometry(1, 3), v = b.getAttribute('position');
+    for (let i = 0; i < v.count; i++) {
+      // knock flats off a ball until it's a block
+      let d = 1;
+      for (let q = 0; q < 11; q++) {
+        const a = Math.sin(q * 12.9 + k * 7.7) * 3.1, e = Math.sin(q * 4.1 + k * 3.3), c = Math.sqrt(1 - e * e), t = v.getX(i) * Math.cos(a) * c + v.getY(i) * e + v.getZ(i) * Math.sin(a) * c, f = 0.66 + 0.2 * Math.abs(Math.sin(q * 8.3 + k));
+        if (t * d > f) d = f / t;
       }
-      const l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
-      px[i] = (-dx / l) * 127.5 + 127.5;
-      px[i + 1] = (-dy / l) * 127.5 + 127.5;
-      px[i + 2] = (1 / l) * 127.5 + 127.5;
-      px[i + 3] = 255;
+      v.setXYZ(i, v.getX(i) * d * 1.25, v.getY(i) * d * 0.85, v.getZ(i) * d);
+    }
+    return crease(b, 24);
+  });
+  for (let n = 0; n < at.length; n += 40) {
+    const bits = at.slice(n, n + 40).map(([k, u, size]) => {
+      const a = rr() * 6.28, b = shape[Math.floor(rr() * 4)].clone(), w = toWorld(k, u, 0), tone = 2.5 + rr() * 1.3;
+      b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(w.x, Road.SEA_Y - 0.25 + rr() * 0.55 - (u - edgeR(k) - 1) * 0.12, w.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr() - 0.5, a, rr() - 0.5)), new THREE.Vector3(size, size, size)));
+      const v = b.getAttribute('position'), c = new Float32Array(v.count * 3);
+      for (let i = 0; i < v.count; i++) {
+        const wet = Math.min(1, Math.max(0, (v.getY(i) - Road.SEA_Y - 0.05) / 0.35)), m = tone * (0.32 + 0.68 * wet);
+        c.set([m * (0.92 + 0.08 * wet), m, m * (0.72 + 0.28 * wet)], i * 3);
+      }
+      b.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      return planar(b, 1);
+    });
+    const m = new THREE.Mesh(mergeGeometries(bits.map((b) => (b.index ? b.toNonIndexed() : b)))!, rock);
+    m.castShadow = m.receiveShadow = true;
+    add(new THREE.Group().add(m));
+  }
+
+  // three red cantilevers, eight miles up the Firth
+  const e = toWorld(MARKS.end, 0, 0), h = theta(MARKS.end) + 0.2, D = 640, cz = e.z + Math.cos(h) * D, cx = e.x + Math.sin(h) * D, bridge = new THREE.Group(), parts: THREE.BufferGeometry[] = [];
+  const bar = (x0: number, y0: number, x1: number, y1: number, w: number) => parts.push(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + w * 0.6, w, w).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
+  bar(-235, 14, 235, 14, 1.5);
+  for (const c of [-116, 0, 116]) {
+    for (const q of [-9, 9]) bar(c + q, -2, c + q * 0.8, 33, 1.7);
+    bar(c - 8, 33, c + 8, 33, 1.3);
+    bar(c - 8, 2, c + 8, 32, 0.8);
+    bar(c + 8, 2, c - 8, 32, 0.8);
+    for (const q of [-1, 1]) {
+      const T = (t: number): [number, number] => [c + q * (8 + 41 * t), 33 - 16 * t ** 0.9], B = (t: number): [number, number] => [c + q * (9 + 40 * t), 1 + 11 * t ** 0.55];
+      for (let k = 0; k < 5; k++) {
+        bar(...T(k / 5), ...T((k + 1) / 5), 1.2);
+        bar(...B(k / 5), ...B((k + 1) / 5), 1.6);
+        bar(...B(k / 5), ...T((k + 1) / 5), 0.7);
+        bar(...T(k / 5), ...B((k + 1) / 5), 0.7);
+      }
     }
   }
-  const t = new THREE.DataTexture(px, N, N);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 8;
-  t.repeat.set(4000 / 14, 4000 / 14);
-  t.needsUpdate = true;
-  return t;
+  for (const q of [-1, 1]) for (let x = 172; x < 236; x += 9) bar(q * x, -2, q * x, 14, 1.5);
+  const dir = new THREE.Vector2(cx - e.x, cz - e.z).normalize(), air = AIR.haze.clone().lerp(AIR.glow, Math.max(0, dir.dot(AIR.dir)) ** AIR.power);
+  const far = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(XMAS ? 0x3a1f35 : 0x7a3a34).lerp(air, XMAS ? 0.3 : 0.34), fog: false }));
+  far.frustumCulled = false;
+  bridge.add(far);
+  if (XMAS) {
+    const pt: number[] = [];
+    for (const c of [-116, 0, 116]) for (const [x, yy] of [[0, 34], [-49, 17], [49, 17]]) pt.push(c + x, yy, 0);
+    bridge.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pt, 3)), new THREE.PointsMaterial({ color: new THREE.Color(3, 0.35, 0.25), size: 2.2 * Math.min(2, devicePixelRatio), sizeAttenuation: false, fog: false })));
+  }
+  bridge.position.set(cx, Road.SEA_Y, cz);
+  bridge.scale.setScalar(0.44);
+  // seen from well round to one side
+  bridge.rotation.y = h + 0.75;
+  G.scene.add(bridge);
 }
 
-/** The Firth of Forth: a sea plane beyond the Starbank sea wall and past the end of the road. */
+/** The Firth of Forth, beyond the Starbank sea wall and past the end of the road. */
 function sea(scene: THREE.Scene) {
-  const mat = new THREE.MeshStandardMaterial({ color: XMAS ? 0x24364c : 0x5f7f8f, roughness: XMAS ? 0.3 : 0.25, metalness: 0.2 });
-  mat.userData.win = 'sea';
-  mat.normalMap = seaTex();
-  mat.normalScale.set(0.55, 0.55);
-  const s0 = Road.SEA_S0;
-  const n = right(s0 + 30);
-  const along = forward(s0 + 30);
-  const P = toWorld(s0 + 30, edgeR(s0 + 30) + 0.45, 0);
-  const W = 4000;
-  // half-plane to the right of Starbank Road
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(W, W), mat);
-  a.rotation.x = -Math.PI / 2;
-  a.position.copy(P).addScaledVector(n, W / 2);
-  a.position.y = Road.SEA_Y;
-  a.rotation.z = Math.atan2(along.x, along.z);
-  a.receiveShadow = true;
-  scene.add(a);
-  // and everything past the end of the slipway
-  const e = MARKS.end;
-  const fe = forward(e);
-  const E = toWorld(e - 1, 0, 0);
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(W, W), mat);
-  b.rotation.x = -Math.PI / 2;
-  b.position.copy(E).addScaledVector(fe, W / 2);
-  b.position.y = Road.SEA_Y - 0.01;
-  b.rotation.z = Math.atan2(fe.x, fe.z);
-  scene.add(b);
-  // a few wave crests that bob
-  const crest = dry(() => color(0xe8f0f2, 0.6));
-  const waves: THREE.Mesh[] = [], crestShape = F.crestGeo();
-  for (let i = 0; i < 40; i++) {
-    const m = new THREE.Mesh(crestShape, crest);
-    m.scale.set(1.6 + Math.random() * 2.6, 1, 0.5 + Math.random() * 0.5);
-    m.position.copy(P).addScaledVector(n, 6 + Math.random() * 120).addScaledVector(along, (Math.random() - 0.3) * 160);
-    m.position.y = Road.SEA_Y + 0.05;
-    m.rotation.y = Math.atan2(along.x, along.z) + Math.PI / 2;
-    scene.add(m);
-    waves.push(m);
-  }
-  let t = 0;
-  G.updaters.push((dt) => {
-    t += dt;
-    mat.normalMap!.offset.set(t * 0.012, t * 0.03);
-    waves.forEach((w, i) => (w.position.y = Road.SEA_Y + 0.05 + Math.sin(t * 1.3 + i) * 0.08));
-  });
-  // is a world point out in the water?
-  return (x: number, z: number) => {
-    const p = new THREE.Vector3(x, 0, z);
-    const d1 = p.clone().sub(P).dot(n);
-    const d2 = p.clone().sub(E).dot(fe);
-    return d1 > -2 || d2 > -2;
+  const s0 = Road.SEA_S0 + 60, lh = Road.SEA_S0 + 12, pc = toWorld(lh, 22, 0), pr = right(lh);
+  const dry = (x: number, z: number) => {
+    // the pier's not part of the ground, nor is the road's own bank
+    const dx = x - pc.x, dz = z - pc.z, u = dx * pr.x + dz * pr.z, a = dx * pr.z - dz * pr.x;
+    if (Math.abs(a) < 2.7 && u > -14.2 && u < 4.2) return true;
+    if (landAt(x, z) > Road.SEA_Y - 0.4) return true;
+    const r = Road.toRoad(x, z);
+    return r.s > Road.SEA_S0 - 4 && r.s < MARKS.end + 0.4 && r.u < edgeR(r.s) + (r.s > Road.SEA_S0 + 21 ? 1.9 : 0.6) && r.u > -14;
   };
+  buildSea(scene, Road.SEA_Y, new THREE.Vector3(), { at: toWorld(s0, edgeR(s0), 0), dry, r: 260 });
 }
 
 // =====================================================================
@@ -1487,14 +1305,14 @@ const TOUR_LONG: TourInfo[] = [
   RM_TOUR[1],
   RM_TOUR[2],
   { name: 'Diversion: George IV Bridge', pts: 'PORTALOO 800 · DIVERSION SIGNS', blurb: 'The Royal Mile is shut. Hard right down George IV Bridge, and mind the portaloo. Somebody is in it.', s: JOIN_S + 6, cam: [JOIN_S - 16, -1.5, 4], look: [JOIN_S + 12, -5, 1.5] },
-  { name: 'Victoria Street', pts: 'BROOM BROOM 1,200 · TERRACE', blurb: 'The painted curve down to the Grassmarket. Scatter the brooms outside the broom shop.', s: 0, cam: [0, -2, 3.5], look: [0, 7, 1.2] },
+  { name: 'Victoria Street', pts: 'BROOM BROOM 1,200 · TERRACE', blurb: 'The painted curve down to the Grassmarket, with a terrace over the shops. Scatter the brooms outside the broom shop.', s: 0, cam: [0, 2, 3.5], look: [0, -7, 1.2] },
   { name: 'The Grassmarket', pts: "ROUND'S ON YOU 1,500 · TERRACE TRASHED 2,000 · ENGINES ON", blurb: "Half of it's pedestrianised: café terraces, a market and the Covenanters' Memorial on the square, a beer garden across the road. Engines fire up here: from now on it's uphill or flat.", s: 0, cam: [0, -3, 4], look: [0, 6, 1] },
   { name: "King's Stables Road", pts: 'TRAFFIC WARDEN 2,500 · PARKED CARS 400', blurb: 'Climb under the castle rock. The warden is ticketing everything. Return the favour.', s: 0, cam: [0, 2, 3], look: [0, -6, 1] },
-  { name: 'The Caledonian', pts: 'HOTEL DOORMAN 500', blurb: 'Round the West End past the big red Caley, and on to Princes Street.', s: 0, cam: [0, 2, 4], look: [0, -12, 8] },
+  { name: 'The Caledonian', pts: 'HOTEL DOORMAN 500', blurb: 'Round the West End past the big red Caley, and on to Princes Street.', s: 0, cam: [0, 3, 3], look: [0, -14, 8] },
   { name: 'Princes Street Christmas Market', pts: 'BIG WHEEL 4,000 · TRAM-BOOZLED 3,000', blurb: 'Knock the big wheel off its legs and watch it roll down Princes Street. And look out for the tram.', s: 0, cam: [0, 0, 4.5], look: [0, 9, 6] },
   { name: 'The Scott Monument', pts: 'SIGHTSEEING ONLY', blurb: 'A 61-metre gothic rocket. You cannot reach it. Please stop trying.', s: 0, cam: [0, 3, 4], look: [0, 28, 24] },
   { name: 'The Balmoral Clock', pts: 'ALWAYS 3 MINUTES FAST', blurb: 'The East End, and the corner of the Balmoral. Leith Walk lies beyond.', s: 0, cam: [0, -1, 4], look: [0, 16, 22] },
-  { name: 'The Walnut Whip', pts: 'LOCAL LANDMARK (DISPUTED)', blurb: 'Down Leith Street past the bronze ribbon hotel. Nobody calls it anything else.', s: 0, cam: [0, -4, 7], look: [0, 18, 28] },
+  { name: 'The Walnut Whip', pts: 'LOCAL LANDMARK (DISPUTED)', blurb: 'Down Leith Street past the bronze ribbon hotel. Nobody calls it anything else.', s: 0, cam: [0, 4, 7], look: [0, -18, 26] },
   { name: 'Leith Walk: Derby Day', pts: 'JUMP THE DERBY · FANS 150 · GIANT BALLS 300', blurb: 'Hearts and Hibs fans down both pavements, cones everywhere, and a ramp that drops you right into the squabble.', s: 0, cam: [0, 0, 5], look: [0, 0, 0] },
   { name: 'Queen Victoria', pts: '2,500 · WE ARE NOT AMUSED 2,000', blurb: 'Her Majesty at the Foot of the Walk. Clip her plinth.', s: 0, cam: [0, -1, 3], look: [0, 6.4, 3] },
   { name: 'Newhaven Lighthouse', pts: 'SEAGULLS', blurb: 'The harbour. The sea is right there. Do not look at the sea. Look at the road.', s: 0, cam: [0, -2, 4], look: [0, 21, 8] },
@@ -1509,14 +1327,14 @@ function longTour(): TourInfo[] {
     t[i].cam[0] = s - camBack;
     t[i].look[0] = s + lookAhead;
   };
-  at(4, MARKS.victoria + 26, 16, 2);
+  at(4, MARKS.vicmid + 20, 15, 2);
   at(5, MARKS.grassmarket + 30, 16, 2);
   at(6, MARKS.ksrbend + 16, 18, 4);
-  at(7, MARKS.westend + 22, 20, 6);
-  at(8, MARKS.princes + 120, 26, 24);
-  at(9, MARKS.princes + 210, 14, 4);
-  at(10, MARKS.eastend - 4, 16, 10);
-  at(11, MARKS.leithst + 30, 34, 0);
+  at(7, MARKS.westend - 12, 24, 6);
+  at(8, MARKS.princes + 285, 34, 8);
+  at(9, MARKS.princes + 318, 30, 0);
+  at(10, MARKS.princes + 385, 34, 0);
+  at(11, MARKS.leithst + 34, 34, 0);
   at(12, MARKS.leithwalk + 40, 22, 20);
   at(13, MARKS.foot + 8, 14, 0);
   at(14, Road.SEA_S0 + 12, 12, 0);
@@ -1524,21 +1342,20 @@ function longTour(): TourInfo[] {
   return t.filter((x) => x.s <= Road.FINISH_S + 12);
 }
 
-// =====================================================================
-// street styles per stretch
-// =====================================================================
-function styleAt(s: number): StreetStyle {
+/** What each stretch is built like. */
+function lookAt(s: number, side: 1 | -1): Look {
   const m = MARKS;
-  if (s < m.victoria) return {};
-  if (s < m.westbow) return { tints: VIC_TINTS, hMin: 9, hMax: 14, names: VIC_NAMES };
-  if (s < m.westport + 6) return { tints: [0xd8c8a8, 0xb8a080, 0xe8dcc0, 0x9a7e60], hMin: 10, hMax: 16, names: ['THE LAST DROP', 'THE WHITE HART INN', 'THE BEEHIVE INN', "MAGGIE DICKSON'S", 'THE BLACK BULL', "FIDDLER'S ARMS", 'THE BOW BAR', 'GRASSMARKET GRILL'] };
-  if (s < m.lothian) return { hMin: 6, hMax: 10, names: ["KING'S STABLES LIVERY", 'CASTLE CAR PARK', 'ST CUTHBERT\'S HALL'] };
-  if (s < m.westend) return { hMin: 16, hMax: 22, names: ['USHER HALL BOX OFFICE', 'THE TRAVERSE BAR', 'FILMHOUSE', 'LOTHIAN ROAD CHIPPY', 'THE SHAKESPEARE'] };
-  if (s < m.princes) return { tints: [0xc07055, 0xb5604a], hMin: 20, hMax: 24, names: ['THE CALEDONIAN', 'THE CALEDONIAN', 'PEACOCK ALLEY'] };
-  if (s < m.eastend + 10) return { tints: [0xf0ebe0, 0xd8d0c0, 0xc8c0b0], hMin: 18, hMax: 26, names: ["MACSPORRAN'S DEPARTMENT STORE", 'THE KILTED MILE', 'TARTAN & TWEED', 'SHORTBREAD SUPERSTORE', 'GRAND HOTEL', 'BANK OF CALEDONIA', 'BOOKS & BAGPIPES'] };
-  if (s < m.leithwalk) return { tints: [0xd0d0d0, 0xbfbab4], hMin: 14, hMax: 22, names: ['ST JAMES QUARTER', 'PLAYHOUSE THEATRE', 'OMNI CENTRE'] };
-  if (s < m.newhaven) return { tints: [0x9a9590, 0xb0aba5, 0x8f8a84], hMin: 12, hMax: 17, names: ['LEITH WALK FISH BAR', 'PIER PLACE KEBABS', 'CURL UP & DYE', 'POLISH DELI', 'BOOKIES', 'VINTAGE FURNITURE', 'TATTOO PARLOUR', 'CHARITY SHOP', 'THE WINDSOR BAR'] };
-  return { tints: [0xe8dcc0, 0xd8ccb0, 0xf0e8d8], hMin: 7, hMax: 10, names: ['NEWHAVEN FISH MARKET', 'THE OLD CHAIN PIER', 'STARBANK INN', 'HARBOUR CHIPPY'] };
+  if (s < 111) return 'oldtown';
+  if (s < m.victoria + 32) return 'bridges';
+  if (s < m.bow + 20) return 'victoria';
+  if (s < m.westport + 6) return 'grassmarket';
+  if (s < m.lothianbend) return 'ksr';
+  if (s < m.westend) return 'lothian';
+  if (s < m.eastend + 6) return 'princes';
+  if (s < m.leithwalk - 6) return side < 0 && s > m.picardy ? 'newtown' : 'leithst';
+  if (s < m.foot) return 'leith';
+  if (s < m.pierplace) return 'junction';
+  return 'newhaven';
 }
 
 // =====================================================================
@@ -1546,95 +1363,89 @@ function styleAt(s: number): StreetStyle {
 // =====================================================================
 export function buildDiversion(tier: number): Level {
   LIMIT = Road.S_MAX - 2;
-  MOUTHS.length = 0;
-  plainFronts.length = 0; // the Fringe stage is only on the Royal Mile
   const m = MARKS;
   const sTo = tier >= 4 ? m.end : Road.S_MAX - 1;
   const R = (side: 1 | -1, s0: number, s1: number): Reserved => ({ side, s0, s1 });
+  const seaFrom = Road.SEA_S0 - 1;
   const reserved: Reserved[] = [
-    R(1, 36, 56),
-    R(-1, 88, 106),
-    // side streets (left)
-    R(-1, RM_MOUTH[0], RM_MOUTH[1]),
-    R(-1, m.grassmarket + 7, m.grassmarket + 17),
-    R(-1, m.westport + 5, m.westport + 15),
-    R(-1, m.lothian + 10, m.lothian + 20),
-    R(-1, m.princes + 48, m.princes + 58),
-    R(-1, m.princes + 108, m.princes + 118),
-    R(-1, m.princes + 168, m.princes + 178),
-    R(-1, m.princes + 238, m.princes + 248),
-    R(-1, m.leithwalk + 115, m.leithwalk + 125),
-    R(-1, m.leithwalk + 225, m.leithwalk + 235),
-    R(-1, m.junctionst + 40, m.junctionst + 50),
-    // Victoria Terrace (built as a set piece)
-    R(-1, m.victoria + 5, m.westbow - 3),
-    // right-hand side
-    R(1, m.victoria + 19, m.victoria + 33), // broom shop
-    R(1, m.westport + 3, m.lothian + 4), // castle cliff
-    R(1, m.princes + GARDEN_START - 1, m.eastend), // gardens (buildings on the Lothian Road corner before them)
-    R(1, m.eastend, m.eastend + 22), // the Balmoral
-    R(1, m.leithst + 12, m.leithst + 48), // walnut whip
-    R(1, m.leithwalk + 85, m.leithwalk + 95),
-    R(1, m.leithwalk + 185, m.leithwalk + 195),
-    R(1, m.foot + 18, m.foot + 28),
-    R(1, Road.SEA_S0 - 1, m.end + 20), // the sea
+    R(1, HUB.s0, HUB.tip), // the Hub, and the fork in the road
+    R(1, m.westport + 5, m.princes - 1), // the castle rock, then the two kirkyards at the West End
+    R(1, m.princes - 1, m.princes + 410), // the gardens, the Mound, Waverley and the Balmoral
+    R(1, seaFrom, m.end + 20), // the sea
+    R(-1, Road.WALL_S1 - 1, m.end + 20),
   ];
-  buildStreet(reserved, -4, sTo, styleAt);
-  guideWalls(-4, Road.WALL_S1, [-1]);
-  guideWalls(-4, Math.min(Road.WALL_S1, Road.SEA_S0), [1]);
+  const [tA, tB] = TERRACE(), [bA, bB] = BROOMS();
+  const town = buildTown({
+    from: -4, to: Math.min(sTo, Road.WALL_S1), reserved, look: lookAt, names: { victoria: VIC_NAMES },
+    plots: [HUB_PLOT, { side: 1, s0: m.princes + 365, s1: m.princes + 407.5, u0: 12, u1: 47 }, { side: -1, s0: m.leithst + 23, s1: m.leithst + 45, u0: edgeL(m.leithst + 34) + 10, u1: edgeL(m.leithst + 34) + 33 }], // the Balmoral, and the hotel everybody calls something else
+    named: [
+      { side: 1, s0: 27, s1: 45.7, name: 'THE AULD SCUNNER WHISKY EXPERIENCE', kind: 'pub', single: true, floors: 4, wall: 'rubble', roof: 'gablets', noAwning: true },
+      { side: -1, s0: 88, s1: 106, name: 'TARTAN TAT EMPORIUM', kind: 'shops', single: true, floors: 4, wall: 'harl', tone: '#dccda2', roof: 'along', noAwning: true },
+      { side: -1, s0: bA, s1: bB, name: 'BROOMS & BESOMS · EST. 1692', kind: 'shops', single: true, floors: 3, noAwning: true },
+    ],
+    corners: {
+      'RAMSAY LANE|hi': OBSCURA,
+      'SHANDWICK PLACE|lo': { name: 'THE CALEDONIAN', wall: 'ashlar', tone: '#a4614a', floors: 5, look: 'princes', roof: 'mansard' },
+    },
+    terraces: [{ side: 1, s0: tA, s1: tB, depth: 3.6, look: 'victoria' }],
+    walls: [
+      ...ESPLANADE,
+      HUB_WALL,
+      { side: 1, s0: m.westport + 5, s1: Math.min(sTo, m.lothianbend + 12), h: 1.5, drop: 1 }, // under the crags
+      { side: 1, s0: m.lothianbend + 12, s1: Math.min(sTo, m.princes - 1), h: 0.75, rail: 1.15, drop: 1, piers: 11, stone: 'buff' }, // St Cuthbert's
+      { side: 1, s0: m.princes - 1, s1: Math.min(sTo, m.princes + 246), h: 0.32, rail: 1.15, drop: 2.4, stone: 'buff', mat: 'ashlar' }, // the gardens
+      { side: 1, s0: m.princes + 266, s1: Math.min(sTo, m.princes + 354), h: 0.32, rail: 1.15, drop: 4.5, stone: 'buff', mat: 'ashlar' }, // and the ones past the Mound
+    ],
+    bare: ['THE MOUND', 'WAVERLEY BRIDGE'],
+    also: (city) => {
+      city.floodlit(0xffbe7c, 1.7, 9, baseH(-50), () => gatehouse(city, -50));
+      SP.theHub(city);
+      if (on(m.lothianbend)) westEnd(city);
+      if (!on(m.princes + 240)) return;
+      city.floodlit(0xffcf9a, 1.8, 9, baseH(m.princes + 256), () => academy(city, m.princes + 247, m.princes + 264.5, 15.4));
+      city.floodlit(0xffd6a6, 1.6, 8, 32.3, () => gallery(city, m.princes + 243, m.princes + 262, 50, 32.3));
+      if (on(m.princes + 361)) hotel(city);
+    },
+  });
+  trafficJam(-10, sTo);
+  rails(-4, Road.WALL_S1, [-1]);
+  rails(-4, Math.min(Road.WALL_S1, Road.SEA_S0), [1]);
 
   // the Royal Mile end
-  SP.castleEsplanade({ castle: false });
-  castleHill();
+  SP.castleEsplanade();
   SP.whiskyPyramid(47, 1.0);
   SP.piperAndTartan(96);
   scaffold(66, 74, -6.7, 6);
   diversionJunction();
 
-  // side streets, all shut
-  blocked(m.grassmarket + 7, -1, 'CANDLEMAKER ROW', undefined, 10);
-  blocked(m.westport + 5, -1, 'WEST PORT', undefined, 10);
-  blocked(m.lothian + 10, -1, 'BREAD STREET', undefined, 10);
-  blocked(m.princes + 48, -1, 'CASTLE STREET', undefined, 10);
-  blocked(m.princes + 108, -1, 'FREDERICK STREET', undefined, 10);
-  blocked(m.princes + 168, -1, 'HANOVER STREET', undefined, 10);
-  blocked(m.princes + 238, -1, 'ST ANDREW STREET', undefined, 10);
-  blocked(m.leithwalk + 85, 1, 'DALMENY STREET', undefined, 10);
-  blocked(m.leithwalk + 115, -1, 'PILRIG STREET', undefined, 10);
-  blocked(m.leithwalk + 185, 1, 'IONA STREET', undefined, 10);
-  blocked(m.leithwalk + 225, -1, 'ALBERT STREET', undefined, 10);
-  blocked(m.foot + 18, 1, 'CONSTITUTION STREET', forward(m.foot - 4), 10);
-  blocked(m.junctionst + 40, -1, 'FERRY ROAD', undefined, 10);
-
-  victoriaStreet();
+  victoriaStreet(town.decks[0]?.y ?? 0);
   grassmarket();
   // SKOOSH at the start of the two long runs: across the Grassmarket, and down Leith Walk
   skooshCan(m.grassmarket + 4, 0);
   // nods to the local games industry: wee marchers, the polis (with a wanted level), arcade cabinets
-  policeCar(JOIN_S - 8, -4.3); // directing the diversion, naturally
-  policeBox(m.victoria + 44, edgeR(m.victoria + 44) - 1.0);
+  policeCar(JOIN_S - 13, -4.3); // directing the diversion, naturally
+  policeBox(m.bow + 30, edgeR(m.bow + 30) - 1.0);
   marchers(m.grassmarket + 84, 8);
   policeCar(m.grassmarket + 92, -(edgeL(m.grassmarket + 92) - 1.4));
-  arcadeCabinet(m.victoria + 14, edgeR(m.victoria + 14) - 0.8);
+  arcadeCabinet(m.victoria + 30, edgeR(m.victoria + 30) - 0.8);
   // buskers out by the kerb: a mime and a piper on each stretch
   const busker = (s: number, side: number, kind: 'mime' | 'piper') => G.crowd.tourist(s, side * ((side > 0 ? edgeR(s) : edgeL(s)) - 1.6), kind);
   busker(m.grassmarket + 40, 1, 'mime');
-  busker(m.grassmarket + 120, -1, 'piper');
+  busker(m.grassmarket + 6, -1, 'piper');
   if (tier >= 3) {
     busker(m.princes + 100, 1, 'piper');
     busker(m.princes + 150, -1, 'mime');
     kingsStables();
     policeCar(m.ksr + 64, 3.4); // booking the parked cars
-    policeBox(m.princes + 62, -(edgeL(m.princes + 62) - 1.2));
+    policeBox(m.princes + 72, -(edgeL(m.princes + 72) - 1.2));
     marchers(m.princes + 196, 8);
     caledonian();
-    princesGardens(LIMIT);
-    scottMonument(m.princes + 210, 30);
+    scottMonument(m.princes + 318, 25);
+    gardens();
     christmasMarket();
     tram();
-    balmoral();
+    balmoralTrigger();
   }
-  let isSea = (_x: number, _z: number) => false;
   if (tier >= 4) {
     busker(m.leithwalk + 250, 1, 'piper');
     busker(m.junctionst + 10, 1, 'mime');
@@ -1644,12 +1455,12 @@ export function buildDiversion(tier: number): Level {
     // the polis are at the derby too
     policeCar(m.leithwalk + DERBY_AT - 30, edgeR(m.leithwalk + DERBY_AT - 30) - 1.6);
     policeBox(m.leithwalk + 22 + 3 * 44 + 26, -(edgeL(m.leithwalk + 180) - 1.2));
-    arcadeCabinet(m.leithwalk + 66, -(edgeL(m.leithwalk + 66) - 0.8));
+    arcadeCabinet(m.leithwalk + 76, -(edgeL(m.leithwalk + 76) - 0.8));
     marchers(m.junctionst + 30, 7);
     skooshCan(m.leithwalk + 6, 0);
     queenVictoria(m.foot + 8, 6.3);
     shore();
-    isSea = sea(G.scene);
+    sea(G.scene);
   }
 
   // the finish of this stage
@@ -1662,31 +1473,27 @@ export function buildDiversion(tier: number): Level {
   }
 
   const signs = directionSigns();
-  scatterAlong(-4, JOIN_S - 2, [[-60, 6], [38, 56], [88, 106]]);
-  scatterAlong(JOIN_S + 16, sTo - 6, [
-    ...signs,
-    [m.victoria + 18, m.victoria + 34],
-    [m.grassmarket + 18, m.grassmarket + 56],
-    [m.grassmarket + 60, m.grassmarket + 72],
-    [Road.ENGINE_S - 3, Road.ENGINE_S + 3],
-    [m.princes + 90, m.princes + 150],
-    [m.leithwalk + 18, m.foot - 18],
-    [m.foot, m.foot + 16],
-    [m.end - 22, m.end + 10],
-    [Road.FINISH_S - 10, Road.FINISH_S + 20],
-  ], false, [[m.grassmarket - 4, m.westport + 4]]);
+  const past = (s: number) => on(s + 2);
+  SP.furnish(6, JOIN_S - 2, { shut: [[38, 56], [88, 106]], only: past });
+  SP.furnish(JOIN_S + 16, sTo - 6, {
+    shut: [
+      ...signs,
+      [bA - 1, bB + 1],
+      [m.grassmarket + 18, m.grassmarket + 50],
+      [Road.ENGINE_S - 3, Road.ENGINE_S + 3],
+      [m.princes + 245, m.princes + 326],
+      [m.leithwalk + 18, m.foot - 18],
+      [m.foot, m.foot + 16],
+      [m.end - 22, m.end + 10],
+      [Road.FINISH_S - 10, Road.FINISH_S + 20],
+    ],
+    // the square furnishes itself, and there's nothing on the sea side
+    only: (s, side) => past(s) && !(side > 0 && (s > Road.SEA_S0 || (s > m.grassmarket - 4 && s < m.westport + 4))),
+  });
 
   const tour = longTour();
-  const keepOut = (x: number, z: number) => {
-    if (isSea(x, z)) return true;
-    const r = toRoad(x, z);
-    // Princes Street Gardens and the castle crags stay green/rocky
-    if (tier >= 3 && inGardens(x, z)) return true;
-    if (r.s > m.westport && r.s < m.lothian && r.u > 0 && r.u < 40) return true;
-    return false;
-  };
   const name = ['The Royal Mile', 'The Grassmarket Diversion', 'Up to Princes Street', 'Leith Walk & the Shore'][tier - 1];
-  return { name, tour, stops: tourStops(tour), keepOut };
+  return { name, tour, stops: tourStops(tour), sea: tier >= 4 };
 }
 
 export { H, HALF_STREET, toWorldAbs };

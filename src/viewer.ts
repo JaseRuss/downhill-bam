@@ -2,6 +2,7 @@
  * Dev-only model viewer: `npm run dev`, then /viewer.html?m=<name>. Same lights and tone mapping
  * as the game, so a model can be judged without driving to it. Not part of the build.
  */
+import { mercatUnicorn } from './art/Mercat';
 import * as THREE from 'three';
 import { makeEnv } from './art/Materials';
 import * as H from './art/Humanoid';
@@ -12,32 +13,43 @@ import * as Road from './world/Road';
 import * as P from './props/Props';
 import * as Hm from './props/Homages';
 import * as Mo from './art/Motors';
+import * as Ca from './art/Cars';
+import { bird } from './props/Crowd';
+import { bus } from './art/Bus';
+import { treeModel } from './season/Decor';
 import * as LM from './art/Landmarks';
 import * as LM2 from './art/Landmarks2';
 import { M } from './art/Materials';
-import * as B from './level/Buildings';
 import { XMAS } from './season/Season';
 import { dry } from './season/Winter';
 import { lightUp } from './season/Bling';
 import { updateBulbs } from './season/Bulbs';
 import { initInteriors } from './art/Interiors';
+import { EXPOSURE, SUN_DIR, SUN_LIGHT } from './art/Shade';
+import { loadSurfaces } from './art/Surfaces';
+import { loadSignFonts } from './city/Signs';
+import { loadSky, skyProbe } from './art/Sky';
+import { loadLeaves } from './art/Trees';
+import { loadPeople } from './art/People';
+
+await Promise.all([loadSurfaces(), loadSignFonts(), loadSky(), loadLeaves(), loadPeople()]);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(devicePixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.CustomToneMapping;
+renderer.toneMappingExposure = EXPOSURE;
 document.body.appendChild(renderer.domElement);
-makeEnv(renderer);
 initInteriors(renderer);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfd6da);
-scene.add(new THREE.HemisphereLight(0xdfe7f0, 0x4f463c, 1.5));
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.3);
-sun.position.set(6, 12, 5);
+scene.background = new THREE.Color(0x8d9499);
+scene.environment = makeEnv(renderer);
+scene.add(skyProbe());
+const sun = new THREE.DirectionalLight(SUN_LIGHT, 1);
+sun.position.copy(SUN_DIR).multiplyScalar(14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 const sc = sun.shadow.camera;
@@ -110,15 +122,15 @@ function vehicle(id: VehicleId, z = 0) {
   rig.hipR.rotation.set(0.12, 0, 1.75);
   rig.kneeL.rotation.set(0, 0, -1.25);
   rig.kneeR.rotation.set(0, 0, -1.25);
-  rig.shoulderL.rotation.set(-0.45, 0, 2.6);
-  rig.shoulderR.rotation.set(0.45, 0, 2.6);
+  rig.shoulderL.rotation.set(0.34, 0, 2.6);
+  rig.shoulderR.rotation.set(-0.34, 0, 2.6);
   if (rig.kilt) {
     const a = 1.75, len = 0.95;
     rig.kilt.rotation.z = a;
     rig.kilt.scale.set(0.62, len, 1);
     rig.kilt.position.set(Math.sin(a) * 0.21 * s * len, -0.04 * s - Math.cos(a) * 0.21 * s * len, 0);
   }
-  rider.position.set(spec.seat[0], spec.seat[1], 0);
+  rider.position.set(spec.seat[0], spec.seat[1], spec.seatZ ?? 0);
   if (!new URLSearchParams(location.search).has('empty')) g.add(rider);
   if (XMAS) lightUp(g, id);
   g.position.set(0, -(spec.wheelY - len) + spec.wheelR, z);
@@ -129,7 +141,7 @@ function vehicle(id: VehicleId, z = 0) {
 function big(r: number) {
   sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.far = r * 5;
   sc.updateProjectionMatrix();
-  sun.position.set(r * 0.9, r * 1.8, r * 0.8);
+  sun.position.copy(SUN_DIR).multiplyScalar(r * 2);
   ground.scale.setScalar(Math.max(1, r / 12));
 }
 const put = (o: THREE.Object3D, x = 0, y = 0, z = 0, yaw = 0) => {
@@ -141,24 +153,9 @@ const put = (o: THREE.Object3D, x = 0, y = 0, z = 0, yaw = 0) => {
 
 const MODELS: Record<string, () => void> = {
   // ---- buildings and landmarks (yaw 0 looks at the street face)
-  gatehouse: () => {
-    big(30);
-    put(LM.gatehouseModel(), 0, 0, 0, Math.PI / 2);
-  },
-  castle: () => {
-    big(70);
-    const g = new THREE.Group();
-    g.add(LM.gatehouseModel(), LM.castleKeepModel());
-    [[0, 0, -6, -32, 46, 23, 29, 0], [1, -26, -9, -30, 26, 20, 24, 1.1], [2, 27, -10, -34, 24, 19, 22, 2.3]].forEach(([i, x, y, z, sx, sy, sz, yaw]) => {
-      const c = LM.cragModel(i, sx, sy, sz, yaw);
-      c.position.set(x, y, z);
-      g.add(c);
-    });
-    put(g, 0, 6, 0, Math.PI / 2);
-  },
   esplanade: () => {
     big(16);
-    put(LM.esplanadeWallModel(24), -3, 0.35, 0);
+    put(LM.heroesModel(), -4, 0, 0);
     put(LM.gunModel(), 2, 0, 0, Math.PI / 2);
     put(LM.postModel(5.5), 2, 0, 4);
   },
@@ -205,7 +202,7 @@ const MODELS: Record<string, () => void> = {
     put(LM2.mercatDrumModel(), 0, 1.3, 0);
     for (let i = 0; i < 4; i++) put(LM2.mercatShaftModel(), 0, 2.6 + 0.85 + i * 1.7, 0);
     put(LM2.mercatCapitalModel(), 0, 9.6, 0);
-    put(LM2.unicornModel(), 0, 10.4, 0, Math.PI / 2);
+    put(mercatUnicorn(), 0, 10.4, 0, Math.PI / 2);
   },
   tron: () => {
     big(50);
@@ -218,7 +215,6 @@ const MODELS: Record<string, () => void> = {
   },
   holyrood: () => {
     big(40);
-    put(LM2.palaceModel(), 0, 0, 0, -Math.PI / 2);
   },
   gates: () => {
     big(14);
@@ -227,7 +223,6 @@ const MODELS: Record<string, () => void> = {
     put(LM2.gateLeafModel(), 0, 1.55, -1.66, Math.PI / 2);
     put(LM2.gateLeafModel(), 0, 1.55, 1.66, Math.PI / 2);
     put(LM2.sideRailingModel(), 0, 0, 6.1, Math.PI / 2);
-    put(LM2.forecourtWallModel(20), -8, 1, 0);
     put(LM2.fountainBasinModel(), 8, 0, 0);
     put(LM2.fountainStemModel(), 8, 1.6, 0);
     put(LM2.fountainBowlModel(), 8, 2.75, 0);
@@ -241,10 +236,6 @@ const MODELS: Record<string, () => void> = {
   caley: () => {
     big(40);
     put(LM2.caledonianModel(), 0, 0, 0, Math.PI);
-  },
-  balmoral: () => {
-    big(60);
-    put(LM2.balmoralModel());
   },
   whip: () => {
     big(50);
@@ -270,31 +261,6 @@ const MODELS: Record<string, () => void> = {
     big(12);
     put(LM2.rossFountainModel());
   },
-  gallery: () => {
-    big(30);
-    put(LM2.galleryModel(15));
-  },
-  keep: () => {
-    big(60);
-    put(LM.castleKeepModel(), 0, -5, 20, Math.PI / 2);
-  },
-  tenements: () => {
-    big(40);
-    // a run of lands down the right-hand side of the Royal Mile, turned to face the camera
-    const g = new THREE.Group();
-    let s = 200;
-    [[11, 19], [8, 15], [13, 22], [9, 14], [12, 24], [10, 17]].forEach(([w, h], i) => {
-      g.add(B.tenement(s, w, 1, h, 100 + i * 7));
-      s += w;
-    });
-    const c = Road.toWorld(230, 12, 0);
-    g.position.set(-c.x, -Road.baseH(230), -c.z);
-    const turn = new THREE.Group();
-    turn.add(g);
-    turn.rotation.y = -Road.theta(230);
-    stage.add(turn);
-  },
-
   props: () => {
     row(1.5, 9);
     const v = new THREE.Vector3();
@@ -304,15 +270,17 @@ const MODELS: Record<string, () => void> = {
     row(2.2, 2);
     Hm.policeBox(0, 0); Hm.arcadeCabinet(0, 1);
   },
+  xtrees: () => { [[1.9, 1, .2, -9], [1.9, 2, .2, -7], [5, 3, .1, -3], [13, 5, .1, 6]].forEach(([h, sd, tr, x]) => { const t = treeModel({ h, seed: sd, trunk: tr }); t.position.x = x; stage.add(t); }); },
+  bus: () => { stage.add(bus(0)); },
+  birds: () => { [false, true].forEach((g, i) => { const b = bird(g); b.position.set(0, 0.1, (i - 0.5) * 0.5); stage.add(b); }); },
   cars: () => {
-    [0xb3122e, 0x1b4f9c, 0xdcdcdc].forEach((t, i) => {
-      const c = Mo.carModel(t);
-      c.position.set(0, 0.85, (i - 1.5) * 2.4);
+    const kinds = ['hatch', 'suv', 'taxi', 'van'] as const, only = new URLSearchParams(location.search).get('kind');
+    kinds.filter((k) => !only || k === only).forEach((k, i, l) => {
+      const c = Ca.car(k, [0x8e1220, 0x1d2f4a, 0x0b0c0e, 0xe9eae8][kinds.indexOf(k)], i);
+      c.position.z = (i - (l.length - 1) / 2) * 2.7;
       stage.add(c);
     });
-    const pc = Mo.policeCarModel(new THREE.MeshStandardMaterial({ color: 0xf2d21b })).group;
-    pc.position.set(0, 0.85, 1.5 * 2.4);
-    stage.add(pc);
+    if (only === 'polis') stage.add(Ca.polisCar().group);
   },
   tram: () => {
     stage.add(Mo.tramModel(3, 9.6, 0.5));
@@ -361,7 +329,7 @@ const MODELS: Record<string, () => void> = {
     }
   },
   acc: () => {
-    const r = rng(11);
+    const r = rng(+(new URLSearchParams(location.search).get('seed') ?? 11));
     const piper = person(H.piperOutfit(), -3);
     A.bagpipes(piper);
     piper.shoulderL.rotation.set(-0.5, 0, 0.9);
@@ -386,10 +354,14 @@ const MODELS: Record<string, () => void> = {
     const t2 = person(H.touristOutfit(r), 4);
     A.camera(t2, true);
     t2.shoulderR.rotation.set(0.3, 0, 1.5); t2.elbowR.rotation.z = 1.2;
-    const w = person(H.touristOutfit(r), 5);
-    A.hiVis(w, 0xd8ff2a, 0x1b2a4a);
+    const w = person(H.workerOutfit(0xd6e420, r), 5);
+    A.hiVis(w, 0xf2c21a, true);
     const m = person(H.marcherOutfit(), 5.8);
     const u = A.umbrella(); u.position.set(0.05, 0.62, 0); m.root.add(u);
+  },
+  idles: () => {
+    const r = rng(5);
+    H.IDLES.forEach((k, i) => person(H.touristOutfit(r), (i - 3.5) * 0.95, (rg) => H.poseIdle(rg, k, i * 1.7, i % 2 === 0)));
   },
   hats: () => {
     const styles: H.HatStyle[] = ['tam', 'bucket', 'cap', 'feather', 'top', 'beret', 'santa', 'bobble'];
@@ -420,6 +392,7 @@ const MODELS: Record<string, () => void> = {
   camera.lookAt(tx, ty, tz);
 };
 (window as any).MODELS = MODELS;
+(window as any).stage = stage;
 (window as any).meshes = () => {
   const out: string[] = [];
   stage.traverse((o: any) => {

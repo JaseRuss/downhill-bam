@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RAPIER, Physics, Entity } from '../core/Physics';
 import { G } from '../ctx';
+import { H, toRoad } from '../world/Road';
 import { M, color } from '../art/Materials';
+import { grained } from '../art/Model';
 
 export type Shape = 'box' | 'cyl' | 'ball';
 export type SoundKind = 'wood' | 'stone' | 'glass' | 'metal' | 'soft';
@@ -94,6 +96,18 @@ export class Part implements Entity {
   }
 }
 
+/** A broken bit of something: a block with its corners knocked about (stone and tar more than wood or glass). */
+function lump(h: THREE.Vector3, mat: THREE.Material) {
+  const g = new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2), k = mat.userData.grain ? 0.06 : mat.transparent ? 0.16 : 0.24, p = g.getAttribute('position') as THREE.BufferAttribute;
+  const off = Array.from({ length: 24 }, () => 1 - Math.random() * k);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0)) * 3;
+    p.setXYZ(i, x * off[c], y * off[c + 1], z * off[c + 2]);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 interface Debris {
   body: RAPIER.RigidBody;
   mesh: THREE.Object3D;
@@ -152,6 +166,9 @@ export class Destruction {
     if (opts.dynamic) this.loose.add(p);
     for (const s of opts.supports ?? []) s.dependents.push(p);
     this.parts.push(p);
+    // anything standing on the ground gets a soft patch of dark under it
+    const at = toRoad(pos.x, pos.z), rest = pos.y - h.y - H(at.s, at.u);
+    if (!opts.glass && shape !== 'ball' && rest > -0.4 && rest < 0.3 && h.x * h.z < 3.2) G.contacts?.add(p.mesh, h.x, shape === 'cyl' ? h.x : h.z, h.y, h.x > 1.4 ? 0.92 : 0.7, () => p.state !== 'gone');
     return p;
   }
 
@@ -160,7 +177,7 @@ export class Destruction {
       shape === 'box' ? new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2) :
       shape === 'cyl' ? new THREE.CylinderGeometry(h.x, h.x, h.y * 2, 18) :
       new THREE.SphereGeometry(h.x, 14, 10);
-    return new THREE.Mesh(geo, mat as any);
+    return new THREE.Mesh((mat as THREE.Material).userData?.grain ? grained(geo) : geo, mat as any);
   }
 
   queueRelease(p: Part, delay: number) {
@@ -269,7 +286,7 @@ export class Destruction {
     );
     const mass = 8 * half.x * half.y * half.z * density;
     this.physics.register(col, { kind: 'debris', mass });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mat);
+    const box = lump(half, mat), mesh = new THREE.Mesh(mat.userData.grain ? grained(box) : box, mat);
     mesh.castShadow = half.x + half.y + half.z > 0.25;
     mesh.position.copy(pos);
     if (rot) mesh.quaternion.copy(rot);

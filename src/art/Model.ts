@@ -3,7 +3,8 @@ import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { QUALITY } from '../core/Platform';
 import { envReady } from './Materials';
-import { isDry, winterize, winterKey } from '../season/Winter';
+import { isDry } from '../season/Winter';
+import { BRONZE, shade, shadeKey } from './Shade';
 
 /**
  * Modelling toolkit. Shapes are lofted, lathed, swept and extruded rather than stacked from boxes,
@@ -375,9 +376,9 @@ const nearest = (a: number[], v: number) => a.reduce((b, x) => (Math.abs(x - v) 
 function vcShader(mat: THREE.Material) {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n\tvColor.rgb *= vColor.rgb;\n#endif');
-    winterize(mat, sh);
+    shade(mat, sh);
   };
-  mat.customProgramCacheKey = () => `vc|${winterKey(mat)}`;
+  mat.customProgramCacheKey = () => `vc|${shadeKey(mat)}`;
 }
 
 /** A copy of any of our materials, its shader changes included (three.js leaves those out). */
@@ -392,7 +393,7 @@ export function copyMat<T extends THREE.Material>(m: T): T {
  * vertices, stored as one byte per channel with a gamma of 2 so dark cloth keeps its shading.
  */
 export function vcMat(rough: number, metal = 0, side: THREE.Side = THREE.FrontSide, snap = true, dry = isDry()) {
-  const r = snap ? nearest(ROUGH, rough) : rough, m = snap ? nearest(METAL, metal) : metal;
+  const r = snap ? nearest(ROUGH, rough) : rough, m = metal === BRONZE ? metal : snap ? nearest(METAL, metal) : metal;
   const key = `${r}|${m}|${side}|${dry}`;
   let mat = vcCache.get(key);
   if (!mat) {
@@ -449,12 +450,13 @@ export function aim(pos: V3, dir: V3, scale: number | V3 = 1) {
 }
 
 /** Only the attributes a merge needs, indexed, in the model's own space. */
-export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4) {
+export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4, coloured = false) {
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'shade']) {
     const a = geo.getAttribute(name);
     if (a) g.setAttribute(name, a.clone());
   }
+  if (coloured && geo.getAttribute('color')) g.setAttribute('color', geo.getAttribute('color').clone());
   const n = g.getAttribute('position').count;
   g.setIndex(geo.index ? geo.index.clone() : Array.from({ length: n }, (_, i) => i));
   if (!g.getAttribute('normal')) g.computeVertexNormals();
@@ -466,19 +468,46 @@ export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4) {
 /**
  * Collects the pieces of a model, then merges them into as few meshes as its surfaces allow.
  */
+/**
+ * Lay a timber texture on a piece in metres, the grain along its length, each stick cut from a
+ * different bit of the picture and narrow ones kept clear of the joints between boards.
+ */
+export function grained(g: THREE.BufferGeometry, sx = 1, sy = 1, sz = 1) {
+  const src = g.index ? g.toNonIndexed() : g, p = src.getAttribute('position') as THREE.BufferAttribute, n = p.count, uv = new Float32Array(n * 2);
+  src.computeBoundingBox();
+  const b = src.boundingBox!, S = [Math.abs(sx), Math.abs(sy), Math.abs(sz)], lo = [b.min.x, b.min.y, b.min.z], d = [(b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]];
+  const L = d[0] > d[1] ? (d[0] > d[2] ? 0 : 2) : d[1] > d[2] ? 1 : 2, pick = Math.abs(Math.sin(d[0] * 91.7 + d[1] * 37.3 + d[2] * 17.9 + (grains++) * 1.618) * 4373.1), P = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const board = Math.floor(pick % 6), along = (pick * 7.3) % 1.2;
+  for (let i = 0; i < n; i += 3) {
+    for (let j = 0; j < 3; j++) { P[j * 3] = (p.getX(i + j) - lo[0]) * S[0]; P[j * 3 + 1] = (p.getY(i + j) - lo[1]) * S[1]; P[j * 3 + 2] = (p.getZ(i + j) - lo[2]) * S[2]; }
+    const e = [P[3] - P[0], P[4] - P[1], P[5] - P[2]], f = [P[6] - P[0], P[7] - P[1], P[8] - P[2]];
+    const N = [Math.abs(e[1] * f[2] - e[2] * f[1]), Math.abs(e[2] * f[0] - e[0] * f[2]), Math.abs(e[0] * f[1] - e[1] * f[0])];
+    // the way across: whichever axis is neither the length nor the way the face looks
+    let face = N[0] > N[1] ? (N[0] > N[2] ? 0 : 2) : N[1] > N[2] ? 1 : 2;
+    const end = face === L;
+    if (end) face = (L + 1) % 3;
+    const A = 3 - L - face, w = d[A], k = w > 0.19 && w < 0.32 ? 0.18 / w : 1, u0 = w * k < 0.19 ? board * 0.2 + 0.1 - (w * k) / 2 : board * 0.2 + 0.004;
+    for (let j = 0; j < 3; j++) { uv[(i + j) * 2] = u0 + P[j * 3 + A] * k; uv[(i + j) * 2 + 1] = along + (end ? P[j * 3 + face] * 0.12 : P[j * 3 + L]); }
+  }
+  src.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return src;
+}
+let grains = 0;
+
 export class Parts {
   private items: Item[] = [];
 
   /** Add a piece. Rotation is XYZ Euler; a negative scale mirrors it. */
   add(geo: THREE.BufferGeometry, mat: THREE.Material, pos?: Place, rot?: V3 | null, scale?: number | V3 | null, shade = 1) {
-    this.items.push({ geo: placed(geo, matrix(pos, rot, scale)), mat, shade });
+    if (mat.userData.grain) { const q = typeof scale === 'number' ? [scale, scale, scale] : scale ?? [1, 1, 1]; geo = grained(geo, q[0], q[1], q[2]); }
+    this.items.push({ geo: placed(geo, matrix(pos, rot, scale), !!mat.userData.vc), mat, shade });
     return this;
   }
 
   /** Add another assembly, moved into place. */
   sub(other: Parts, pos?: Place, rot?: V3 | null, scale?: number | V3 | null) {
     const m = matrix(pos, rot, scale).clone();
-    for (const it of other.items) this.items.push({ geo: placed(it.geo, m), mat: it.mat, shade: it.shade });
+    for (const it of other.items) this.items.push({ geo: placed(it.geo, m, !!it.mat.userData.vc), mat: it.mat, shade: it.shade });
     return this;
   }
 

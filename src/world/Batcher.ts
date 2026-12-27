@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PLATFORM } from '../core/Platform';
 
 /**
  * Collects static scenery and merges it into one mesh per (material, street chunk).
@@ -11,6 +12,10 @@ export function addStatic<T extends THREE.Object3D>(o: T): T {
   statics.push(o);
   return o;
 }
+
+/** Meshes that come merged already, chunk by chunk (the town's buildings). */
+const ready: THREE.Mesh[] = [];
+export const addBaked = (m: THREE.Mesh[]) => ready.push(...m);
 
 const canon = new Map<string, THREE.Material>();
 
@@ -27,7 +32,7 @@ function canonical(m: THREE.Material): THREE.Material {
   if (!t) return m;
   const s: any = m;
   const key = [
-    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.normalMap?.source?.uuid, s.userData.win, s.userData.flood?.join(), s.color?.getHex(), s.emissive?.getHex(),
+    m.type, s.map?.source?.uuid, s.emissiveMap?.source?.uuid, s.normalMap?.source?.uuid, s.userData.win, s.userData.flood?.join(), s.userData.nr, s.userData.weather, s.userData.soot, s.userData.surface, s.vertexColors, s.normalScale?.x, s.color?.getHex(), s.emissive?.getHex(),
     s.emissiveIntensity, s.roughness, s.metalness, m.transparent, m.opacity, m.side,
   ].join('|');
   let c = canon.get(key);
@@ -48,14 +53,16 @@ function canonical(m: THREE.Material): THREE.Material {
   return c;
 }
 
-function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, painted: boolean) {
+function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, painted: boolean, both = false) {
   const g = new THREE.BufferGeometry();
   // models painted with vertex colour keep that and need no UVs; everything else is textured
-  for (const name of ['position', 'normal', painted ? 'color' : 'uv']) {
+  for (const name of both ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', painted ? 'color' : 'uv']) {
     const a = geo.getAttribute(name);
     if (a) g.setAttribute(name, a.clone());
   }
-  if (!painted && !g.getAttribute('uv')) {
+  // a missing attribute reads as nought, which would turn it black
+  if (both && !g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
+  if ((!painted || both) && !g.getAttribute('uv')) {
     const n = g.getAttribute('position').count;
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   }
@@ -71,7 +78,7 @@ function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, pa
 }
 
 export function bake(scene: THREE.Scene, chunk = 90) {
-  const buckets = new Map<string, { mat: THREE.Material; near: number; geos: THREE.BufferGeometry[] }>();
+  const buckets = new Map<string, { mat: THREE.Material; near: number; casts: boolean; geos: THREE.BufferGeometry[] }>();
   for (const root of statics) {
     root.updateMatrixWorld(true);
     root.traverse((o: any) => {
@@ -87,7 +94,7 @@ export function bake(scene: THREE.Scene, chunk = 90) {
       for (const gr of groups) {
         const mat = mats[gr.materialIndex ?? 0];
         if (!mat) continue;
-        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'));
+        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'), !!mat.userData.both || (!!(mat as THREE.MeshStandardMaterial).vertexColors && !!(mat as THREE.MeshStandardMaterial).map));
         const rep = repeatOf(mat);
         if (rep) {
           const uv = sub.getAttribute('uv') as THREE.BufferAttribute;
@@ -97,28 +104,32 @@ export function bake(scene: THREE.Scene, chunk = 90) {
         const cm = canonical(mat);
         // wee details can ask not to be drawn past a certain distance
         const near: number = mesh.userData.near ?? 0;
-        const key = `${cm.uuid}|${ci}|${near}`;
+        const casts = !near || !!mesh.userData.casts;
+        const key = `${cm.uuid}|${ci}|${near}|${casts}`;
         let b = buckets.get(key);
-        if (!b) buckets.set(key, (b = { mat: cm, near, geos: [] }));
+        if (!b) buckets.set(key, (b = { mat: cm, near, casts, geos: [] }));
         b.geos.push(sub);
       }
     });
   }
   const out: THREE.Mesh[] = [];
-  for (const { mat, near, geos } of buckets.values()) {
+  for (const { mat, near, casts, geos } of buckets.values()) {
     const merged = mergeGeometries(geos, false);
     geos.forEach((g) => g.dispose());
     if (!merged) continue;
     merged.computeBoundingSphere();
     const m = new THREE.Mesh(merged, mat);
     const transparent = (mat as any).transparent;
-    m.castShadow = !transparent && !near;
+    m.castShadow = !transparent && casts;
     m.receiveShadow = true;
     m.userData.batch = true;
-    m.userData.near = near;
+    m.userData.near = near * (PLATFORM.mobile ? 0.5 : 1);
     scene.add(m);
     out.push(m);
   }
   statics.length = 0;
+  for (const m of ready) scene.add(m);
+  out.push(...ready);
+  ready.length = 0;
   return out;
 }

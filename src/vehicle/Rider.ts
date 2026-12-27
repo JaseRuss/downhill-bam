@@ -26,6 +26,7 @@ export function hamishRig(withHat = true): Rig {
   if (hat === 'feather') o.hat = 'feather';
   else if (hat === 'top') (o.hat = 'top'), (o.hatMat = M.black());
   else if (hat === 'bucket') (o.hat = 'bucket'), (o.hatMat = color(0xf4e3b2, 0.85));
+  o.covered = hat === 'wizard' || hat === 'helmet';
   const rig = buildHuman(o);
   if (hat === 'wizard') rig.hat = pointyHat(rig, false);
   else if (hat === 'helmet') rig.hat = crashHelmet(rig);
@@ -53,8 +54,8 @@ export function buildSeatedRider(): SeatedRider {
   rig.hipR.rotation.set(0.12, 0, 1.75);
   rig.kneeL.rotation.set(0, 0, -1.25);
   rig.kneeR.rotation.set(0, 0, -1.25);
-  rig.shoulderL.rotation.set(-0.45, 0, 2.6);
-  rig.shoulderR.rotation.set(0.45, 0, 2.6);
+  rig.shoulderL.rotation.set(0.34, 0, 2.6);
+  rig.shoulderR.rotation.set(-0.34, 0, 2.6);
   seatKilt(rig);
   return { group, rig };
 }
@@ -99,7 +100,7 @@ export class Ragdoll implements Entity {
   constructor(private scene: THREE.Scene, origin: THREE.Matrix4, vel: THREE.Vector3) {
     const o = hamishOutfit();
     const s = (o.height ?? 1.75) / 1.75;
-    const b = o.build ?? 1;
+    const b = 1 + ((o.build ?? 1) - 1) * 0.3; // as the bones are laid out
     const world = G.physics.world;
     const rot = new THREE.Quaternion().setFromRotationMatrix(origin);
     // the ridiculous part: way up, way forward, spinning like a sycamore seed
@@ -156,7 +157,7 @@ export class Ragdoll implements Entity {
 
     for (const z of [1, -1]) {
       const left = z > 0;
-      const sh = P.clone().add(new THREE.Vector3(0, (D.abdomen + D.chest - 0.04) * s, z * (D.shoulderW * b + 0.03) * s));
+      const sh = P.clone().add(new THREE.Vector3(0, (D.abdomen + D.chest - D.shoulderDrop) * s, z * (D.shoulderW * b + D.shoulderOut) * s));
       const uC = sh.clone().add(new THREE.Vector3(0, (-D.upperArm * s) / 2, 0));
       const upper = mk(uC, RAPIER.ColliderDesc.capsule((D.upperArm * s) / 2 - 0.04, 0.05), 700, left ? rig.shoulderL : rig.shoulderR);
       joint(torso, upper, sh, torsoC, uC);
@@ -206,7 +207,6 @@ export class Ragdoll implements Entity {
     this.scene.remove(this.rig.root);
     this.rig.body.skeleton.dispose();
     this.rig.body.geometry.dispose();
-    this.rig.face.geometry.dispose();
     this.parts = [];
   }
 
@@ -299,6 +299,5 @@ export class Runner implements Entity {
     this.scene.remove(this.mesh);
     this.rig.body.skeleton.dispose();
     this.rig.body.geometry.dispose();
-    this.rig.face.geometry.dispose();
   }
 }

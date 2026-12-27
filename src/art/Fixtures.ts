@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { dry } from '../season/Winter';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M, color, mapMat } from './Materials';
+import { tintFor } from './Surfaces';
 import { rng, signTex } from './Textures';
 import { FINE, OCTA, UNIT, band, planar, sbox } from './Architecture';
 import { aim, ball, crease, cyl, extrude, lathe, loft, matrix, model, Parts, pipe, Place, q, rbox, torus, V3 } from './Model';
@@ -805,30 +807,54 @@ export function wheelLegModel(h: number) {
 }
 
 // ------------------------------------------------------------------ walls
+/** Stone and the lime it's bedded in, one material for both: coloured at the corners. */
+const walling = () => M.surface('dressed', { uv: 1.2, vertexColors: true, bump: 1.5 });
+const STONES = [0x6f675a, 0x5d564c, 0x7d7262, 0x655c51, 0x54504a, 0x746a5c, 0x887a65, 0x6a5e4d].map((h) => tintFor('dressed', h));
+const LIME = tintFor('dressed', 0x7a7061);
 /**
- * A rough block of the old town wall, `w` x `h` x `d`, centred. `kind` picks the block and its
- * colour; the top course gets rounded copes.
+ * A stone of the old town wall, `w` x `h` x `d` with the mortar round it, centred. `kind` picks how
+ * it's broken and what colour it is; the top course gets rough rounded copes.
  */
 export function rubbleModel(w: number, h: number, d: number, kind: number, cope = false) {
-  const k = ((kind % 6) + 6) % 6;
-  const g = model(`rubble|${k}|${cope}`, () => {
-    const geo = cope
-      ? extrude([[-0.52, -0.5], [0.52, -0.5], [0.52, 0.05], [0.36, 0.38], [0, 0.52], [-0.36, 0.38], [-0.52, 0.05]], 1, 0.03).rotateY(HALF)
-      : (rbox(1, 1, 1, 0.13, 1) as THREE.BufferGeometry);
-    const p = geo.getAttribute('position') as THREE.BufferAttribute;
-    // knock it about: the same nudge for every vertex at the same spot, so no cracks open
+  const k = ((kind % 16) + 16) % 16, long = Math.round(Math.min(2.6, Math.max(0.8, w / h)) * 2.5) / 2.5, deep = Math.round((d / h) * 4) / 4;
+  const src = model(`stone|${k}|${long}|${deep}|${cope}`, () => {
+    const r = rng(k * 71 + long * 13 + (cope ? 5 : 0)), J = 0.045; // half a joint, in heights
+    const g = new THREE.BoxGeometry(1, 1, 1, FINE ? 7 : 3, FINE ? 5 : 3, FINE ? 5 : 2), p = g.getAttribute('position') as THREE.BufferAttribute;
+    const ph = [r() * 9, r() * 9, r() * 9], chop = [0, 1, 2, 3].map(() => r() * 0.16), lean = (r() - 0.5) * 0.07, lean2 = (r() - 0.5) * 0.09;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const n = (a: number) => Math.sin(Math.round(x * 50) * 1.7 + Math.round(y * 50) * 2.9 * a + Math.round(z * 50) * 4.3 + k * 2.1 * a) * 0.022;
-      p.setXYZ(i, x - 0.012 + n(1) * 0.6, Math.max(-0.5, Math.min(cope ? 0.55 : 0.5, y + n(2) * 0.5)), z + n(3) * 1.6);
+      let x = p.getX(i) * 2, y = p.getY(i) * 2, z = p.getZ(i) * 2;
+      // corners knocked off, each by its own amount
+      const cn = chop[(x > 0 ? 1 : 0) + (y > 0 ? 2 : 0)], e = Math.max(0, Math.abs(x) - 1 + 0.55) / 0.55, f = Math.max(0, Math.abs(y) - 1 + 0.7) / 0.7, m = Math.max(0, Math.abs(z) - 1 + 0.5) / 0.5;
+      const kx = 1 - (0.05 + cn) * f * f * (long > 1.3 ? 0.6 : 1), ky = 1 - (0.05 + cn * 1.1) * e * e, kz = 1 - 0.1 * Math.max(e, f) ** 3;
+      x *= kx * (1 - 0.06 * m * m); y *= ky * (1 - 0.08 * m * m); z *= kz;
+      if (cope && y > 0) y *= 1 - 0.62 * Math.abs(p.getZ(i) * 2) ** 2.4;
+      // and the faces left as the hammer left them
+      const a = x * 2.1 * long + ph[0], b = y * 2.6 + ph[1], c = z * 2.3 + ph[2];
+      const bump = Math.sin(a + 1.7 * Math.sin(b)) * Math.cos(b * 1.3 + c) + 0.5 * Math.sin(a * 2.7 - c * 1.9 + b * 2.2);
+      const X = x * (0.5 * long - J) + bump * 0.012, Y = y * (0.5 - J) + bump * 0.012 + lean * x * 0.5, Z = z * (0.5 * deep - 0.012) * (1 + lean2 * y) + Math.sign(z) * bump * 0.032 * m;
+      p.setXYZ(i, X, Math.max(-0.5, Math.min(cope ? 0.62 : 0.5, Y)), Z);
     }
-    const parts = new Parts();
-    parts.add(planar(crease(geo, 34), 1), M.granite([0x8f8574, 0x7b7265, 0xa0937d, 0x857a6b, 0x6f685e, 0x968a78][k]));
-    return parts.build();
+    const tint = (geo: THREE.BufferGeometry, c: THREE.Color, vary: number) => {
+      const q = geo.getAttribute('position'), a = new Float32Array(q.count * 3);
+      for (let i = 0; i < q.count; i++) {
+        const v = 1 + vary * (Math.sin(q.getX(i) * 5 + ph[0]) * Math.sin(q.getY(i) * 7 + ph[1]) + 0.6 * Math.sin(q.getZ(i) * 9 + ph[2])) - 0.12 * Math.max(0, -q.getY(i) * 2 - 0.6);
+        a[i * 3] = c.r * v; a[i * 3 + 1] = c.g * v; a[i * 3 + 2] = c.b * v;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      return geo;
+    };
+    const stone = tint(planar(crease(g, 24), 1), STONES[k % STONES.length], 0.16);
+    const lime = tint(planar(new THREE.BoxGeometry(long * 1.035, cope ? 0.8 : 1.03, deep * 0.86), 1), LIME, 0.05);
+    if (cope) lime.translate(0, -0.1, 0);
+    const both = mergeGeometries([stone, lime].map((x) => (x.index ? x.toNonIndexed() : x)))!;
+    both.computeBoundingSphere();
+    const mesh = new THREE.Mesh(both, walling());
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
   });
-  g.scale.set(w, h, d);
+  src.scale.set(w / long, h, d / deep);
   // things get hung on these, so the stretching stays inside
-  return new THREE.Group().add(g);
+  return new THREE.Group().add(src);
 }
 
 /** Coping stones along the top of a wall: `len` along Z, `w` across, `h` thick, sitting on y = 0. */

@@ -1,18 +1,23 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { floodlight } from '../season/Flood';
-import { stallLamp, stallLights } from '../season/Rides';
+import { stall } from '../props/Stall';
 import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { caskHeadTex, heartTex, saltireTex, signTex, checkerTex } from '../art/Textures';
-import { H, HALF_STREET, START_S, FINISH_S, baseH, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
-import { staticBox, tenement } from './Buildings';
+import { caskHeadTex, heartTex, lionTex, saltireTex, signTex, checkerTex, rng } from '../art/Textures';
+import { H, HALF_STREET, START_S, FINISH_S, baseH, edge, edgeL, edgeR, halfRoad, inMouth, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
+import { staticBox } from './Buildings';
 import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
-import { buildHuman } from '../art/Humanoid';
+import { buildHuman, poseStand, reach } from '../art/Humanoid';
 import { cyl as mcyl, lathe, loft, model, Parts, q as mq, rbox } from '../art/Model';
+import { cast, sbox } from '../art/Architecture';
+import { DRUM_H, mercatCapital, mercatDrum, mercatUnicorn, mercatShaft } from '../art/Mercat';
+import { City } from '../city/Mesher';
+import { hub, HUB } from '../city/Hub';
+import { stGiles as stGilesKirk, tolbooth as tolboothHouse, tron } from '../city/Kirks';
 import * as F from '../art/Fixtures';
 import * as LM from '../art/Landmarks';
 import * as LM2 from '../art/Landmarks2';
@@ -137,34 +142,13 @@ export function kicker(sEnd: number, u: number, len: number, height: number, sig
 // =====================================================================
 // 0. Castle Esplanade: gatehouse, cannon (the launcher itself is the Big Boot, see Boot.ts)
 // =====================================================================
-/** `castle: false` leaves out the rock and keep behind the gatehouse (the long course builds its own). */
-export function castleEsplanade(opts: { castle?: boolean } = {}) {
-  const stone = M.stone(34, 46, 11, 4, 2);
-  const dark = M.stone(30, 34, 12, 2, 2);
-  // parapet walls along the esplanade
-  for (const side of [-1, 1]) {
-    const g = roadGroup(-28, side * 8.6, 0);
-    g.add(LM.esplanadeWallModel(48));
-    add(g);
-    staticBox(-28, side * 8.6, baseH(-28) + 0.6, 0.4, 1.2, 24);
-  }
-  // gatehouse across the top of the esplanade
-  const s0 = -50;
-  const g = roadGroup(s0, 0, 0);
-  g.position.y = baseH(s0) - 0.5;
-  g.add(LM.gatehouseModel());
-  hoist(g, saltireTex(), 3, 1.9, [0.05, 20, -1]);
-  // castle rock & keep looming behind
-  if (opts.castle !== false) {
-    const dark = LM.rocky(0x5a554d);
-    for (const [i, x, y, z, sx, sy, sz, yaw] of [[0, 0, -6, -32, 46, 23, 29, 0], [1, -26, -9, -30, 26, 20, 24, 1.1], [2, 27, -10, -34, 24, 19, 22, 2.3]]) {
-      const c = LM.cragModel(i, sx, sy, sz, yaw, dark);
-      c.position.set(x, y, z);
-      g.add(c);
-    }
-    g.add(LM.castleKeepModel());
-  }
-  floodlight(g, 0xffa860, 1.5, 15);
+export function castleEsplanade() {
+  // the walls and the gatehouse are drawn with the town (Town.ts); this is what stops you
+  for (const side of [-1, 1]) staticBox(-28, side * 8.9, baseH(-28) + 0.6, 0.4, 1.2, 24);
+  const s0 = -50, g = roadGroup(s0, 0, 0);
+  g.add(LM.heroesModel());
+  hoist(g, saltireTex(), 3, 1.9, [0.05, 16.4, -3]);
+  floodlight(g, 0xffa860, 1.5, 11);
   add(g);
   staticBox(s0, 0, baseH(s0) + 6, 15, 7, 2);
 
@@ -191,7 +175,6 @@ export function castleEsplanade(opts: { castle?: boolean } = {}) {
 // 1. Whisky barrel pyramid
 // =====================================================================
 export function whiskyPyramid(s: number, u: number) {
-  tenement(36, 20, 1, 18, 4242, 'THE AULD SCUNNER WHISKY EXPERIENCE');
   // giant barrel sign over the door
   const sg = roadGroup(46, HALF_STREET - 1.2, 4.5);
   sg.add(F.caskSignModel(barrelModel(), -1.2, caskHeadTex()));
@@ -255,8 +238,6 @@ function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dre
 }
 
 export function piperAndTartan(s: number) {
-  // the shop itself
-  tenement(s - 8, 18, -1, 16, 777, 'TARTAN TAT EMPORIUM · EVERY CLAN* (*SOME)');
   const panes: Part[] = [];
   for (let i = 0; i < 7; i++) {
     const ss = s - 7 + i * 2;
@@ -310,30 +291,37 @@ export function piperAndTartan(s: number) {
 // =====================================================================
 // 3. St Giles' Cathedral and its crown spire
 // =====================================================================
+const ST_GILES = { s: 170, u: 15.4 };
+export const TOLBOOTH = [489, 512] as const;
+/** The big old buildings, drawn with the rest of the town. */
+export function kirks(city: City) {
+  const dials: { pos: THREE.Vector3; dir: THREE.Vector3; r: number }[] = [];
+  city.floodlit(0xffc48c, 1.35, 12, baseH(170), () => stGilesKirk(city, 142, 198, ST_GILES.s, ST_GILES.u, baseH(ST_GILES.s) + 24));
+  city.floodlit(0xffc084, 1.35, 13, baseH(352), () => dials.push(...tron(city, 340, 364, edgeR(352))));
+  city.floodlit(0xffc88e, 1.25, 8, baseH(500), () => tolboothHouse(city, TOLBOOTH[0], TOLBOOTH[1], edgeL(492)));
+  clocks(dials);
+}
+/** Real clock faces, for the clocks on the kirks. */
+export function clocks(dials: { pos: THREE.Vector3; dir: THREE.Vector3; r: number }[]) {
+  for (const d of dials) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), LM2.clock());
+    c.position.copy(d.pos);
+    c.lookAt(d.pos.clone().add(d.dir));
+    addStatic(c);
+  }
+}
+/** The Hub, at the top of the Lawnmarket. */
+export function theHub(city: City) {
+  city.floodlit(0xffb478, 1.5, 13, baseH(HUB.s1), () => hub(city));
+  staticBox((HUB.s0 + HUB.s1) / 2, HUB.u + HUB.D / 2, baseH(HUB.s1) + 8, HUB.D / 2 + 0.6, 12, (HUB.s1 - HUB.s0) / 2 + 0.8);
+}
 export function stGiles() {
   const sA = 142, sB = 198;
-  const stone = M.stone(28, 40, 21, 6, 2);
-  const stoneHi = M.stone(30, 48, 22, 1, 1);
-  const towerS = 170, towerU = 15.4, towerH = 24;
+  const towerS = ST_GILES.s, towerU = ST_GILES.u, towerH = 24;
   const ground = baseH(sB) - 0.5;
-  // nave (one long block, set back behind Parliament Square)
-  const ng = roadGroup((sA + sB) / 2, 18.2, 0);
-  ng.position.y = ground;
-  const len = sB - sA;
-  const top = baseH(sA) - ground + 16;
-  ng.add(LM.stGilesNaveModel(len, top, towerS - (sA + sB) / 2, -len / 2 + 4, baseH(sA + 4) - ground));
-  add(ng);
-  floodlight(ng, 0xffb469, 1.5, 11);
-  staticBox((sA + sB) / 2, 18.2, ground + 10, 6, 10, len / 2);
-
-  // tower
-  const tg = roadGroup(towerS, towerU, 0);
-  tg.position.y = ground;
-  const tH = baseH(towerS) - ground + towerH;
-  tg.add(LM.stGilesTowerModel(tH));
-  floodlight(tg, 0xffb469, 1.7, 15);
-  add(tg);
-  staticBox(towerS, towerU, ground + tH / 2, 3.2, tH / 2, 3.2);
+  // what it's made of is in city/Kirks.ts; this is what you hit
+  staticBox((sA + sB) / 2, 18.2, ground + 10, 6, 10, (sB - sA) / 2);
+  staticBox(towerS, towerU, ground + 14, 3.2, 14, 3.2);
 
   // ---- the crown spire (fixed until the scaffolding goes) ----
   const crownBase = baseH(towerS) + towerH;
@@ -415,24 +403,28 @@ export function stGiles() {
 // 3b. Adam Smith, father of economics, on his plinth in Parliament Square
 // =====================================================================
 export function adamSmith(s: number, u: number) {
-  const bronze = color(0x55684f, 0.42, 0.7);
+  const bronze = M.bronze();
   const plinthH = 2.4;
-  // the figure: a 2.4 m bronze in his academic gown, lecturing, book under his arm
-  const rig = buildHuman({
-    skin: bronze, shirt: bronze, longSleeves: true, legs: 'robe', legMat: bronze, shoes: bronze,
-    hair: bronze, hairStyle: 'short', build: 1.1, height: 2.4,
-  });
-  rig.shoulderR.rotation.set(0.25, 0, 1.9); // making a point about the division of labour
-  rig.elbowR.rotation.z = 0.5;
-  rig.shoulderL.rotation.set(-0.15, 0, 0.5);
-  rig.elbowL.rotation.z = 1.4;
+  // the figure: a 2.4 m bronze in coat, breeches and an academic gown, lecturing, book under his arm
+  const rig = buildHuman(cast(bronze, 2.4, { top: 'coat', legs: 'trousers', smart: true, hairStyle: 'short', build: 1.1 }));
+  poseStand(rig, 1);
+  // making a point about the division of labour
+  reach(rig, false, [0.6, 0.46, -0.41], [-0.3, -1, -0.6]);
+  reach(rig, true, [0.27, 0.07, 0.16], [-0.4, -0.9, 0.6]);
   const book = F.bookModel(bronze);
-  book.position.set(0.05, -0.3, 0.05);
+  book.position.set(0.05, -0.31, 0.03);
   rig.elbowL.add(book);
-  rig.head.rotation.z = -0.15;
+  rig.head.rotation.z = -0.12;
   const fig = new THREE.Group();
   rig.root.position.y = -1.2; // centred on the part
   fig.add(rig.root);
+  // the gown, hanging open from his shoulders to his heels
+  const k = 2.4 / 1.75, gown = new Parts(), open = (a: number) => Math.max(0, Math.cos(a)); // a = 0 is the front
+  gown.add(loft([
+    { t: 0.06, w: 0.29, d: [0.2, 0.33], x: -0.05 }, { t: 0.5, w: 0.27, d: [0.19, 0.27], x: -0.04 }, { t: 0.95, w: 0.235, d: [0.17, 0.2], x: -0.03 },
+    { t: 1.3, w: 0.225, d: [0.13, 0.17], x: -0.025 }, { t: 1.42, w: 0.17, d: [0.09, 0.13], x: -0.02 }, { t: 1.49, w: 0.085, d: [0.05, 0.08], x: -0.02 },
+  ], { seg: mq(48, 24), sub: 2, cap: 'none', mod: (a, v) => 1 + 0.05 * Math.sin(a * 11 + v * 2) * (1 - v * 0.8) - open(a) ** 6 * 0.62 }), bronze, [0, -1.2, 0], null, k);
+  gown.build(fig);
   // his beehive (it's on the real statue, honest) and a plough
   const hive = F.skepModel(bronze);
   hive.position.set(-0.35, -1.2, 0.45);
@@ -443,9 +435,9 @@ export function adamSmith(s: number, u: number) {
   // face the street
   const yaw = theta(s); // figure +X points towards -u (the street)
   const statue = G.destruction.add(toWorld(s, u, plinthH + 1.2), yaw, [0.45, 1.2, 0.45], {
-    visual: fig, density: 1100, release: 9999, points: 2000, label: 'Adam Smith', sound: 'metal', fracture: [1, 3, 1], fractureLoad: 600,
+    visual: fig, density: 1100, release: 9999, points: 2000, label: 'Adam Smith', sound: 'metal',
   });
-  const cone = hatCone(toWorld(s, u, plinthH + 2.4 + 0.35));
+  const cone = hatCone(toWorld(s, u, plinthH + 2.4 + 0.21));
 
   // the granite plinth, with a plaque
   const pg = roadGroup(s, u, 0);
@@ -482,8 +474,10 @@ export function adamSmith(s: number, u: number) {
 // 4. Mercat Cross with its unicorn
 // =====================================================================
 export function mercatCross(s: number, u: number) {
-  const stone = M.stone(36, 54, 31, 3, 1);
-  const dg = LM2.mercatDrumModel();
+  const dg = mercatDrum(), rock = M.stone(36, 48, 31, 3, 1);
+  dg.position.y = -DRUM_H / 2;
+  const drum = new THREE.Group();
+  drum.add(dg);
   const column: Part[] = [];
   const trigger = once(() => {
     const dir = right(s).multiplyScalar(-Math.sign(u)).add(forward(s).multiplyScalar(0.4)).normalize();
@@ -497,24 +491,22 @@ export function mercatCross(s: number, u: number) {
     G.commentary.say('mercat', true);
     G.sfx.impact(1, 'stone');
   });
-  G.destruction.add(toWorld(s, u, 1.3), 0, [2.0, 1.3, 2.0], {
-    shape: 'cyl', visual: dg, density: 2000, hitLoad: 0.02, sound: 'stone',
+  G.destruction.add(toWorld(s, u, DRUM_H / 2), theta(s), [2.1, DRUM_H / 2, 2.1], {
+    shape: 'cyl', visual: drum, pieceMat: rock, density: 2000, hitLoad: 0.02, sound: 'stone',
     onHit: (_p, _l, other) => {
       if (other?.kind === 'trolley' || other?.kind === 'rider') trigger();
     },
   });
-  let y = 2.6;
-  const colMat = M.stone(36, 60, 32);
-  for (let i = 0; i < 4; i++) {
-    column.push(G.destruction.add(toWorld(s, u, y + 0.85), 0, [0.28, 0.85, 0.28], { shape: 'cyl', visual: LM2.mercatShaftModel(), pieceMat: colMat, density: 900, release: 9999, sound: 'stone', fracture: [1, 2, 1], fractureLoad: 500 }));
+  let y = DRUM_H;
+  const colMat = M.stone(36, 48, 32);
+  for (let i = 0; i < 3; i++) {
+    column.push(G.destruction.add(toWorld(s, u, y + 0.85), 0, [0.28, 0.85, 0.28], { shape: 'cyl', visual: mercatShaft(1.7), pieceMat: colMat, density: 900, release: 9999, sound: 'stone', fracture: [1, 2, 1], fractureLoad: 500 }));
     y += 1.7;
   }
-  column.push(G.destruction.add(toWorld(s, u, y + 0.2), theta(s), [0.45, 0.2, 0.45], { visual: LM2.mercatCapitalModel(), density: 900, release: 9999, sound: 'stone' }));
-  y += 0.4;
-  // the unicorn, rampant, holding a saltire shield
-  const ug = LM2.unicornModel();
-  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, -Math.PI / 2 * Math.sign(u)), [0.3, 0.6, 0.45], {
-    visual: ug, density: 400, release: 9999, points: 2500, label: 'Mercat Cross', sound: 'stone',
+  column.push(G.destruction.add(toWorld(s, u, y + 0.35), theta(s), [0.42, 0.35, 0.42], { visual: mercatCapital(), pieceMat: colMat, density: 900, release: 9999, sound: 'stone' }));
+  y += 0.7;
+  const unicorn = G.destruction.add(toWorld(s, u, y + 0.6), q(s, Math.PI / 2 + 0.5), [0.3, 0.6, 0.38], {
+    visual: mercatUnicorn(), density: 400, release: 9999, points: 2500, label: 'Mercat Cross', sound: 'stone',
   });
   column.push(unicorn);
 }
@@ -624,42 +616,6 @@ export function fringeStage() {
 // =====================================================================
 // 7. Tron Kirk market
 // =====================================================================
-function stall(s: number, u: number, kind: 'haggis' | 'scarf' | 'fudge', title: string, stripe: [string, string]) {
-  const posts: Part[] = [];
-  const qy = q(s);
-  const ctr = toWorld(s, u, 0);
-  const off = (x: number, y: number, z: number) => new THREE.Vector3(-x, y, z).applyQuaternion(qy).add(ctr);
-  for (const [x, z] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.9], [0.7, 0.9]]) {
-    posts.push(G.destruction.add(off(x, 1.15, z), qy, [0.04, 1.15, 0.04], { shape: 'cyl', mat: M.wood(28, 30, 2), density: 700, release: 12, sound: 'wood', points: 30, label: 'Market Stall' }));
-  }
-  const top = LM2.stallCanopyModel(M.stripes(stripe[0], stripe[1]));
-  if (XMAS) {
-    stallLights(top, Math.round(s));
-    stallLamp(s, u);
-  }
-  const canopy = G.destruction.add(off(0, 2.38, 0), qy, [0.85, 0.06, 1.05], {
-    visual: top, pieceMat: M.stripes(stripe[0], stripe[1]), density: 200, release: 40, supports: posts, sound: 'soft', points: 60, label: 'Market Stall',
-  });
-  const counter = G.destruction.add(off(0, 0.48, 0), qy, [0.62, 0.45, 0.85], {
-    visual: LM2.stallCounterModel(), pieceMat: M.wood(30, 36, 7), density: 250, release: 25, fracture: [2, 2, 3], fractureLoad: 120, sound: 'wood', points: 80, label: 'Market Stall', retain: 0.85,
-  });
-  // sign
-  const sg = new THREE.Group();
-  const sm = mapMat(signTex([title], '#14284a', '#f2c14e', 256, 64));
-  const board = F.shopBoard(1.6, 0.4, sm);
-  board.rotation.y = u > 0 ? -Math.PI / 2 : Math.PI / 2;
-  sg.add(board);
-  G.destruction.add(off(u > 0 ? 0.88 : -0.88, 2.0, 0), qy, [0.02, 0.2, 0.8], { visual: sg, density: 100, release: 20, supports: [canopy], sound: 'wood' });
-  const goods: Part[] = [];
-  for (let i = 0; i < 6; i++) {
-    const p = off((Math.random() - 0.5) * 0.8, 1.06, -0.6 + i * 0.24);
-    if (kind === 'haggis') goods.push(haggis(p));
-    else if (kind === 'scarf') goods.push(G.destruction.add(p, qy, [0.15, 0.08, 0.1], { visual: F.scarfModel((['red', 'green', 'blue', 'dress'] as const)[i % 4]), dynamic: true, density: 150, points: 20, label: 'Scarf', sound: 'soft' }));
-    else goods.push(G.destruction.add(p, qy, [0.1, 0.06, 0.1], { visual: F.fudgeModel([0xf3d9a4, 0xd9a066, 0x7b4a2a][i % 3]), dynamic: true, density: 400, points: 20, label: 'Fudge', sound: 'soft' }));
-  }
-  return { posts, canopy, counter, goods };
-}
-
 function phoneBox(s: number, u: number) {
   const red = M.red();
   const qy = q(s);
@@ -701,23 +657,14 @@ function phoneBox(s: number, u: number) {
 }
 
 export function tronKirk() {
-  const sA = 336, sB = 368;
-  const stone = M.stone(25, 36, 41, 4, 2);
-  const g = roadGroup((sA + sB) / 2, -(HALF_STREET + 6), 0);
-  const ground = baseH(sB) - 0.5;
-  g.position.y = ground;
-  const top = baseH(sA) - ground + 14;
-  const len = sB - sA;
-  g.add(LM2.tronKirkModel(len, top));
-  floodlight(g, 0xffb06a, 1.5, 13);
-  add(g);
-  staticBox((sA + sB) / 2, -(HALF_STREET + 6), ground + top / 2, 6, top / 2, len / 2);
-  staticBox((sA + sB) / 2, -10.35, ground + 13, 2.75, 13, 2.75);
+  const sA = 340, sB = 364, front = edgeR((sA + sB) / 2);
+  const ground = baseH(sB) - 0.5, top = baseH(sA) - ground + 14, len = sB - sA;
+  staticBox((sA + sB) / 2, front + 6, ground + top / 2, 6, top / 2, len / 2);
 
   const haggisStall = stall(342, 8.4, 'haggis', 'HAGGIS TO GO · £9', ['#c4161c', '#f4ecd8']);
   stall(350, -5.4, 'scarf', 'CASHMERE (ISH)', ['#1b4f9c', '#f4ecd8']);
   stall(361, 8.4, 'fudge', 'FUDGE · TABLET · REGRET', ['#2b8a3e', '#f4ecd8']);
-  phoneBox(351.5, 9.6);
+  phoneBox(346.4, 9.6);
   barrier(346, -1.4, 0);
   barrier(346, 1.4, 0);
   barrier(347.5, 3.7, 0.3);
@@ -739,29 +686,39 @@ export function tronKirk() {
 // 8. The World's End: an old city wall across the street
 // =====================================================================
 export function worldsEnd(s: number) {
-  tenement(s - 10, 18, -1, 15, 1513, "THE WORLD'S END · PUB · EST. 1513");
   // pub sign
-  const ps = roadGroup(s - 3, -HALF_STREET, 4.3);
+  const ps = roadGroup(s + 3, HALF_STREET, 4.3);
+  ps.rotation.y += Math.PI;
   ps.add(F.hangingSign(signTex(['THE', "WORLD'S", 'END'], '#1e1e1e', '#e8c45a', 128, 160, 'Georgia')));
   add(ps);
-  const bw = 0.6, bh = 0.3, rows = 6;
+  // coursed rubble: every course its own height, every stone its own length, no joint over another
+  const courses = [0.34, 0.27, 0.33, 0.28, 0.31, 0.25], r = rng(1513);
   const bricks: Part[] = [];
   const half = HALF_STREET - 0.05;
-  for (let r = 0; r < rows; r++) {
-    const offset = r % 2 ? bw / 2 : 0;
-    for (let x = -half - offset; x < half; x += bw) {
-      const a = Math.max(x, -half), b = Math.min(x + bw, half);
-      const w = b - a;
-      if (w < 0.15) continue;
-      const uu = (a + b) / 2;
-      const ground = H(s, uu);
+  // the bottom course takes up the kerbs and the camber, so everything above it lies level
+  let high = -Infinity;
+  for (let u = -half; u <= half; u += 0.2) high = Math.max(high, H(s, u));
+  let under: number[] = [], y = high;
+  courses.forEach((bh, row) => {
+    const joints: number[] = [], stops = row ? [half] : [-halfRoad(s), halfRoad(s), half];
+    for (let x = -half; x < half - 0.02; ) {
+      const stop = stops.find((v) => v > x + 0.02)!;
+      let to = x + bh * (1.15 + r() * 1.55);
+      const clash = under.find((v) => Math.abs(v - to) < 0.09);
+      if (clash !== undefined) to = clash + 0.13;
+      if (to > stop - 0.3) to = stop;
+      const w = to - x, uu = (x + to) / 2, foot = row ? y : Math.max(H(s, x + 0.03), H(s, to - 0.03)), tall = y + bh - foot;
       bricks.push(
-        G.destruction.add(toWorldAbs(s, uu, ground + bh / 2 + r * bh + 0.004 + r * 0.002, new THREE.Vector3()), theta(s), [w / 2 - 0.004, bh / 2, 0.15], {
-          visual: F.rubbleModel(w - 0.008, bh, 0.3, r * 7 + Math.round((x + half) * 3), r === rows - 1), dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
+        G.destruction.add(toWorldAbs(s, uu, foot + tall / 2 + 0.004 + row * 0.002, new THREE.Vector3()), theta(s), [w / 2 - 0.003, tall / 2, 0.15], {
+          visual: F.rubbleModel(w - 0.004, tall, 0.31, Math.floor(r() * 16), row === courses.length - 1), dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
         }),
       );
+      joints.push(to);
+      x = to;
     }
-  }
+    under = joints;
+    y += bh;
+  });
   // the bronze plaque's bolted to a stone in the middle, and goes wherever that goes
   const mid = toWorld(s, 0, 1.2);
   const held = bricks.reduce((a, b) => (b.mesh.position.distanceToSquared(mid) < a.mesh.position.distanceToSquared(mid) ? b : a));
@@ -784,22 +741,15 @@ export function worldsEnd(s: number) {
 // 9. Canongate Tolbooth clock
 // =====================================================================
 export function tolbooth(s: number) {
-  const stone = M.stone(32, 42, 71, 3, 2);
-  const front = 10.8;
-  const g = roadGroup(s, front + 5, 0);
-  const ground = baseH(s + 10) - 0.5;
-  g.position.y = ground;
-  const top = baseH(s - 10) - ground + 12;
-  g.add(LM2.tolboothModel(top));
-  floodlight(g, 0xffb874, 1.4, 9);
-  add(g);
-  staticBox(s, front + 5, ground + top / 2, 5, top / 2, 10);
+  const front = edgeL(s); // on the left, as it really is
+  const [s0, s1] = TOLBOOTH, ground = baseH(s1) - 0.5;
+  staticBox((s0 + s1) / 2, -(front + 5), ground + 7, 5, 7, (s1 - s0) / 2);
   // the overhanging clock
-  const cs = s - 4, cu = 8.0;
+  const cs = s, cu = -8.0;
   kicker(cs - 2.9, cu, 2.8, 0.95, ['RAMP ↑', 'CLOCK', 'THE CLOCK']);
   const yC = H(cs, cu) + 3.2;
-  const bracket = G.destruction.add(toWorldAbs(cs, (cu + front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front - cu) / 2, 0.06, 0.06], {
-    visual: F.clockBracketModel(front - cu), density: 3000, release: 25, sound: 'metal',
+  const bracket = G.destruction.add(toWorldAbs(cs, (cu - front) / 2, yC + 0.85, new THREE.Vector3()), theta(cs), [(front + cu) / 2, 0.06, 0.06], {
+    visual: F.clockBracketModel(front + cu), density: 3000, release: 25, sound: 'metal',
   });
   const cv = LM2.tolboothClockModel();
   G.destruction.add(toWorldAbs(cs, cu, yC, new THREE.Vector3()), theta(cs), [0.65, 0.65, 0.18], {
@@ -816,18 +766,36 @@ export function tolbooth(s: number) {
 // =====================================================================
 // 10. Palace of Holyroodhouse: gates, finish, fountain, palace
 // =====================================================================
+/** A flat oval of grass with a stone edge, `a` along the street and `b` across it. */
+function lawn(s: number, u: number, a: number, b: number) {
+  const N = 72, R = 9, pos: number[] = [], uv: number[] = [], idx: number[] = [], P = new THREE.Vector3();
+  const at = (t: number, r: number, y: number) => { const ss = s + Math.sin(t) * a * r, uu = u + Math.cos(t) * b * r; return toWorldAbs(ss, uu, H(ss, uu) + y, P); };
+  for (let j = 0; j <= R; j++) for (let i = 0; i < N; i++) { const p = at((i / N) * Math.PI * 2, j / R, 0.09 - 0.05 * (j / R) ** 6); pos.push(p.x, p.y, p.z); uv.push(p.x, p.z); }
+  for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const k = (i + 1) % N, A = j * N + i, B = j * N + k, C = A + N, D = B + N; idx.push(A, C, B, B, C, D); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (g.getAttribute('normal').getY(N * 3) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, M.surface('turf'));
+  m.receiveShadow = true;
+  add(m);
+  // the edging
+  const e = new Parts();
+  for (let i = 0; i < N; i++) {
+    const A = at((i / N) * Math.PI * 2, 1.012, 0).clone(), B = at(((i + 1) / N) * Math.PI * 2, 1.012, 0).clone(), d = B.clone().sub(A);
+    e.add(sbox(0.16, 0.16, d.length() + 0.01), M.stone(36, 46, 81), [(A.x + B.x) / 2, (A.y + B.y) / 2 + 0.02, (A.z + B.z) / 2], [0, Math.atan2(d.x, d.z), 0]);
+  }
+  const k = e.build();
+  k.traverse((o: any) => (o.castShadow = false));
+  add(k);
+}
+
+export const PALACE_S = 641;
 export function holyrood() {
   const sG = 584;
-  const stone = M.stone(36, 52, 81, 3, 1);
-  // railings and walls along the forecourt
-  for (const side of [-1, 1]) {
-    const sc = 609;
-    const g = roadGroup(sc, side * 8.2, 0);
-    g.position.y = baseH(sc) - 0.3;
-    g.add(LM2.forecourtWallModel(82));
-    add(g);
-    staticBox(sc, side * 8.2, baseH(sc) + 1.2, 0.3, 2.4, 41);
-  }
+  const stone = M.stone(36, 40, 81, 3, 1);
   // gate posts and fixed railings either side of the gates
   const posts: Part[] = [];
   for (const side of [-1, 1]) {
@@ -866,63 +834,78 @@ export function holyrood() {
   fl.position.copy(toWorld(FINISH_S, 0, 0.03));
   add(fl);
   const bg = roadGroup(FINISH_S, 0, 0);
-  bg.add(F.gantryModel(-7.2, 7.2, 6.35, signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), { by: 5.4, bw: 13.6, bh: 1.28 }));
+  bg.add(F.gantryModel(-7.2, 7.2, 8.0, signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), { by: 7.05, bw: 13.6, bh: 1.28 }));
   add(bg);
 
   // fountain in the forecourt
   const fs = 614;
   const fg = roadGroup(fs, 0, 0);
   fg.add(LM2.fountainBasinModel());
-  const water = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24), new THREE.MeshStandardMaterial({ color: 0x5f8fa8, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.8 }));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(2.5, 8), new THREE.MeshStandardMaterial({ color: 0x26343a, roughness: 0.05, metalness: 0.2 }));
   water.rotation.x = -Math.PI / 2;
-  water.position.y = 0.6;
+  water.position.y = 0.58;
   fg.add(water);
+  const wash = (o: THREE.Object3D) => floodlight(o, 0xffc98a, 1.1, 4, baseH(fs));
+  wash(fg);
   add(fg);
+  lawn(fs, 0, 9.5, 6.6);
   staticBox(fs, 0, baseH(fs) + 0.35, 2.6, 0.35, 2.6);
-  const tier1 = G.destruction.add(toWorld(fs, 0, 1.6), 0, [0.35, 1.0, 0.35], { shape: 'cyl', visual: LM2.fountainStemModel(), pieceMat: stone, density: 1200, release: 25, points: 300, label: 'Fountain', sound: 'stone', fracture: [1, 3, 1], fractureLoad: 300 });
-  const bowl = G.destruction.add(toWorld(fs, 0, 2.75), 0, [1.2, 0.15, 1.2], { shape: 'cyl', visual: LM2.fountainBowlModel(), density: 600, release: 40, supports: [tier1], points: 300, label: 'Fountain', sound: 'stone' });
-  const crownV = LM2.fountainCrownModel();
+  const tier1 = G.destruction.add(toWorld(fs, 0, 1.6), 0, [0.35, 1.0, 0.35], { shape: 'cyl', visual: wash(LM2.fountainStemModel()), pieceMat: M.stone(36, 19, 81), density: 1200, release: 25, points: 300, label: 'Fountain', sound: 'stone', fracture: [1, 3, 1], fractureLoad: 300 });
+  const bowl = G.destruction.add(toWorld(fs, 0, 2.75), 0, [1.2, 0.15, 1.2], { shape: 'cyl', visual: wash(LM2.fountainBowlModel()), density: 600, release: 40, supports: [tier1], points: 300, label: 'Fountain', sound: 'stone' });
+  const crownV = wash(LM2.fountainCrownModel());
   G.destruction.add(toWorld(fs, 0, 3.2), 0, [0.3, 0.25, 0.3], { shape: 'cyl', visual: crownV, density: 600, release: 20, supports: [bowl], points: 500, label: 'Fountain', sound: 'metal' });
 
-  // the palace
-  const ps = 646;
-  const pg = roadGroup(ps, 0, 0);
-  pg.position.y = baseH(ps) - 0.4;
-  pg.add(LM2.palaceModel());
-  floodlight(pg, 0xffb469, 1.9, 12);
-  hoist(pg, saltireTex(), 3, 1.9, [0.05, 22, 6]);
+  // the palace itself is drawn with the town (Palace.ts); this is what stops you, and what flies over it
+  const ps = PALACE_S, pg = roadGroup(ps, 3.2, 0);
+  hoist(pg, lionTex(), 3.2, 2, [0.05, 21.5, 30]);
   add(pg);
-  staticBox(ps, 0, baseH(ps) + 8, 22, 8, 1);
+  staticBox(ps + 1, 3.2, baseH(ps) + 5, 24, 5, 1);
+  for (const o of [-1, 1]) staticBox(ps - 3, 3.2 + o * 18.2, baseH(ps) + 5, 6.8, 5, 4.2);
 }
 
 // =====================================================================
 // generic scatter of bins, posts, signs etc. along the street
 // =====================================================================
-export function scatter(exclude: [number, number][]) {
-  const free = (s: number) => !exclude.some(([a, b]) => s > a && s < b);
+export interface Furnish {
+  /** Stretches kept clear. */
+  shut?: [number, number][];
+  only?: (s: number, side: number) => boolean;
+  gulls?: boolean;
+}
+/** Where a lamp post stands: at the kerb if the pavement's broad, against the wall if it isn't. */
+export const lampU = (s: number, side: number) => side * (edge(s, side) - halfRoad(s) > 4.4 ? halfRoad(s) + 0.95 : edge(s, side) - 0.7);
+
+export function furnish(from: number, to: number, o: Furnish = {}) {
+  const open = (s: number, side = 0, pad = 1.5) => !o.shut?.some(([a, b]) => s > a && s < b) && (o.only?.(s, side) ?? true) && (!side || !inMouth(s, side, pad));
+  /** Against the wall, or not far in from the kerb. */
+  const back = (s: number, side: number, d: number) => side * Math.min(edge(s, side) - d, halfRoad(s) + 3), kerb = (s: number, side: number, d = 0.35) => side * (halfRoad(s) + d);
   let k = 0;
-  for (let s = 10; s < 570; s += 23) {
-    for (const side of [-1, 1]) if (free(s + side * 3)) lampPost(s + side * 3, side * 6.9);
+  for (let s = from; s < to; s += 23) {
+    for (const side of [-1, 1]) {
+      // the nearest spot that isn't in the mouth of a street
+      const at = [0, 2, -2, 4, -4, 6, -6].map((d) => s + side * 3 + d).find((q) => open(q, side, 1.2));
+      if (at !== undefined) lampPost(at, lampU(at, side));
+    }
   }
-  for (let s = 12; s < 570; s += 7 + Math.random() * 6) {
-    if (!free(s)) continue;
+  for (let s = from + 2; s < to; s += 7 + Math.random() * 6) {
     const side = Math.random() < 0.5 ? -1 : 1;
     const r = Math.random();
+    if (!open(s, side)) continue;
     k++;
     if (r < 0.22) {
       // a pair of bollards at the kerb
-      bollard(s, side * 4.95);
-      bollard(s + 1.4, side * 4.95);
-    } else if (r < 0.36) communalBin(s, side * 6.6);
-    else if (r < 0.55) aBoard(s, side * 6.3, k);
-    else if (r < 0.65) bench(s, side * 6.8);
+      bollard(s, kerb(s, side));
+      if (open(s + 1.4, side)) bollard(s + 1.4, kerb(s + 1.4, side));
+    } else if (r < 0.36) communalBin(s, back(s, side, 1));
+    else if (r < 0.55) aBoard(s, back(s, side, 1.3), k);
+    else if (r < 0.65) bench(s, back(s, side, 0.8));
     else if (r < 0.75) coneProp(s, (Math.random() - 0.5) * 6);
-    else if (r < 0.92) G.crowd.group(s, side * (5.4 + Math.random() * 1.4), 1 + Math.floor(Math.random() * 3), 1.2);
+    else if (r < 0.92) G.crowd.group(s, side * (halfRoad(s) + 0.8 + Math.random() * 1.4), 1 + Math.floor(Math.random() * 3), 1.2);
     else G.crowd.tourist(s, (Math.random() - 0.5) * 6);
   }
-  for (let s = 20; s < 570; s += 34 + Math.random() * 20) if (free(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5));
+  for (let s = from + 10; s < to; s += 34 + Math.random() * 20) if (open(s)) G.crowd.pigeons(s, (Math.random() - 0.5) * 5, 5 + Math.floor(Math.random() * 5), o.gulls);
 }
 
 export { START_S };
 export { bx, cyl, cone, once, crenellate };
-export { stall, phoneBox };
+export { phoneBox };

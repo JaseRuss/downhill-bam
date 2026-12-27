@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../art/Shade';
 import { G } from '../ctx';
 import { PLATFORM, QUALITY } from '../core/Platform';
 import { N_LAMPS, lampUniforms } from './Lamps';
@@ -234,7 +235,7 @@ export class Fireworks {
     this.geo.setAttribute('aV', new THREE.BufferAttribute(this.v, 4));
     this.geo.setAttribute('aC', new THREE.BufferAttribute(this.c, 4));
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      ...GLOWING,
       uniforms: { uTime: { value: 0 }, uScale: { value: 600 } },
       vertexShader: /* glsl */ `
         uniform float uTime, uScale;
