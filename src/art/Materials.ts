@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { ashlarTex, barrelTex, cobbleTex, graniteTex, flagTex, slateTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
+import { barrelTex, graniteTex, tartanTex, TARTANS, woodTex, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
+import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
+import './Shade';
 
 const cache = new Map<string, THREE.Material>();
 
@@ -78,29 +80,32 @@ export function color(hex: number | string, rough = 0.8, metal = 0) {
   });
 }
 
+/** What the street is laid with: coloured at its corners (grime, soot), and known to the shader as ground. */
+const street = (name: SurfaceName, ground: string, win: string, bump: number) =>
+  m(`street_${name}`, () => {
+    const mat = surfaceMat(name, { vertexColors: true, bump });
+    mat.userData.ground = ground;
+    mat.userData.win = win;
+    return mat;
+  });
+
 export const M = {
-  stone: (hue = 35, light = 52, seed = 1, rx = 1, ry = 1) =>
-    m(`stone${hue}_${light}_${seed}_${rx}_${ry}`, () => {
-      const t = ashlarTex(hue, light, seed).clone();
-      t.repeat.set(rx, ry);
-      t.needsUpdate = true;
-      return withRelief(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 }));
+  /** Squared and coursed sandstone. Texture coordinates run in eights of metres (see TILE in Architecture.ts). */
+  stone: (hue = 35, light = 52, _seed = 1, rx = 1, ry = 1) =>
+    m(`stone${hue}_${light}_${rx}_${ry}`, () => {
+      const c = new THREE.Color().setHSL(hue / 360, 0.17, (light / 100) * 1.02);
+      const mat = surfaceMat('ashlar', { uv: 8, tint: c });
+      if (rx !== 1 || ry !== 1) for (const t of [mat.map, mat.normalMap]) if (t) t.repeat.set(t.repeat.x * rx, t.repeat.y * ry);
+      return mat;
     }),
-  road: () =>
-    m('road', () => {
-      const t = cobbleTex();
-      const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.05, vertexColors: true });
-      mat.userData.win = 'road';
-      return withRelief(mat);
-    }),
-  pavement: () =>
-    m('pave', () => {
-      const mat = new THREE.MeshStandardMaterial({ map: flagTex(), roughness: 0.85, vertexColors: true });
-      mat.userData.win = 'pave';
-      return withRelief(mat);
-    }),
+  /** Any scanned surface, in metres. */
+  surface: (name: SurfaceName, o: SurfaceOpts = {}) => m(`surf_${name}_${JSON.stringify(o)}`, () => surfaceMat(name, o)),
+  setts: () => street('setts', 'setts', 'road', 1),
+  asphalt: () => street('asphalt', 'tar', 'road', 0.9),
+  pavement: () => street('paving', 'pave', 'pave', 0.8),
+  kerb: () => street('kerb', 'pave', 'pave', 0.8),
   cobbleChunk: () => m('cobchunk', () => new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.8 })),
-  slate: () => m('slate', () => withRelief(new THREE.MeshStandardMaterial({ map: slateTex(), roughness: 0.7 }))),
+  slate: () => m('slate', () => surfaceMat('slate', { uv: 5 })),
   wood: (hue = 28, light = 30, seed = 5) =>
     m(`wood${hue}_${light}_${seed}`, () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(hue, light, seed), roughness: 0.85 }))),
   planks: () => m('planks', () => withRelief(new THREE.MeshStandardMaterial({ map: woodTex(34, 45, 8, false), roughness: 0.9 }))),

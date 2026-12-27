@@ -13,6 +13,7 @@ import { hiVis } from '../art/Accessories';
 import { carModel, diggerModel, tramModel } from '../art/Motors';
 import { ball, cyl as mcyl, extrude as mExtrude, lathe, loft, model, Parts, pipe, q as mq, rbox } from '../art/Model';
 import * as Road from '../world/Road';
+import { LONG } from '../world/StreetMap';
 import { QUALITY } from '../core/Platform';
 import {
   MARKS, JOIN_S, HALF_ROAD, HALF_STREET, baseH, theta, toWorld, toWorldAbs, toRoad, roadGroup, right, forward, edgeL, edgeR, H,
@@ -226,7 +227,7 @@ function directionSigns(): [number, number][] {
     return Math.abs(r.s - s) < 1.8 && Math.abs(r.u - u) < 1.0;
   });
   let s0 = JOIN_S, prevLen = 0;
-  for (const [len, turn, , name] of Road.DIVERSION) {
+  for (const { len, turn, name } of LONG) {
     const start = s0;
     s0 += len;
     const before = prevLen;

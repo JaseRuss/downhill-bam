@@ -3,7 +3,8 @@ import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { QUALITY } from '../core/Platform';
 import { envReady } from './Materials';
-import { isDry, winterize, winterKey } from '../season/Winter';
+import { isDry } from '../season/Winter';
+import { shade, shadeKey } from './Shade';
 
 /**
  * Modelling toolkit. Shapes are lofted, lathed, swept and extruded rather than stacked from boxes,
@@ -375,9 +376,9 @@ const nearest = (a: number[], v: number) => a.reduce((b, x) => (Math.abs(x - v) 
 function vcShader(mat: THREE.Material) {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n\tvColor.rgb *= vColor.rgb;\n#endif');
-    winterize(mat, sh);
+    shade(mat, sh);
   };
-  mat.customProgramCacheKey = () => `vc|${winterKey(mat)}`;
+  mat.customProgramCacheKey = () => `vc|${shadeKey(mat)}`;
 }
 
 /** A copy of any of our materials, its shader changes included (three.js leaves those out). */

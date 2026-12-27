@@ -5,7 +5,8 @@ import { ball, cyl, extrude, lathe, loft, Parts, pipe, rbox, torus, V3 } from '.
 import { UNIT } from './Architecture';
 import { buildHuman, D as BODY, Outfit } from './Humanoid';
 import { QUALITY } from '../core/Platform';
-import { dry, HAZE_GLSL, winterUniforms } from '../season/Winter';
+import { dry } from '../season/Winter';
+import './Shade';
 import { XMAS } from '../season/Season';
 
 /**
@@ -613,15 +614,6 @@ export function initInteriors(renderer: THREE.WebGLRenderer) {
   }
 }
 
-/** The haze that glows towards the west, as on everything else (see Winter.ts). */
-const HAZE_FOG = `
-    float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-    vec3 fc = winHaze(vWorld - cameraPosition);
-    #ifdef TONE_MAPPING
-      fc = toneMapping(fc);
-    #endif
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(fc, 1.0)).rgb, ff);`;
-
 const vert = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vN;
@@ -639,7 +631,6 @@ const vert = /* glsl */ `
 `;
 
 const frag = /* glsl */ `
-  ${XMAS ? HAZE_GLSL : ''}
   uniform samplerCube uRoom0;
   uniform samplerCube uRoom1;
   uniform samplerCube uRoom2;
@@ -681,10 +672,9 @@ const frag = /* glsl */ `
     float fr2 = smoothstep(0.62, 0.0, q.x * 0.9 + q.y * 1.5 + fern * 0.22);
     c = mix(c, vec3(0.62, 0.74, 0.95) * (0.5 + 0.35 * fern), fr2 * 0.8);
     if (vUv.y < 0.05 + 0.02 * sin(vUv.x * 5.0)) c = vec3(0.55, 0.60, 0.72);` : ''}
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(throughAir(c), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    ${XMAS ? HAZE_FOG : '#include <fog_fragment>'}
   }
 `;
 
@@ -701,7 +691,6 @@ export function windowMaterial() {
     fragmentShader: frag,
     fog: true,
   });
-  if (XMAS) for (const k of ['uWinHaze', 'uWinGlow', 'uWinDusk'] as const) material.uniforms[k] = winterUniforms[k];
   for (let i = 0; i < KINDS; i++) material.uniforms[`uRoom${i}`].value = cubes[i] ?? fallback;
   return material;
 }

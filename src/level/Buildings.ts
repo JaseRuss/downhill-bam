@@ -602,7 +602,7 @@ function stubSurface(mouth: THREE.Vector3, dir: THREE.Vector3, width: number, le
   // the street's own materials (the pavement wears the flagstones the street surface gives it).
   // They're tinted by vertex colour, which the static batcher drops, so like the street surface
   // this goes into the scene as it is
-  const m = new THREE.Mesh(geo, [M.road(), M.pavement()]);
+  const m = new THREE.Mesh(geo, [M.surface("setts"), M.pavement()]);
   m.receiveShadow = true;
   G.scene.add(m);
   return level;

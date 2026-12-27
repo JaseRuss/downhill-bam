@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
+import { noiseTex } from '../art/Noise';
 import { XMAS } from './Season';
 import { N_LAMPS, lampUniforms } from './Lamps';
 
@@ -30,50 +31,6 @@ export const DUSK = {
   glow: new THREE.Color(0xe59a86),
 };
 
-/** A tiling noise texture: r = height, g/b = its slope, a = white noise for the glints. */
-function noiseTex() {
-  const N = 256;
-  let seed = 90125;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const h = new Float32Array(N * N);
-  let amp = 1;
-  for (const cells of [6, 13, 29, 61]) {
-    const g = new Float32Array(cells * cells).map(() => rnd());
-    for (let y = 0; y < N; y++) {
-      const fy = (y / N) * cells, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < N; x++) {
-        const fx = (x / N) * cells, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx);
-        const at = (i: number, j: number) => g[(j % cells) * cells + (i % cells)];
-        const a = at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx, b = at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx;
-        h[y * N + x] += (a * (1 - sy) + b * sy) * amp;
-      }
-    }
-    amp *= 0.55;
-  }
-  // stretched so it uses the whole range, evenly
-  const sorted = Float32Array.from(h).sort();
-  const lo = sorted[Math.floor(sorted.length * 0.02)], hi = sorted[Math.floor(sorted.length * 0.98)];
-  const px = new Uint8Array(N * N * 4);
-  const v = (x: number, y: number) => Math.min(1, Math.max(0, (h[((y + N) % N) * N + ((x + N) % N)] - lo) / (hi - lo)));
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const i = (y * N + x) * 4;
-      px[i] = v(x, y) * 255;
-      px[i + 1] = Math.min(255, Math.max(0, 127.5 + (v(x + 1, y) - v(x - 1, y)) * 900));
-      px[i + 2] = Math.min(255, Math.max(0, 127.5 + (v(x, y + 1) - v(x, y - 1)) * 900));
-      px[i + 3] = rnd() * 255;
-    }
-  }
-  const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
-}
-
 export const winterUniforms = {
   uWinNoise: { value: null as THREE.Texture | null },
   uWinHaze: { value: DUSK.haze },
@@ -96,7 +53,6 @@ export const HAZE_GLSL = /* glsl */ `
 
 const VERT_PARS = /* glsl */ `
 #include <common>
-varying vec3 vWinP;
 #ifdef WIN_SNOW
   varying vec3 vWinO;
   varying vec3 vWinN;
@@ -104,37 +60,29 @@ varying vec3 vWinP;
 #ifdef WIN_GROUND
   attribute vec3 glow;
   varying vec3 vWinGlow;
-  varying vec2 vWinUv;
 #endif
 `;
 
 const VERT = /* glsl */ `
 #include <fog_vertex>
 {
-  vec4 wp = vec4(transformed, 1.0);
-  #ifdef USE_INSTANCING
-    wp = instanceMatrix * wp;
-  #endif
-  vWinP = (modelMatrix * wp).xyz;
   #ifdef WIN_SNOW
     vWinO = position;
     vWinN = normal;
     #ifdef USE_INSTANCING
       mat3 im = mat3(instanceMatrix);
       vWinN = im * (normal / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
-      vWinO = wp.xyz;
+      vWinO = (instanceMatrix * vec4(transformed, 1.0)).xyz;
     #endif
   #endif
   #ifdef WIN_GROUND
     vWinGlow = glow;
-    vWinUv = uv * 2.0;
   #endif
 }
 `;
 
 const FRAG_PARS = /* glsl */ `
 #include <common>
-varying vec3 vWinP;
 uniform sampler2D uWinNoise;
 uniform vec3 uWinMoon;
 uniform vec4 uLampP[${N_LAMPS}];
@@ -150,7 +98,6 @@ ${HAZE_GLSL}
 #endif
 #ifdef WIN_GROUND
   varying vec3 vWinGlow;
-  varying vec2 vWinUv;
 #endif
 `;
 
@@ -180,9 +127,9 @@ float winSnow = 0.0;
   vec2 wq;
   float cover;
   #ifdef WIN_GROUND
-    // the street: ru.x across it, ru.y along it, in metres
-    vec2 ru = vWinUv;
-    float au = abs(ru.x);
+    // the street: ru.x across it, ru.y along it, in metres; ek is the way out from the kerb
+    vec2 ru = vRoad.xy;
+    float ek = vRoad.z;
     wq = vWinO.xz;
     // turned off the street's own line, so the pattern never repeats straight down it
     vec4 nA = texture2D(uWinNoise, mat2(0.80, 0.60, -0.60, 0.80) * wq * 0.083);
@@ -193,18 +140,21 @@ float winSnow = 0.0;
     float joint = 1.0 - smoothstep(0.035, 0.12, lum);
     #ifdef WIN_ROAD
       float x = ru.x + (texture2D(uWinNoise, vec2(0.37, ru.y * 0.013)).r - 0.5) * 1.3;
-      float t = min(abs(abs(x) - 0.95), abs(abs(x) - 2.7));
+      // two wheels in each lane
+      float lane = (abs(ru.x) - min(ek, 0.0)) * 0.5;
+      float t = abs(abs(abs(x) - lane) - 0.86);
       float track = 1.0 - smoothstep(0.15, 0.85, t + (nB.r - 0.5) * 0.4);
       float broad = texture2D(uWinNoise, wq.yx * 0.0217 + 0.3).r;
       cover = mix(0.70, 0.2, track) + (nz - 0.5) * 0.62 + (broad - 0.5) * 0.5 + joint * 0.3;
-      cover = mix(cover, 1.0, smoothstep(3.55, 4.35, au + (nB.r - 0.5) * 0.5));
+      cover = mix(cover, 1.0, smoothstep(-1.05, -0.25, ek + (nB.r - 0.5) * 0.5));
     #else
       // pavements: a trodden path down the middle, deeper at the kerb and against the walls
-      float path = 1.0 - smoothstep(0.25, 1.15, abs(au - 6.05) + (nA.r - 0.5) * 0.9);
+      float mid = (ek - vRoad.w) * 0.5; // how far this is from halfway between the kerb and the wall
+      float path = 1.0 - smoothstep(0.25, 1.15 + 0.3 * max(0.0, ek + vRoad.w - 3.0), abs(mid) + (nA.r - 0.5) * 0.9);
       cover = mix(0.98, 0.42, path) + (nz - 0.5) * 0.7 + joint * 0.2;
     #endif
     // craters are dug through it
-    cover *= smoothstep(0.42, 0.66, vColor.r);
+    cover *= smoothstep(0.42, 0.62, vColor.r);
     winSnow = smoothstep(0.40, 0.82, cover);
     // what isn't snow is wet: darker, and shiny enough to catch the lamps
     float wet = 1.0 - winSnow;
@@ -308,23 +258,6 @@ const LAMPS = /* glsl */ `
 }
 `;
 
-const FOG = /* glsl */ `
-#ifdef USE_FOG
-  {
-    #ifdef FOG_EXP2
-      float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-    #else
-      float ff = smoothstep(fogNear, fogFar, vFogDepth);
-    #endif
-    vec3 fc = winHaze(vWinP - cameraPosition);
-    #ifdef TONE_MAPPING
-      fc = toneMapping(fc);
-    #endif
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(fc, 1.0)).rgb, ff);
-  }
-#endif
-`;
-
 function surface(m: any): Surface {
   if (m.userData.win) return m.userData.win;
   if (m.polygonOffset && !m.transparent) return 'paint';
@@ -365,20 +298,7 @@ export function winterize(m: THREE.Material, sh: Shader) {
   sh.fragmentShader = head + sh.fragmentShader
     .replace('#include <common>', FRAG_PARS)
     .replace('#include <normal_fragment_maps>', SNOW)
-    .replace('#include <lights_fragment_end>', LAMPS)
-    .replace('#include <fog_fragment>', FOG);
-}
-
-if (XMAS) {
-  // on the prototypes, so copies of a material get it too
-  for (const C of [THREE.MeshStandardMaterial, THREE.MeshLambertMaterial]) {
-    C.prototype.onBeforeCompile = function (this: THREE.Material, sh: Shader) {
-      winterize(this, sh);
-    };
-    C.prototype.customProgramCacheKey = function (this: THREE.Material) {
-      return winterKey(this);
-    };
-  }
+    .replace('#include <lights_fragment_end>', LAMPS);
 }
 
 // ------------------------------------------------------------------ keeping things dry

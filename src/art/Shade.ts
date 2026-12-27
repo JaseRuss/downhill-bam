@@ -1,0 +1,362 @@
+import * as THREE from 'three';
+import { PLATFORM } from '../core/Platform';
+import { XMAS } from '../season/Season';
+import { DUSK, DUSK_DIR, winterize, winterKey } from '../season/Winter';
+import { noiseTex } from './Noise';
+
+/**
+ * How everything in the world is lit, on top of three.js's own materials:
+ *
+ *  - light from the sky is cut down by whatever stands around (a street is a canyon), and light that
+ *    comes off sunny walls and paving fills in the shade. Both are read from two small maps of the
+ *    town, worked out when a course is built (see Light.ts);
+ *  - beyond the shadow map's reach, shadows come from a map of how high the sun has got up each wall;
+ *  - haze thickens downhill and glows towards the sun;
+ *  - scanned surfaces carry bumps and roughness in one texture, and glint less the smaller they get;
+ *  - big surfaces are weathered in patches metres across, so no texture is seen to repeat;
+ *  - the picture is written in a squeezed range and developed afterwards (see Post.ts).
+ */
+
+// ------------------------------------------------------------------ the weather
+/** Direction to the sun (or, at Christmas, to the moon that lights the street). */
+export const SUN_DIR = XMAS ? new THREE.Vector3(0.16, 0.62, 1).normalize() : new THREE.Vector3(-0.3, 0.6, -0.78).normalize();
+
+const lin = (hex: number) => new THREE.Color(hex);
+export const AIR = XMAS
+  ? { haze: DUSK.haze, glow: DUSK.glow, dir: DUSK_DIR, density: 0.0042, fall: 60, base: 0, power: 2 }
+  : { haze: lin(0xb9cbdc), glow: lin(0xf3e6cf), dir: new THREE.Vector2(SUN_DIR.x, SUN_DIR.z).normalize(), density: 0.0011, fall: 70, base: 0, power: 3 };
+
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${+x.toFixed(6)}`);
+const v3 = (c: THREE.Color) => `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
+
+/** The colour the air takes looking along `dir`: the sky meets the land in it. */
+export const AIR_GLSL = /* glsl */ `
+  vec3 airColor(vec3 dir) {
+    float k = max(0.0, dot(normalize(dir.xz + 1e-5), vec2(${f(AIR.dir.x)}, ${f(AIR.dir.y)})));
+    return mix(${v3(AIR.haze)}, ${v3(AIR.glow)}, pow(k, ${f(AIR.power)}) * 0.85);
+  }
+  /** How much of what's at \`d\` (from the camera at height \`y0\`) is lost in the air. */
+  float airAmount(vec3 d, float y0, float density) {
+    float dist = length(d), a = d.y / ${f(AIR.fall)};
+    float k = abs(a) < 0.01 ? 1.0 - a * 0.5 : (1.0 - exp(-a)) / a;
+    float t = density * dist * clamp(exp(-(y0 - ${f(AIR.base)}) / ${f(AIR.fall)}) * k * 1.6, 0.2, 2.2);
+    return 1.0 - exp(-t * (0.35 + 0.65 * min(1.0, t * 1.4)));
+  }
+`;
+
+// haze goes on before the picture is developed, whatever kind of material it is
+const C = THREE.ShaderChunk as unknown as Record<string, string>;
+C.fog_pars_vertex = /* glsl */ `
+#ifdef USE_FOG
+  varying vec3 vAir;
+#endif
+`;
+C.fog_vertex = /* glsl */ `
+#ifdef USE_FOG
+  vAir = mvPosition.xyz;
+#endif
+`;
+C.fog_pars_fragment = /* glsl */ `
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  uniform float fogDensity;
+  varying vec3 vAir;
+  ${AIR_GLSL}
+  vec3 throughAir(vec3 c) {
+    vec3 d = vAir * mat3(viewMatrix);
+    return mix(c, airColor(d), airAmount(d, cameraPosition.y, fogDensity));
+  }
+#endif
+`;
+C.fog_fragment = '';
+C.opaque_fragment = `${C.opaque_fragment}
+#ifdef USE_FOG
+  gl_FragColor.rgb = throughAir(gl_FragColor.rgb);
+#endif
+`;
+
+// ------------------------------------------------------------------ developing the picture
+/**
+ * A film curve (Uchimura's), with a touch of colour lost in the brightest parts. Written out twice:
+ * here for phones, which draw straight to the screen, and in Post.ts for everything else.
+ */
+export const FILM_GLSL = /* glsl */ `
+  vec3 filmCurve(vec3 x) {
+    const float P = 1.0, a = 1.06, m = 0.23, l = 0.36, c = 1.28, b = 0.0;
+    const float l0 = ((P - m) * l) / a, S0 = m + l0, S1 = m + a * l0, C2 = (a * P) / (P - S1), CP = -C2 / P;
+    vec3 w0 = 1.0 - smoothstep(0.0, m, x), w2 = step(m + l0, x), w1 = 1.0 - w0 - w2;
+    vec3 T = m * pow(max(x, 1e-6) / m, vec3(c)) + b, S = P - (P - S1) * exp(CP * (x - S0)), L = m + a * (x - m);
+    return T * w0 + L * w1 + S * w2;
+  }
+  vec3 develop(vec3 c) {
+    float pk = max(c.r, max(c.g, c.b));
+    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c, vec3(grey), 0.55 * smoothstep(1.0, 9.0, pk));
+    return clamp(filmCurve(c), 0.0, 1.0);
+  }
+`;
+// exposure below zero means "squeeze it": the brightest channel goes from 0..inf to 0..1, and Post.ts undoes that
+C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  /* glsl */ `
+  ${FILM_GLSL}
+  vec3 CustomToneMapping(vec3 color) {
+    color = max(color, 0.0);
+    if (toneMappingExposure < 0.0) return color / (1.0 + max(color.r, max(color.g, color.b)));
+    return develop(color * toneMappingExposure);
+  }`,
+);
+
+// ------------------------------------------------------------------ light
+const flat = (px: number[]) => {
+  const t = new THREE.DataTexture(new Uint8Array(px), 1, 1, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  return t;
+};
+/** Until a course's light has been worked out: open sky all round. */
+const OPEN = { a: flat([0, 128, 128, 0]), b: flat([60, 58, 54, 0]), s: flat([0, 0, 0, 0]) };
+
+export const lightUniforms = {
+  uNoise: { value: null as THREE.Texture | null },
+  /** Sine of the horizon all round, its lean (x, z), and how tall the surroundings are / 64 m. */
+  uGiA: { value: OPEN.a as THREE.Texture },
+  /** Light coming off the surroundings, and the height of the ground. */
+  uGiB: { value: OPEN.b as THREE.Texture },
+  /** How high the sun's shadow reaches, and how soft its edge is. */
+  uSunH: { value: OPEN.s as THREE.Texture },
+  /** Origin x, z and 1 / size of the area the maps cover. */
+  uGiBox: { value: new THREE.Vector4(1e6, 1e6, 1, 1) },
+};
+export function clearLight() {
+  lightUniforms.uGiA.value = OPEN.a;
+  lightUniforms.uGiB.value = OPEN.b;
+  lightUniforms.uSunH.value = OPEN.s;
+  lightUniforms.uGiBox.value.set(1e6, 1e6, 1, 1);
+}
+
+// the sun, past the edge of the near shadow map
+C.lights_fragment_begin = C.lights_fragment_begin.replace(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
+		#ifdef SHADE
+			#if UNROLLED_LOOP_INDEX == 0
+				directLight.color *= farSun( vWinP, vDirectionalShadowCoordNear() );
+			#endif
+		#endif`,
+);
+
+const VERT_PARS = /* glsl */ `
+#include <common>
+varying vec3 vWinP;
+#ifdef GROUND
+  attribute vec4 aRoad;
+  varying vec4 vRoad;
+#endif
+`;
+const VERT = /* glsl */ `
+{
+  vec4 wp = vec4(transformed, 1.0);
+  #ifdef USE_BATCHING
+    wp = batchingMatrix * wp;
+  #endif
+  #ifdef USE_INSTANCING
+    wp = instanceMatrix * wp;
+  #endif
+  vWinP = (modelMatrix * wp).xyz;
+  #ifdef GROUND
+    vRoad = aRoad;
+  #endif
+}
+#include <fog_vertex>
+`;
+
+const FRAG_PARS = /* glsl */ `
+#include <common>
+varying vec3 vWinP;
+uniform sampler2D uNoise;
+uniform sampler2D uGiA;
+uniform sampler2D uGiB;
+uniform sampler2D uSunH;
+uniform vec4 uGiBox;
+#ifdef GROUND
+  varying vec4 vRoad;
+#endif
+
+float farSun(vec3 p, float near) {
+  if (near >= 1.0) return 1.0;
+  vec2 uv = (p.xz - uGiBox.xy) * uGiBox.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
+  vec2 h = texture2D(uSunH, uv).rg;
+  return mix(smoothstep(h.x - 0.25 - h.y, h.x + 0.35 + h.y, p.y), 1.0, near);
+}
+/** What reaches a surface here: x = share of the sky's light, yzw = light off the surroundings. */
+vec4 streetLight(vec3 p, vec3 n) {
+  vec2 uv = (p.xz + n.xz * 1.7 - uGiBox.xy) * uGiBox.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(1.0, ${XMAS ? 'vec3(0.05, 0.055, 0.075)' : 'vec3(0.17, 0.165, 0.15)'});
+  vec4 a = texture2D(uGiA, uv), b = texture2D(uGiB, uv);
+  vec2 lean = a.yz * 2.0 - 1.004;
+  float up = clamp(1.0 - (p.y - b.w) / max(a.w * 64.0, 1.0), 0.0, 1.0);
+  float hl = length(n.xz);
+  float s = clamp(mix(sqrt(a.x * a.x + dot(lean, lean) * 0.5), a.x + dot(lean, n.xz / max(hl, 1e-3)), smoothstep(0.2, 0.75, hl)), 0.0, 0.985);
+  float t = s / sqrt(1.0 - s * s) * up;
+  s = t / sqrt(1.0 + t * t);
+  float flatV = 1.0 - s * s, wallV = 1.0 - s;
+  float vis = mix(flatV, wallV, smoothstep(0.2, 0.75, hl));
+  // looking level, half of what's in view is street; looking up, only what stands above the skyline
+  float seen = mix(1.0 - flatV, 0.5 + 0.5 * (1.0 - wallV), smoothstep(0.2, 0.75, hl));
+  seen = mix(seen, 1.0, smoothstep(-0.2, -0.9, n.y));
+  return vec4(vis, b.rgb * seen);
+}
+`;
+
+const NR = /* glsl */ `
+#ifdef PACKED_NR
+  vec4 nrT = texture2D(normalMap, vNormalMapUv);
+  float roughnessFactor = roughness * nrT.b;
+  {
+    // bumps too small to see still scatter the light
+    float l = clamp(length(vec3(nrT.xy * 2.0 - 1.0, nrT.w)), 0.3, 1.0), r2 = roughnessFactor * roughnessFactor;
+    roughnessFactor = sqrt(sqrt(min(1.0, r2 * r2 + min(0.35, 0.9 * (1.0 - l) / l))));
+  }
+#else
+  #include <roughnessmap_fragment>
+#endif
+`;
+
+const MAPS = /* glsl */ `
+#ifdef PACKED_NR
+  {
+    vec3 mapN = vec3(nrT.xy * 2.0 - 1.0, 0.0);
+    mapN.xy *= normalScale;
+    mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy)));
+    normal = normalize(tbn * mapN);
+  }
+#else
+  #include <normal_fragment_maps>
+#endif
+#ifdef WEATHERED
+{
+  // patches of lighter and darker, metres across, laid over the wall or the ground
+  vec2 wq = abs(nonPerturbedNormal.y) > 2.0 ? vWinP.xz : vec2(vWinP.x + vWinP.z * 0.83, vWinP.y * 1.3 + (vWinP.z - vWinP.x) * 0.21);
+  #ifdef GROUND
+    wq = vWinP.xz;
+  #endif
+  vec4 w1 = texture2D(uNoise, wq * 0.0173), w2 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * wq * 0.071 + 0.31);
+  float w = (w1.r - 0.5) * 0.6 + (w2.r - 0.5) * 0.5;
+  diffuseColor.rgb *= 1.0 + w * WEATHERED;
+  diffuseColor.rgb *= 1.0 + vec3(0.05, 0.0, -0.07) * (w1.g - 0.5 + w2.b - 0.5) * 2.0;
+}
+#endif
+#ifdef GROUND
+{
+  float gx = vRoad.x, gy = vRoad.y, gd = vRoad.z, ge = vRoad.w;
+  vec4 g1 = texture2D(uNoise, vec2(gx * 0.11, gy * 0.019)), g2 = texture2D(uNoise, vec2(gx, gy) * 0.33 + 0.2);
+  #ifdef GROUND_ROAD
+    float hw = abs(gx) + max(0.0, -gd), lane = abs(abs(gx) - hw * 0.5) + (g1.r - 0.5) * 0.5;
+    float track = 1.0 - smoothstep(0.12, 0.5, abs(lane - 0.78));
+    float drip = 1.0 - smoothstep(0.1, 0.6, lane);
+    float gut = smoothstep(-0.75, -0.04, gd + (g2.r - 0.5) * 0.4);
+    #ifdef GROUND_TAR
+      diffuseColor.rgb *= 1.0 + 0.10 * track - 0.16 * drip * smoothstep(0.3, 0.8, g1.r);
+      roughnessFactor *= 1.0 - 0.10 * track;
+      // where it's been dug up and filled in again
+      float cell = floor(gy / 9.0), h1 = fract(sin(cell * 91.7 + step(0.0, gx) * 17.3) * 43758.5), h2 = fract(h1 * 57.3), h3 = fract(h1 * 911.1);
+      if (h1 > 0.62) {
+        vec2 c = vec2((h2 - 0.5) * hw * 0.9 + (gx > 0.0 ? hw * 0.45 : -hw * 0.45), (cell + 0.5) * 9.0 + (h3 - 0.5) * 4.0);
+        vec2 q = abs(vec2(gx, gy) - c) - vec2(0.35 + h3 * 0.9, 0.7 + h2 * 2.4);
+        float e = max(q.x, q.y) + (g2.r - 0.5) * 0.03;
+        diffuseColor.rgb *= 1.0 - (h3 > 0.5 ? 0.27 : 0.12) * (1.0 - smoothstep(-0.01, 0.01, e));
+        diffuseColor.rgb *= 1.0 - 0.45 * (1.0 - smoothstep(0.015, 0.045, abs(e)));
+      }
+    #else
+      diffuseColor.rgb *= 1.0 + 0.09 * track - 0.10 * drip * g1.r;
+      roughnessFactor *= 1.0 - 0.16 * track;
+    #endif
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.56, 0.50), gut * (0.55 + 0.45 * g2.r));
+  #else
+    // grubby along the foot of the buildings, scuffed pale where folk walk
+    float foot = 1.0 - smoothstep(0.05, 0.8, ge + (g2.r - 0.5) * 0.6);
+    diffuseColor.rgb *= (1.0 - 0.34 * foot) * (1.0 + 0.10 * smoothstep(0.4, 1.4, gd) * smoothstep(0.6, 1.8, ge) * g1.r);
+  #endif
+}
+#endif
+`;
+
+const GI = /* glsl */ `
+#if defined(RE_IndirectDiffuse)
+{
+  vec3 wn = inverseTransformDirection(normal, viewMatrix);
+  vec4 sl = streetLight(vWinP, wn);
+  float shut = sl.x;
+  irradiance = irradiance * shut + sl.yzw * PI;
+  iblIrradiance *= shut;
+  #if defined(RE_IndirectSpecular)
+    // what a shiny surface mirrors is the far side of the street until it's looking up past the roofs
+    vec3 wr = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+    float sky = clamp(streetLight(vWinP, normalize(vec3(wr.x, 0.0, wr.z) + 1e-4)).x, 0.0, 1.0);
+    float open = smoothstep(1.0 - sky - 0.12, 1.0 - sky + 0.12, wr.y);
+    radiance = mix(sl.yzw * 1.25, radiance, max(open, 0.0));
+  #endif
+}
+#endif
+#include <lights_fragment_end>
+`;
+
+/** Whether a fragment is inside the near shadow map (and how far): three.js has already worked out where. */
+const NEAR = /* glsl */ `
+#include <shadowmap_pars_fragment>
+float vDirectionalShadowCoordNear() {
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    vec3 c = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+    vec2 e = abs(c.xy - 0.5) * 2.0;
+    return receiveShadow && c.z < 1.0 && c.z > 0.0 ? 1.0 - smoothstep(0.86, 0.98, max(e.x, e.y)) : 0.0;
+  #else
+    return 0.0;
+  #endif
+}
+`;
+
+type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
+
+/** What sort of ground a material is, if any. */
+const ground = (m: any) => m.userData.ground as 'setts' | 'tar' | 'pave' | undefined;
+const weathered = (m: any): number => m.userData.weather ?? (m.userData.surface ? 0.42 : 0);
+
+/** What makes one shader different from another. */
+export const shadeKey = (m: THREE.Material) => `sh|${m.userData.nr ? 'n' : ''}|${ground(m) ?? ''}|${weathered(m)}|${winterKey(m)}`;
+
+/** Extend a shader that's about to be compiled for `m`. */
+export function shade(m: THREE.Material, sh: Shader) {
+  winterize(m, sh);
+  lightUniforms.uNoise.value ??= noiseTex();
+  Object.assign(sh.uniforms, lightUniforms);
+  const defs = ['SHADE'];
+  if (m.userData.nr && (m as THREE.MeshStandardMaterial).normalMap) defs.push('PACKED_NR');
+  const g = ground(m), w = weathered(m);
+  if (g) defs.push('GROUND');
+  if (g === 'setts' || g === 'tar') defs.push('GROUND_ROAD');
+  if (g === 'tar') defs.push('GROUND_TAR');
+  if (w) defs.push(`WEATHERED ${f(w)}`);
+  const head = defs.map((d) => `#define ${d}\n`).join('');
+  sh.vertexShader = head + sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <fog_vertex>', VERT);
+  let fs = sh.fragmentShader
+    .replace('#include <common>', FRAG_PARS)
+    .replace('#include <roughnessmap_fragment>', NR)
+    .replace('#include <normal_fragment_maps>', MAPS)
+    .replace('#include <lights_fragment_end>', GI);
+  // shadows have to be declared before the lights that use them
+  fs = fs.replace('#include <shadowmap_pars_fragment>', NEAR);
+  sh.fragmentShader = head + fs;
+}
+
+// on the prototypes, so copies of a material get it too
+for (const K of [THREE.MeshStandardMaterial, THREE.MeshLambertMaterial]) {
+  K.prototype.onBeforeCompile = function (this: THREE.Material, sh: Shader) {
+    shade(this, sh);
+  };
+  K.prototype.customProgramCacheKey = function (this: THREE.Material) {
+    return shadeKey(this);
+  };
+}
+
+export const HQ = !PLATFORM.mobile;

@@ -2,14 +2,17 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Game } from './game/Game';
 import { installDebug } from './debug';
 import { dressPage } from './season/Page';
+import { loadSurfaces } from './art/Surfaces';
 
 async function boot() {
   dressPage();
+  const surfaces = loadSurfaces();
   await RAPIER.init();
   // wait for the fonts so canvas signs render with the right typefaces
   try {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
   } catch {}
+  await surfaces;
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const game = new Game(canvas);
   document.getElementById('loading')!.remove();
