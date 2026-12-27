@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { floodlight } from '../season/Flood';
-import { stallLamp, stallLights } from '../season/Rides';
+import { stall } from '../props/Stall';
 import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
@@ -616,42 +616,6 @@ export function fringeStage() {
 // =====================================================================
 // 7. Tron Kirk market
 // =====================================================================
-function stall(s: number, u: number, kind: 'haggis' | 'scarf' | 'fudge', title: string, stripe: [string, string]) {
-  const posts: Part[] = [];
-  const qy = q(s);
-  const ctr = toWorld(s, u, 0);
-  const off = (x: number, y: number, z: number) => new THREE.Vector3(-x, y, z).applyQuaternion(qy).add(ctr);
-  for (const [x, z] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.9], [0.7, 0.9]]) {
-    posts.push(G.destruction.add(off(x, 1.15, z), qy, [0.04, 1.15, 0.04], { shape: 'cyl', mat: M.wood(28, 30, 2), density: 700, release: 12, sound: 'wood', points: 30, label: 'Market Stall' }));
-  }
-  const top = LM2.stallCanopyModel(M.stripes(stripe[0], stripe[1]));
-  if (XMAS) {
-    stallLights(top, Math.round(s));
-    stallLamp(s, u);
-  }
-  const canopy = G.destruction.add(off(0, 2.38, 0), qy, [0.85, 0.06, 1.05], {
-    visual: top, pieceMat: M.stripes(stripe[0], stripe[1]), density: 200, release: 40, supports: posts, sound: 'soft', points: 60, label: 'Market Stall',
-  });
-  const counter = G.destruction.add(off(0, 0.48, 0), qy, [0.62, 0.45, 0.85], {
-    visual: LM2.stallCounterModel(), pieceMat: M.wood(30, 36, 7), density: 250, release: 25, fracture: [2, 2, 3], fractureLoad: 120, sound: 'wood', points: 80, label: 'Market Stall', retain: 0.85,
-  });
-  // sign
-  const sg = new THREE.Group();
-  const sm = mapMat(signTex([title], '#14284a', '#f2c14e', 256, 64));
-  const board = F.shopBoard(1.6, 0.4, sm);
-  board.rotation.y = u > 0 ? Math.PI / 2 : -Math.PI / 2;
-  sg.add(board);
-  G.destruction.add(off(u > 0 ? -0.88 : 0.88, 2.0, 0), qy, [0.02, 0.2, 0.8], { visual: sg, density: 100, release: 20, supports: [canopy], sound: 'wood' });
-  const goods: Part[] = [];
-  for (let i = 0; i < 6; i++) {
-    const p = off((Math.random() - 0.5) * 0.8, 1.06, -0.6 + i * 0.24);
-    if (kind === 'haggis') goods.push(haggis(p));
-    else if (kind === 'scarf') goods.push(G.destruction.add(p, qy, [0.15, 0.08, 0.1], { visual: F.scarfModel((['red', 'green', 'blue', 'dress'] as const)[i % 4]), dynamic: true, density: 150, points: 20, label: 'Scarf', sound: 'soft' }));
-    else goods.push(G.destruction.add(p, qy, [0.1, 0.06, 0.1], { visual: F.fudgeModel([0xf3d9a4, 0xd9a066, 0x7b4a2a][i % 3]), dynamic: true, density: 400, points: 20, label: 'Fudge', sound: 'soft' }));
-  }
-  return { posts, canopy, counter, goods };
-}
-
 function phoneBox(s: number, u: number) {
   const red = M.red();
   const qy = q(s);
@@ -944,4 +908,4 @@ export function furnish(from: number, to: number, o: Furnish = {}) {
 
 export { START_S };
 export { bx, cyl, cone, once, crenellate };
-export { stall, phoneBox };
+export { phoneBox };

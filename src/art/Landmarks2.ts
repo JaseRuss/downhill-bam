@@ -6,6 +6,7 @@ import {
 } from './Architecture';
 import { clockTex, rng, saltireTex } from './Textures';
 import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
 
 /**
  * More landmarks: the Mercat Cross, the Tron, the Tolbooth, Holyrood, the market stalls, and the
@@ -408,7 +409,7 @@ export function stallCanopyModel(stripes: THREE.Material) {
 
 /** A stall's counter: boarded front, a worn top, a crate underneath. 1.24 x 0.9 x 1.7 m, centred. */
 export function stallCounterModel() {
-  return model('stallcounter', () => {
+  return model('stallcounter', () => dry(() => {
     const p = new Parts();
     const wood = M.wood(30, 36, 7), top = M.wood(28, 30, 2);
     p.add(rbox(1.1, 0.8, 1.6, 0.02, 1), wood, [0, -0.05, 0]);
@@ -416,7 +417,7 @@ export function stallCounterModel() {
     for (const sx of [-1, 1]) for (const z of [-0.5, 0, 0.5]) p.add(rbox(0.03, 0.74, 0.06, 0.008, 1), top, [sx * 0.56, -0.05, z]);
     p.add(rbox(1.2, 0.06, 0.06, 0.01, 1), top, [0, -0.42, 0.8]);
     return p.build();
-  });
+  }));
 }
 
 // =====================================================================

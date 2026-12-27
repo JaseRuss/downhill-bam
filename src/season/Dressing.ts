@@ -26,10 +26,10 @@ export interface Front {
   w: number;
   /** Middle of the door. */
   door: number;
-  /** Width of the land, the top of its ground floor and its wallhead. */
-  land: number;
+  /** The ends of the shop along z, and the top of the ground floor. */
+  x0: number;
+  x1: number;
   y0: number;
-  top: number;
 }
 
 /** Greenery, a wreath and lights for one shopfront, and ice along its gutters. */
@@ -54,15 +54,16 @@ export function dressShop(g: THREE.Object3D, o: Front, seed: number) {
   }
   // icicle lights off the first-floor string course on some
   if (r() < 0.38) {
-    const c2 = style < 0.4 ? WARM : ICE;
-    for (let z = -o.land / 2 + 0.2; z < o.land / 2; z += 0.3 * GAP) {
+    const c2 = style < 0.4 ? WARM : ICE, xl = X + f * 0.1, yl = o.y0 + 0.02;
+    wire([w2l(xl, yl + 0.03, o.x0 + 0.1), w2l(xl, yl + 0.03, o.x1 - 0.1)]);
+    for (let z = o.x0 + 0.2; z < o.x1 - 0.1; z += 0.3 * GAP) {
       const d = 1 + Math.floor(r() * 4);
-      for (let k = 0; k < d; k++) bulb(w2l(X + f * 0.12, o.y0 + 0.02 - k * 0.16, z), c2[Math.floor(r() * c2.length)], 0.12, 0.3 + r() * 0.3, r());
+      for (let k = 0; k < d; k++) bulb(w2l(xl, yl - k * 0.16, z), c2[Math.floor(r() * c2.length)], 0.12, 0.3 + r() * 0.3, r());
+      if (d > 1) wire([w2l(xl, yl + 0.03, z), w2l(xl, yl - (d - 1) * 0.16, z)]);
     }
   }
   if (FINE) {
     wreath(p, [X + f * 0.12, y + 1.68, o.door], 0.23, [0, (f * Math.PI) / 2, 0], seed % 5);
-    if (r() < 0.75) p.add(icicles(o.land - 0.3, 0.75, seed), ice(), [X + f * 0.36 - f * 0.25, o.top - 0.42, 0]);
     if (r() < 0.5) p.add(icicles(w, 0.34, seed + 5), ice(), [X + f * 0.16, y + 3.56, 0]);
   }  // from the far end of the street it's only the lights you see
   const small = p.build();

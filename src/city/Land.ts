@@ -51,6 +51,8 @@ export interface LandInfo {
   shops: { pen: Pen; spot: ShopSpot; W: number; top: number; y1: number }[];
   top: number;
   y1: number;
+  /** The cornices and eaves that ice might hang from: the wall they're on, its length, and the height and reach of the drip edge. */
+  eaves: { pen: Pen; w: number; y: number; z: number }[];
   /** Where smoke might come from. */
   smoke?: [number, number, number];
   poly: P2[];
@@ -136,7 +138,7 @@ export function land(city: City, spec: LandSpec): LandInfo {
   const kind = spec.kind ?? weigh(r, st.ground), hasStrings = !modern && r() < st.strings, hasQuoins = !modern && r() < st.quoins && k.wall.m !== 'ashlar', hoods = pick(r, ['none', 'none', 'cornice', 'drip'] as Hood[]);
   const useBays = !modern && r() < st.bays, bal = !modern && r() < st.balcony;
   const corn = roof === 'along' || roof === 'gablets' || roof === 'gable' ? (r() < 0.75 ? st.cornice : 'eaves') : st.cornice === 'eaves' ? 'plain' : st.cornice;
-  const info: LandInfo = { shops: [], top: lv.top, y1, poly };
+  const info: LandInfo = { shops: [], eaves: [], top: lv.top, y1, poly };
   let nm = 0;
   const name = () => (spec.names?.length ? spec.names[nm++ % spec.names.length] : pick(r, st.names.length ? st.names : ['SHOP']));
   let ov = 0.2;
@@ -167,7 +169,11 @@ export function land(city: City, spec: LandSpec): LandInfo {
           quoins(p, k, w, -1, y1 + 0.1, lv.top);
         }
       }
-      if (!modern && roof !== 'terrace' && !(roof === 'gable' && i === 0)) ov = Math.max(ov, cornice(p, k, corn, 0, w, lv.top));
+      if (!modern && roof !== 'terrace' && !(roof === 'gable' && i === 0)) {
+        const out = cornice(p, k, corn, 0, w, lv.top);
+        ov = Math.max(ov, out);
+        if (out > 0.2) info.eaves.push({ pen: p, w, y: lv.top - (out > 0.4 ? 0.22 : 0.08), z: out - 0.04 });
+      }
       if (i === 0 && !modern && roof !== 'terrace') downpipe(p, r() < 0.5 ? 0.14 : w - 0.14, Math.min(e.ground(0), e.ground(w)) - 0.1, lv.top - 0.2);
     } else if (e.side === 'back') {
       const yb = Math.min(e.ground(0), e.ground(w)) - 1;

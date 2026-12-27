@@ -1,4 +1,5 @@
 import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
 import * as THREE from 'three';
 import { RAPIER, Entity } from '../core/Physics';
 import { G } from '../ctx';
@@ -8,9 +9,9 @@ import { color } from '../art/Materials';
 import { ball, cyl, loft, model, Parts, q, rbox } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
 import { bakeFigure, buildHuman, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
-import { bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
+import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
-export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman';
+export type TouristKind = 'tourist' | 'ghost' | 'mime' | 'piper' | 'hearts' | 'hibs' | 'wizard' | 'influencer' | 'marcher' | 'cyclist' | 'caroller' | 'workie' | 'warden' | 'doorman' | 'vendor';
 
 /** How a wee marcher behaves: walking back and forth across the street, blocking, or floating down. */
 export type MarchRole = 'walker' | 'blocker' | 'floater';
@@ -62,7 +63,7 @@ export class Tourist implements Entity {
     this.half = this.rig.height / 2;
     const p = toWorld(s, u, this.half + yOff + 0.03);
     // face roughly towards the middle of the street (figures face +X)
-    const d = forward(s).multiplyScalar((Math.random() - 0.5) * 1.6).add(right(s).multiplyScalar(-Math.sign(u || 1)));
+    const d = forward(s).multiplyScalar((Math.random() - 0.5) * (type === 'vendor' ? 0.5 : 1.6)).add(right(s).multiplyScalar(-Math.sign(u || 1)));
     this.faceYaw = Math.atan2(-d.z, d.x);
     this.body = G.physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).lockRotations().setLinearDamping(0.4).setCcdEnabled(true),
@@ -81,6 +82,7 @@ export class Tourist implements Entity {
     this.mesh.add(this.rig.root);
     this.props();
     if (this.type === 'doorman') this.idle = 'behind';
+    if (this.type === 'vendor') this.idle = (['chat', 'folded', 'hips', 'ease'] as const)[Math.floor(Math.random() * 4)];
     if (this.stands) poseIdle(this.rig, this.idle, this.seed, this.lefty);
     G.scene.add(this.mesh);
     G.contacts?.add(this.mesh, this.bike ? 0.4 : 0.17, this.bike ? 0.3 : 0.22, this.half, 0.78, () => this.mesh.parent !== null);
@@ -88,7 +90,7 @@ export class Tourist implements Entity {
 
   /** Just standing about, rather than performing. */
   private get stands() {
-    return this.type === 'tourist' || this.type === 'workie' || this.type === 'warden' || this.type === 'doorman';
+    return this.type === 'tourist' || this.type === 'vendor' || this.type === 'workie' || this.type === 'warden' || this.type === 'doorman';
   }
 
   /** Bits and bobs: bagpipes, a lantern, a camera. */
@@ -104,6 +106,7 @@ export class Tourist implements Entity {
       const [a, b] = [['#b3121c', '#f4f1ea'], ['#17573a', '#e2b23c'], ['#f4f1ea', '#b3121c']][Math.floor(Math.random() * 3)];
       scarf(r, a, b, Math.random() < 0.5 ? 1 : -1);
     }
+    else if (this.type === 'vendor') apron(r, [0x1f3a2c, 0x23304e, 0x7a1f24, 0x2b2b2e, 0xd8cfb8][Math.floor(Math.random() * 5)]);
     else if (this.type === 'workie') hiVis(r, 0xf2c21a, true);
     else if (this.type === 'warden') hiVis(r, 0x1c1c22);
     else if (this.type === 'ghost') lantern(r);
@@ -533,7 +536,7 @@ export class Tourist implements Entity {
  * something with wheels arrives.
  */
 export function bird(gull: boolean) {
-  return model(`bird|${gull}`, () => {
+  return model(`bird|${gull}`, () => dry(() => {
     const g = new THREE.Group();
     const c = (hex: number, r = 0.62) => color(hex, r);
     const coat = c(gull ? 0xf6f6f2 : 0x6d7681), back = c(gull ? 0xa3abb4 : 0x7d8791), dark = c(gull ? 0x17181a : 0x23262b);
@@ -608,12 +611,12 @@ export function bird(gull: boolean) {
     }
     g.scale.setScalar(k);
     return g;
-  });
+  }));
 }
 
 /** The same from further off, where it's a few pixels: one wee mesh. */
 function farBird(gull: boolean) {
-  return model(`farbird|${gull}`, () => {
+  return model(`farbird|${gull}`, () => dry(() => {
     const p = new Parts(), k = gull ? 1.3 : 1, coat = color(gull ? 0xf6f6f2 : 0x6d7681, 0.62), back = color(gull ? 0xa3abb4 : 0x7d8791, 0.62), hood = color(gull ? 0xfafaf6 : 0x3d454f, 0.62), dark = color(gull ? 0x17181a : 0x23262b, 0.62);
     p.add(loft([{ t: -0.13, w: 0.03, d: 0.02, x: 0.03 }, { t: 0.02, w: 0.066, d: 0.054 }, { t: 0.12, w: 0.03, d: 0.034, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), coat);
     p.add(loft([{ t: -0.215, w: 0.03, d: 0.005, x: 0.026 }, { t: -0.02, w: 0.069, d: 0.02, x: 0.034 }, { t: 0.06, w: 0.05, d: 0.02, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), back);
@@ -625,7 +628,7 @@ function farBird(gull: boolean) {
     const g = p.build();
     g.scale.setScalar(k);
     return g;
-  });
+  }));
 }
 
 interface Pigeon {

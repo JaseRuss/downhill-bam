@@ -319,6 +319,44 @@ export function bumbag(r: Rig, hex = 0x31508a) {
   return onTrunk(r, r.pelvis, g, D.pelvisY);
 }
 
+/** A stallholder's bib apron, tied at the waist: the bib moves with the chest and the skirt with the hips. */
+export function apron(r: Rig, hex: number) {
+  const sh = shapeOf(r), WAIST = 1.06;
+  // wide at the hem, in at the waist, narrow at the bib
+  const half = (y: number) => (y > WAIST ? 0.72 - 0.3 * Math.min(1, (y - WAIST) / 0.16) : 0.98);
+  const panel = (y0: number, y1: number, ny: number) => {
+    const na = q(16, 8), pos: number[] = [], ix: number[] = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= na; i++) {
+      const y = y0 + ((y1 - y0) * j) / ny, t = (i / na) * 2 - 1, a = t * half(y);
+      // cloth hangs straight down from the widest place above it
+      let k = 0;
+      for (let yy = y; yy < Math.min(1.12, y + 0.4); yy += 0.04) k = Math.max(k, sh.at(yy, a));
+      k = Math.max(k, sh.at(y, a)) + 0.009 + (y < 1 ? 0.004 * Math.sin(t * 9 + 1) * (1 - y) * 4 : 0);
+      pos.push(Math.cos(a) * k, y, Math.sin(a) * k);
+      if (i && j) { const b = j * (na + 1) + i, c = b - na - 1; ix.push(c - 1, b - 1, b, c - 1, b, c); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    return g;
+  };
+  const cloth = color(hex, 0.9), tape = color(hex, 0.9);
+  cloth.side = THREE.DoubleSide;
+  onTrunk(r, r.chest, model(`apron-bib|${hex}|${sh.id}`, () => {
+    const p = new Parts();
+    p.add(panel(WAIST, 1.34, q(10, 5)), cloth);
+    for (const z of [-1, 1]) p.add(strip(sh, [[1.33, z * 0.36], [1.4, z * 0.5], [1.45, z * 0.9], [1.47, z * 1.5], [1.47, z * 2.3]], 0.022, 0.006, 0.004, 1), tape);
+    return p.build();
+  }), CHEST_Y);
+  return onTrunk(r, r.pelvis, model(`apron|${hex}|${sh.id}`, () => {
+    const p = new Parts();
+    p.add(panel(0.72, WAIST + 0.01, q(12, 6)), cloth);
+    p.add(band(sh, WAIST - 0.016, WAIST + 0.012, 0.012), tape);
+    return p.build();
+  }), D.pelvisY);
+}
+
 /** A phone at arm's length (on a stick, if `len` says so). Returns the screen, which can flash. */
 /** Carols, by candlelight: an open book held in front of the chest. */
 export function songbook(r: Rig) {

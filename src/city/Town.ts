@@ -8,6 +8,9 @@ import { along, baseH, curvature, edge, flat, fromStreet, gaps, KERB, MARKS, Str
 import type { Look } from '../world/StreetMap';
 import { XMAS } from '../season/Season';
 import { dressShop } from '../season/Dressing';
+import { ice, icicles } from '../season/Decor';
+import { Parts } from '../art/Model';
+import { HI } from './Front';
 import { addLamp } from '../season/Lamps';
 import { smokes } from '../season/Weather';
 import { rng } from '../art/Textures';
@@ -502,14 +505,26 @@ export function buildTown(o: TownOpts) {
 
 /** Greenery and lights on the shops, light from their windows on the pavement, smoke from the odd chimney. */
 function festoon(info: LandInfo, spec: LandSpec, s: number) {
-  for (const { pen, spot, W, top, y1 } of info.shops) {
+  if (!spec.far && HI) for (const { pen, w, y, z } of info.eaves) {
+    const seed = spec.seed + Math.round(w * 7);
+    if (seed % 4 === 0 || w < 2) continue;
+    // ice along the drip edge, as long as the wall it's on and no longer
+    const g = new THREE.Group(), p = new Parts();
+    g.position.copy(pen.world(w / 2, y, z));
+    g.rotation.y = Math.atan2(-pen.nz, pen.nx);
+    p.add(icicles(w - 0.3, 0.7, seed), ice());
+    p.build(g);
+    for (const m of g.children) m.userData.near = 110;
+    addStatic(g);
+  }
+  for (const { pen, spot, y1 } of info.shops) {
     if (spec.far) continue;
     const w = spot.x1 - spot.x0, xc = (spot.x0 + spot.x1) / 2, g = new THREE.Group();
     // Dressing.ts lays things out with the shop's face looking along +x and z running along it
     g.position.copy(pen.world(xc, spot.y, 0));
     g.rotation.y = Math.atan2(-pen.nz, pen.nx);
     g.updateMatrixWorld(true);
-    dressShop(g, { X: 0.12, f: 1, y: 0, w, door: xc - spot.door, land: W * 0.98, y0: y1 - spot.y, top: top - spot.y }, spec.seed + Math.round(xc));
+    dressShop(g, { X: 0.12, f: 1, y: 0, w, door: xc - spot.door, x0: spot.x0 - xc, x1: spot.x1 - xc, y0: y1 - spot.y }, spec.seed + Math.round(xc));
     addStatic(g);
     for (const k of w > 5 ? [-0.25, 0.25] : [0]) addLamp(pen.world(xc + k * w, spot.y + 1.9, 1.3), 0xffbe68, 1.1, 6.5, true);
   }

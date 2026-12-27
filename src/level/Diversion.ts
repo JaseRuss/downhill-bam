@@ -8,6 +8,7 @@ import { HUB, HUB_PLOT, HUB_WALL } from '../city/Hub';
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { dry, dryOf } from '../season/Winter';
+import { stall, Wares } from '../props/Stall';
 import { floodlight } from '../season/Flood';
 import { addLamp } from '../season/Lamps';
 import { beam, dressTram, litBoat, wheelLights } from '../season/Rides';
@@ -37,7 +38,7 @@ import { balmoral } from '../city/Balmoral';
 import type { City } from '../city/Mesher';
 import { staticBox } from './Buildings';
 import * as SP from './SetPieces';
-import { bx, cyl, once, crenellate, stall, staticRamp, kicker, pitch, hoist } from './SetPieces';
+import { bx, cyl, once, crenellate, staticRamp, kicker, pitch, hoist } from './SetPieces';
 import { barrier, bench, bollard, lampPost, cone as coneProp, scaffold, yawQ } from '../props/Props';
 import type { Part } from '../destruction/Destruction';
 import { TOUR as RM_TOUR, TourInfo, Level, tourStops } from './RoyalMile';
@@ -639,12 +640,12 @@ function tram() {
 function christmasMarket() {
   const mA = MARKS.princes + 268; // on the garden pavement, just past the galleries
   if (!on(mA)) return;
-  const kinds: ['fudge' | 'scarf' | 'haggis', string, [string, string]][] = [
-    ['fudge', 'GLÜHWEIN', ['#8e1c1c', '#f4ecd8']],
-    ['scarf', 'WOOLLY HATS', ['#1d5c3a', '#f4ecd8']],
+  const kinds: [Wares, string, [string, string]][] = [
+    ['wine', 'GLÜHWEIN', ['#8e1c1c', '#f4ecd8']],
+    ['hat', 'WOOLLY HATS', ['#1d5c3a', '#f4ecd8']],
     ['haggis', 'HAGGIS BRATWURST', ['#c4161c', '#f2c14e']],
-    ['fudge', 'CHURROS', ['#f2c14e', '#8e1c1c']],
-    ['scarf', 'BAUBLES', ['#1b4f9c', '#f4ecd8']],
+    ['churro', 'CHURROS', ['#f2c14e', '#8e1c1c']],
+    ['bauble', 'BAUBLES', ['#1b4f9c', '#f4ecd8']],
   ];
   kinds.forEach(([k, name, stripe], i) => {
     const s = mA + i * 6.3;
@@ -825,7 +826,7 @@ function derby() {
  * face goes black if it's near one of the icosahedron's twelve corners), stitched with dark seams.
  */
 function footballModel(big: boolean) {
-  return model(`football|${big}`, () => {
+  return model(`football|${big}`, () => dry(() => {
     const r = big ? 1.0 : 0.16;
     const geo = new THREE.IcosahedronGeometry(r, big ? 4 : 3).toNonIndexed();
     const pos = geo.getAttribute('position');
@@ -860,7 +861,7 @@ function footballModel(big: boolean) {
     p.add(mk(black), color(0x121212, 0.45));
     p.add(mk(white), color(0xf4f4f0, 0.4));
     return p.build();
-  });
+  }));
 }
 
 /** A football (or a fan zone's giant inflatable one): light and bouncy, it flies. */
@@ -958,7 +959,7 @@ function matchDay() {
   // after the final whistle: the polis, the pie stalls, a slalom of cones to the Foot of the Walk
   policeCar(sD + 32, -(edgeL(sD + 32) - 1.6), 0.1);
   stall(sD + 60, -(edgeL(sD + 60) - 2.4), 'scarf', 'HALF & HALF SCARVES £10', ['#7a1f3d', '#0b6b3a']);
-  stall(sD + 72, edgeR(sD + 72) - 2.4, 'haggis', 'PIES & BOVRIL', ['#c4161c', '#f4ecd8']);
+  stall(sD + 72, edgeR(sD + 72) - 2.4, 'pie', 'PIES & BOVRIL', ['#c4161c', '#f4ecd8']);
   for (let s = sD + 40, k = 0; s < sEnd - 20 && on(s); s += 3.6, k++) coneProp(s, (k % 2 ? 1 : -1) * 1.6);
   for (let k = 0; k < 6; k++) football(sD + 90 + r() * 10, (r() - 0.5) * 8);
   // and one for the highlights reel, just before the statue

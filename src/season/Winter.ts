@@ -98,6 +98,20 @@ ${HAZE_GLSL}
 #endif
 #ifdef WIN_GROUND
   varying vec3 vWinGlow;
+  /** One shoe to a stride, heel and sole, going one way or the other. */
+  float footprint(vec2 p, float seed, float keen) {
+    vec2 c = vec2(0.46, 0.74), id = floor(p / c), q = p - (id + 0.5) * c;
+    float a = fract(sin(dot(id, vec2(127.1, 311.7)) + seed) * 43758.5453), b = fract(a * 57.31), e = fract(a * 911.7);
+    if (e > keen * 0.92) return 0.0;
+    q -= (vec2(a, b) - 0.5) * vec2(0.24, 0.40);
+    float t = (b - 0.5) * 0.9, cs = cos(t), sn = sin(t);
+    q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+    if (a > 0.5) q.y = -q.y;
+    q.x -= 0.012 * sin(q.y * 14.0) * (e > 0.45 ? 1.0 : -1.0);
+    float w = 0.031 + 0.015 * smoothstep(-0.03, 0.06, q.y), d = length(vec2(q.x / w, max(0.0, abs(q.y) - 0.098) / 0.042));
+    float instep = (q.y + 0.032) / 0.024;
+    return (1.0 - smoothstep(0.6, 1.15, d)) * (1.0 - 0.45 * exp(-instep * instep));
+  }
 #endif
 `;
 
@@ -138,34 +152,63 @@ float winSnow = 0.0;
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     // the joints between the setts hold snow after the tops have worn clear
     float joint = 1.0 - smoothstep(0.035, 0.12, lum);
+    float dirt, bank = 0.0; // how grubby it is, and how much of it is heaped up
     #ifdef WIN_ROAD
-      float x = ru.x + (texture2D(uWinNoise, vec2(0.37, ru.y * 0.013)).r - 0.5) * 1.3;
-      // two wheels in each lane
-      float lane = vRoad.w * 0.5;
-      float t = abs(abs(abs(x) - lane) - 0.86);
-      float track = 1.0 - smoothstep(0.15, 0.85, t + (nB.r - 0.5) * 0.4);
+      // whatever's driven on is drawn out along the road
+      vec4 nS = texture2D(uWinNoise, vec2(ru.x * 0.83, ru.y * 0.041));
+      vec2 way = texture2D(uWinNoise, vec2(0.37, ru.y * 0.011)).rb - 0.5;
       float broad = texture2D(uWinNoise, wq.yx * 0.0217 + 0.3).r;
-      cover = mix(0.70, 0.2, track) + (nz - 0.5) * 0.62 + (broad - 0.5) * 0.5 + joint * 0.3;
-      cover = mix(cover, 1.0, smoothstep(-1.05, -0.25, ek + (nB.r - 0.5) * 0.5));
+      // two ruts in each lane, not everyone keeping quite to the same ones
+      float lane = vRoad.w * 0.5;
+      float t1 = abs(abs(abs(ru.x + way.x * 0.7) - lane) - 0.82), t2 = abs(abs(abs(ru.x - way.y * 1.1 + 0.12) - lane) - 0.74);
+      float rut = 1.0 - smoothstep(0.12, 0.46, t1 + (nS.r - 0.5) * 0.22 + (nB.r - 0.5) * 0.10);
+      rut = max(rut, 0.75 * (1.0 - smoothstep(0.06, 0.34, t2 + (nS.r - 0.5) * 0.26 + (nB.r - 0.5) * 0.10)));
+      // thin where it's been scattered between them, thicker down the crown of the road
+      cover = 0.50 + 0.22 * (1.0 - smoothstep(0.2, 0.9, abs(ru.x + way.x * 0.6))) + (broad - 0.5) * 0.55 + (nS.r - 0.5) * 0.42 + (nz - 0.5) * 0.42;
+      cover = mix(cover, 0.02 + (nS.r - 0.5) * 0.3 + (broad - 0.5) * 0.2, rut) + joint * 0.22;
+      // and what the plough put by the kerb
+      float in0 = ek + (nA.r - 0.5) * 0.55 + (nB.r - 0.5) * 0.22;
+      bank = smoothstep(-1.15, -0.62, in0);
+      cover = mix(cover, 1.25, bank);
+      dirt = 0.62 - 0.42 * bank + 0.35 * (nS.r - 0.5) + 0.4 * smoothstep(-0.5, -1.0, in0) * bank;
     #else
       // pavements: a trodden path down the middle, deeper at the kerb and against the walls
       float mid = (ek - vRoad.w) * 0.5; // how far this is from halfway between the kerb and the wall
-      float path = 1.0 - smoothstep(0.25, 1.15 + 0.3 * max(0.0, ek + vRoad.w - 3.0), abs(mid) + (nA.r - 0.5) * 0.9);
-      cover = mix(0.98, 0.42, path) + (nz - 0.5) * 0.7 + joint * 0.2;
+      float wide = 0.45 + 0.42 * max(0.0, ek + vRoad.w - 2.2), off = abs(mid) + (nA.r - 0.5) * 0.7 + (nB.r - 0.5) * 0.2;
+      float path = 1.0 - smoothstep(wide * 0.45, wide + 0.55, off);
+      cover = mix(1.12, 0.56, path) + (nz - 0.5) * 0.46 + joint * 0.16;
+      dirt = 0.42 * path;
+      // footprints: all through each other on the path, one by one at the sides
+      float fw = max(fwidth(ru.x), fwidth(ru.y)), clear = 1.0 - smoothstep(0.018, 0.05, fw);
+      if (clear > 0.0) {
+        float keen = 1.0 - smoothstep(wide * 0.7 + 0.2, wide + 1.3, abs(mid));
+        float pr = max(footprint(ru, 0.0, keen), max(footprint(ru + vec2(0.19, 0.37), 7.0, keen), footprint(ru * vec2(1.0, -1.0) + vec2(0.31, 0.13), 13.0, keen))) * clear;
+        cover -= pr * mix(0.26, 0.38, path);
+        dirt += pr * 0.3;
+      }
     #endif
     // craters are dug through it
     cover *= smoothstep(0.42, 0.62, vColor.r);
     #ifdef WIN_ROAD
       cover *= 1.0 - min(1.0, gBare);
     #endif
-    winSnow = smoothstep(0.40, 0.82, cover);
-    // what isn't snow is wet: darker, and shiny enough to catch the lamps
-    float wet = 1.0 - winSnow;
-    diffuseColor.rgb *= mix(1.0, 0.8, wet);
+    winSnow = smoothstep(0.36, 0.60, cover);
+    // what isn't snow is wet: darker, and shiny enough to catch the lamps. Between the two, slush
+    float wet = 1.0 - winSnow, slush = smoothstep(0.14, 0.40, cover) * wet;
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.72, wet), vec3(0.235, 0.235, 0.245), slush * 0.62);
     #ifdef STANDARD
-      roughnessFactor = mix(roughnessFactor, 0.34 + nB.r * 0.22, wet * WIN_WET);
+      roughnessFactor = mix(roughnessFactor, 0.30 + nB.r * 0.22, wet * WIN_WET);
     #endif
-    vec3 snowCol = mix(vec3(0.60, 0.61, 0.64), vec3(0.84, 0.885, 0.95), smoothstep(0.35, 1.0, cover));
+    vec3 snowCol = mix(vec3(0.84, 0.885, 0.95), vec3(0.47, 0.465, 0.475), clamp(dirt, 0.0, 1.0) * (1.0 - 0.55 * smoothstep(0.6, 1.1, cover)));
+    // how deep it lies, for the light to pick out: lumps, the lip of a rut, the bank by the kerb
+    float deep = 0.022 * smoothstep(0.30, 0.95, cover) + bank * (0.05 + 0.035 * nB.r) + 0.012 * nB.r * winSnow;
+    float seen = 1.0 - smoothstep(0.03, 0.16, fwidth(wq.x) + fwidth(wq.y));
+    if (seen > 0.0) {
+      vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, nonPerturbedNormal), r2 = cross(nonPerturbedNormal, px);
+      float det = dot(px, r1);
+      vec3 tilt = sign(det) * (dFdx(deep) * r1 + dFdy(deep) * r2);
+      normal = normalize(normal - clamp(tilt / max(abs(det), 1e-7), -1.2, 1.2) * seen * smoothstep(0.1, 0.4, cover));
+    }
   #else
     vec3 on = normalize(vWinN);
     #ifdef DOUBLE_SIDED
@@ -193,19 +236,23 @@ float winSnow = 0.0;
     vec3 snowCol = vec3(0.84, 0.885, 0.95);
   #endif
   vec3 lumpy = nonPerturbedNormal - (viewMatrix * vec4(nA.g - 0.5, 0.0, nA.b - 0.5, 0.0)).xyz * 0.7 - (viewMatrix * vec4(nB.g - 0.5, 0.0, nB.b - 0.5, 0.0)).xyz * 0.5;
-  normal = normalize(mix(normal, lumpy, winSnow));
+  #ifdef WIN_GROUND
+    normal = normalize(mix(normal, normal + (lumpy - nonPerturbedNormal) * 0.45, winSnow));
+  #else
+    normal = normalize(mix(normal, lumpy, winSnow));
+  #endif
   diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, winSnow);
   #ifdef STANDARD
     roughnessFactor = mix(roughnessFactor, 0.86, winSnow);
     metalnessFactor *= 1.0 - winSnow;
   #endif
   #ifdef WIN_FINE
-    // glints: single grains that catch the light as you move past
+    // glints: single grains that catch the light as you move past, one here and there
     float wd = length(vViewPosition);
-    if (wd < 16.0) {
-      float g = texelFetch(uWinNoise, ivec2(mod(floor(wq * 70.0), 256.0)), 0).a;
+    if (wd < 11.0) {
+      float g = texelFetch(uWinNoise, ivec2(mod(floor(wq * 130.0), 256.0)), 0).a, flat_ = inverseTransformDirection(nonPerturbedNormal, viewMatrix).y;
       float tw = fract(g * 37.0 + dot(normalize(vViewPosition), vec3(5.1, 3.7, 4.3)) * 2.2);
-      totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * step(0.8, g) * pow(tw, 22.0) * winSnow * (1.0 - wd / 16.0) * 1.1;
+      totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * step(0.972, g) * pow(tw, 14.0) * winSnow * winSnow * (1.0 - wd / 11.0) * smoothstep(0.55, 0.9, flat_) * 0.8;
     }
   #endif
 }

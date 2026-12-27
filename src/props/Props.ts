@@ -6,6 +6,7 @@ import { ball, cyl, lathe, loft, model, Parts, pipe, q, rbox } from '../art/Mode
 import { theta, toWorld, toWorldAbs } from '../world/Road';
 import type { Part, PartOpts } from '../destruction/Destruction';
 import { XMAS } from '../season/Season';
+import { dry } from '../season/Winter';
 import { addLamp, lampOut } from '../season/Lamps';
 import { lampDressing } from '../season/Decor';
 
@@ -143,7 +144,7 @@ export function barrelModel() {
 
 /** A haggis: plump, tied off at both ends. */
 export function haggisModel() {
-  return model('haggis', () => {
+  return model('haggis', () => dry(() => {
     const p = new Parts();
     const skin = color(0x6b3b22, 0.7);
     p.add(loft([{ t: -0.17, w: 0.025 }, { t: -0.13, w: 0.08, d: 0.07 }, { t: -0.04, w: 0.125, d: 0.11 }, { t: 0.06, w: 0.12, d: 0.108 }, { t: 0.14, w: 0.07, d: 0.065 }, { t: 0.175, w: 0.025 }], { axis: 'x', seg: q(12, 6), sub: 1, cap: 'round', dome: 0.01 }), skin);
@@ -152,7 +153,7 @@ export function haggisModel() {
       p.add(cyl(0.012, 0.012, 0.012, 6, true), color(0xe9e2cf, 0.8), [x * 0.93, 0, 0], [0, 0, Math.PI / 2]);
     }
     return p.build();
-  });
+  }));
 }
 
 // ------------------------------------------------------------------ on the street

@@ -20,7 +20,6 @@ import { treeModel } from './season/Decor';
 import * as LM from './art/Landmarks';
 import * as LM2 from './art/Landmarks2';
 import { M } from './art/Materials';
-import * as B from './level/Buildings';
 import { XMAS } from './season/Season';
 import { dry } from './season/Winter';
 import { lightUp } from './season/Bling';
@@ -262,23 +261,6 @@ const MODELS: Record<string, () => void> = {
     big(12);
     put(LM2.rossFountainModel());
   },
-  tenements: () => {
-    big(40);
-    // a run of lands down the right-hand side of the Royal Mile, turned to face the camera
-    const g = new THREE.Group();
-    let s = 200;
-    [[11, 19], [8, 15], [13, 22], [9, 14], [12, 24], [10, 17]].forEach(([w, h], i) => {
-      g.add(B.tenement(s, w, 1, h, 100 + i * 7));
-      s += w;
-    });
-    const c = Road.toWorld(230, 12, 0);
-    g.position.set(-c.x, -Road.baseH(230), -c.z);
-    const turn = new THREE.Group();
-    turn.add(g);
-    turn.rotation.y = -Road.theta(230);
-    stage.add(turn);
-  },
-
   props: () => {
     row(1.5, 9);
     const v = new THREE.Vector3();
