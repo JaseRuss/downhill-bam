@@ -53,13 +53,59 @@ function star() {
   return starTex;
 }
 
+/** A pigeon's feather: a pale quill, close grey barbs with a split or two in them, darker at the tip, down at the root. */
+let featherTex: THREE.Texture | null = null;
+function feather() {
+  if (featherTex) return featherTex;
+  const c = canvas(64, 192), g = c.getContext('2d')!;
+  const edge = (t: number) => 23 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.95)) ** 0.7, bend = (t: number) => 32 + 5 * Math.sin(t * 2.4);
+  for (let i = 0; i < 230; i++) {
+    const t = i / 230, y = 8 + t * 150, w = edge(t), split = Math.abs(t - 0.36) < 0.012 || Math.abs(t - 0.62) < 0.01;
+    for (const q of [-1, 1]) {
+      const l = w * (q < 0 ? 0.72 : 1) * (0.94 + 0.06 * Math.sin(i * 2.1 + q)) * (split && q > 0 ? 0.35 : 1), k = 150 + 70 * t + 14 * Math.sin(i * 1.7) - (t < 0.17 ? 70 : 0);
+      g.strokeStyle = `rgba(${k},${k + 3},${k + 8},${t > 0.86 ? 0.35 : 0.95})`;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(bend(t), y + 9);
+      g.quadraticCurveTo(bend(t) + q * l * 0.6, y + 4, bend(t) + q * l, y - 6);
+      g.stroke();
+    }
+  }
+  g.strokeStyle = '#e9e2d2';
+  g.lineWidth = 2.2;
+  g.beginPath();
+  for (let i = 0; i <= 20; i++) g.lineTo(bend(i / 20), 10 + (i / 20) * 178);
+  g.stroke();
+  featherTex = new THREE.CanvasTexture(c);
+  featherTex.colorSpace = THREE.SRGBColorSpace;
+  featherTex.anisotropy = 4;
+  return featherTex;
+}
+
 const GRIT = new THREE.Color(0x9a8f80);
+
+/** Splinters of glass, each a different broken shape. */
+const splinter = (k: number) => {
+  const pts: number[] = [], n = 3 + (k % 3), g = new THREE.BufferGeometry();
+  const at = (i: number) => { const a = (i / n) * Math.PI * 2 + 0.5 * Math.sin(k * 3.1 + i * 2.3), r = 0.03 + 0.045 * Math.abs(Math.sin(k * 1.7 + i * 4.1)); return [Math.cos(a) * r * 1.5, Math.sin(a) * r, 0]; };
+  for (let i = 1; i < n - 1; i++) pts.push(...at(0), ...at(i), ...at(i + 1));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.computeVertexNormals();
+  return g;
+};
+/** A feather's blade, curling a little along its length and across it. */
+const plume = () => {
+  const g = new THREE.PlaneGeometry(0.055, 0.165, 2, 5), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.022 * Math.cos((p.getY(i) / 0.165) * 3) - 5 * p.getX(i) ** 2);
+  g.computeVertexNormals();
+  return g;
+};
 
 /** Lightweight particles: dust puffs, glass glints, feathers, whisky, dizzy stars. */
 export class Fx {
   list: Particle[] = [];
-  private shardGeo = new THREE.PlaneGeometry(0.12, 0.08);
-  private featherGeo = new THREE.PlaneGeometry(0.09, 0.22);
+  private shards = [0, 1, 2, 3, 4, 5].map(splinter);
+  private featherGeo = plume();
   private dropGeo = new THREE.SphereGeometry(0.05, 6, 4);
 
   constructor(private scene: THREE.Scene) {}
@@ -99,9 +145,10 @@ export class Fx {
 
   sparkle(pos: THREE.Vector3, n = 14) {
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+      // it's the sky and the lights in them that make them glitter
+      const mat = new THREE.MeshStandardMaterial({ color: 0xaac4c8, roughness: 0.04, metalness: 0.75, envMapIntensity: 1.5, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
       mat.userData.own = true;
-      const m = new THREE.Mesh(this.shardGeo, mat);
+      const m = new THREE.Mesh(this.shards[i % 6], mat);
       m.position.copy(pos);
       m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
       this.add({
@@ -113,9 +160,11 @@ export class Fx {
 
   feathers(pos: THREE.Vector3, n = 12) {
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshLambertMaterial({ color: Math.random() < 0.5 ? 0xb8bcc4 : 0xeeeeee, side: THREE.DoubleSide, transparent: true });
+      const mat = new THREE.MeshLambertMaterial({ map: feather(), color: [0x8d929c, 0xf2f2f2, 0x5d6370][i % 3], side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
       mat.userData.own = true;
       const m = new THREE.Mesh(this.featherGeo, mat);
+      m.scale.setScalar(0.55 + Math.random() * 0.6);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       m.position.copy(pos);
       this.add({
         obj: m, vel: new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3),

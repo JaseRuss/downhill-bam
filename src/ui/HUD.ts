@@ -130,13 +130,14 @@ export class HUD {
       v.copy(p.pos);
       v.y += p.t * 1.2;
       v.project(this.camera);
-      if (v.z > 1) {
+      if (v.z > 1 || Math.abs(v.x) > 1.5) {
         p.el.style.display = 'none';
         continue;
       }
       p.el.style.display = '';
-      const x = (v.x * 0.5 + 0.5) * w;
-      let y = (-v.y * 0.5 + 0.5) * h;
+      // whole on the screen, whatever happened at the edge of it
+      const mx = Math.min(w / 2, p.w / 2 + 12), x = Math.min(w - mx, Math.max(mx, (v.x * 0.5 + 0.5) * w));
+      let y = Math.min(h * 0.82, Math.max(Math.min(h * 0.2, 130), (-v.y * 0.5 + 0.5) * h));
       // the newest goes where it happened, older ones shuffle up out of its way
       for (const [px, py, pw, ph] of put) if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < (ph + p.h) * 0.36) y = py - (ph + p.h) * 0.36;
       put.push([x, y, p.w, p.h]);
