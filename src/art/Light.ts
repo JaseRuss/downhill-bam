@@ -250,26 +250,31 @@ export class TownLight {
       }`);
     const raw = mk(gw, gh, THREE.RGBAFormat, false, 2);
     draw(gi, raw);
-    // smooth it, but don't let the light through walls
+    // smooth it, over open ground only; spots with a building on them take after the street outside, so a
+    // wall that runs across the grid doesn't come out in stripes
     const out = mk(gw, gh, THREE.RGBAFormat, true, 2);
-    draw(pass({ tA: { value: raw.textures[0] }, tB: { value: raw.textures[1] }, uPx: { value: new THREE.Vector2(1 / gw, 1 / gh) } }, /* glsl */ `
-      uniform sampler2D tA, tB; uniform vec2 uPx;
+    draw(pass({ tA: { value: raw.textures[0] }, tB: { value: raw.textures[1] }, tH: { value: all.texture }, uPx: { value: new THREE.Vector2(1 / gw, 1 / gh) } }, /* glsl */ `
+      uniform sampler2D tA, tB, tH; uniform vec2 uPx;
       layout(location = 0) out vec4 oA;
       layout(location = 1) out vec4 oB;
+      float shut(vec2 q, float g) {
+        float h = 0.0;
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) h = max(h, texture(tH, q + (vec2(float(x), float(y)) - 0.5) * 0.7 * uPx).r - g);
+        return smoothstep(2.0, 3.5, h);
+      }
       void main() {
-        vec4 a0 = texture(tA, vUv), a = a0, b0 = texture(tB, vUv), b = b0;
-        float n = 1.0;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-          if (x == 0 && y == 0) continue;
+        vec4 a0 = texture(tA, vUv), b0 = texture(tB, vUv), a = vec4(0.0), b = vec4(0.0);
+        float n = 0.0, in0 = shut(vUv, b0.a), k = mix(0.55, 0.22, in0);
+        for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
           vec2 q = vUv + vec2(float(x), float(y)) * uPx;
-          vec4 aa = texture(tA, q);
-          float w = exp(-abs(aa.x - a0.x) * 7.0) * 0.7;
+          vec4 aa = texture(tA, q), bb = texture(tB, q);
+          float w = exp(-float(x * x + y * y) * k) * (1.0 - 0.9995 * shut(q, bb.a));
           a += aa * w;
-          b += texture(tB, q) * w;
+          b += bb * w;
           n += w;
         }
         oA = a / n;
-        oB = vec4(b.rgb / n, b0.a);
+        oB = vec4(b.rgb / n, mix(b0.a, b.a / n, in0));
       }`), out);
 
     lightUniforms.uGiA.value = out.textures[0];

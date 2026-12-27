@@ -49,8 +49,13 @@ export class Post {
 
   private corner = pass({ tD: tex(), uInv: { value: new THREE.Matrix4() }, uProj: v2(), uPx: v2(), uNF: v2() }, /* glsl */ `
     uniform sampler2D tD; uniform mat4 uInv; uniform vec2 uProj, uPx, uNF;
-    float zAt(vec2 uv) { float d = texture(tD, uv).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
-    vec3 at(vec2 uv) { float z = zAt(uv); return vec3((uv * 2.0 - 1.0) * uProj * z, -z); }
+    // a pixel of this half-size picture has its middle right on the edge between two of the depth's: settle on
+    // one of them, or rounding will, differently every few columns, and leave pale stripes down the screen
+    vec3 at(vec2 uv) {
+      ivec2 n = textureSize(tD, 0), i = clamp(ivec2(floor(uv * vec2(n) + 0.02)), ivec2(0), n - 1);
+      float d = texelFetch(tD, i, 0).r, z = uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x));
+      return vec3(((vec2(i) + 0.5) / vec2(n) * 2.0 - 1.0) * uProj * z, -z);
+    }
     void main() {
       vec3 p = at(vUv);
       float far = -p.z;
