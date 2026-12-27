@@ -4,7 +4,7 @@ import { aim, ball, cyl, extrude, lathe, loft, model, Parts, pipe, q, rbox, toru
 import { QUALITY } from '../core/Platform';
 import { rng } from '../art/Textures';
 import { Bulb, bulbPoints, WARM } from './Bulbs';
-import { spruce, spruceLights, TreeOpts } from './Fir';
+import { greenery, needleMat, spruce, spruceLights, TreeOpts } from './Fir';
 
 /**
  * Christmas decorations, as models. Plain ones are cached and cloned like every other prop; their
@@ -15,47 +15,12 @@ const HALF = Math.PI / 2;
 const PINE = 0x1f5a34, PINE_LO = 0x123a22, PINE_HI = 0x3a7a48, BERRY = 0xc4161c, GILT = 0xe2b23c;
 
 // ------------------------------------------------------------------ greenery
-/** Wee three-sided spikes set along a path, for tinsel, garlands and wreaths. */
-function needles(path: THREE.Vector3[], r: number, gap: number, around: number, len: number, seed: number) {
-  const rnd = rng(seed);
-  const pos: number[] = [];
-  const t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3();
-  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  let carry = 0;
-  for (let i = 0; i < path.length - 1; i++) {
-    t.subVectors(path[i + 1], path[i]);
-    const L = t.length();
-    if (L < 1e-5) continue;
-    t.divideScalar(L);
-    a.set(Math.abs(t.y) > 0.9 ? 1 : 0, Math.abs(t.y) > 0.9 ? 0 : 1, 0).cross(t).normalize();
-    b.crossVectors(t, a);
-    for (let s = carry; s < L; s += gap) {
-      carry = s + gap - L;
-      const off = rnd() * 6.28;
-      for (let k = 0; k < around; k++) {
-        const an = off + ((k + rnd() * 0.5) / around) * Math.PI * 2;
-        d.copy(a).multiplyScalar(Math.cos(an)).addScaledVector(b, Math.sin(an));
-        p.copy(path[i]).addScaledVector(t, s).addScaledVector(d, r * 0.4);
-        const side = v[0].crossVectors(d, t), w = len * 0.3;
-        const tip = v[3].copy(p).addScaledVector(d, len * (0.75 + rnd() * 0.5)).addScaledVector(t, (rnd() - 0.3) * len * 1.1);
-        const A = p.clone().addScaledVector(side, w), B = p.clone().addScaledVector(side, -w), C = p.clone().addScaledVector(t, w);
-        for (const tri of [[A, B, tip], [B, C, tip], [C, A, tip]]) for (const q3 of tri) pos.push(q3.x, q3.y, q3.z);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
 /** A rope of evergreen along a path. Adds itself to `p`. */
 export function garland(p: Parts, path: V3[], r = 0.09, seed = 1) {
   const pts = path.map((v) => new THREE.Vector3(...v));
   p.add(pipe(pts, r * 0.62, { seg: FINE ? 5 : 4 }), color(PINE_LO, 0.95));
   if (!FINE) return;
-  p.add(needles(pts, r, 0.11, 4, r * 1.3, seed), color(PINE, 0.95));
-  p.add(needles(pts, r, 0.24, 3, r * 1.4, seed + 9), color(PINE_HI, 0.95));
+  p.add(greenery(pts, r, seed), needleMat(true));
 }
 
 /** A swag: hangs from `a` to `b`, `dip` lower in the middle. */
@@ -257,7 +222,7 @@ export function lampDressing(kind: number, side: number) {
       path.push([Math.cos(a) * 0.085, -1.7 + t * 2.7, Math.sin(a) * 0.085]);
     }
     p.add(pipe(path, 0.028, { seg: 4 }), color(PINE_LO, 0.95));
-    if (FINE) p.add(needles(path.map((v) => new THREE.Vector3(...v)), 0.03, 0.07, 4, 0.06, 3), color(PINE, 0.95));
+    if (FINE) p.add(greenery(path.map((v) => new THREE.Vector3(...v)), 0.05, 3), needleMat(true));
     // the bracket the motif hangs from
     p.add(pipe([[0, 1.55, 0], [0.75, 1.9, 0]], 0.018, { seg: 4 }), color(0x1d2226, 0.5, 0.6));
     return p.build();

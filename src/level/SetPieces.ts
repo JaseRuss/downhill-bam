@@ -635,9 +635,9 @@ function stall(s: number, u: number, kind: 'haggis' | 'scarf' | 'fudge', title: 
   const sg = new THREE.Group();
   const sm = mapMat(signTex([title], '#14284a', '#f2c14e', 256, 64));
   const board = F.shopBoard(1.6, 0.4, sm);
-  board.rotation.y = u > 0 ? -Math.PI / 2 : Math.PI / 2;
+  board.rotation.y = u > 0 ? Math.PI / 2 : -Math.PI / 2;
   sg.add(board);
-  G.destruction.add(off(u > 0 ? 0.88 : -0.88, 2.0, 0), qy, [0.02, 0.2, 0.8], { visual: sg, density: 100, release: 20, supports: [canopy], sound: 'wood' });
+  G.destruction.add(off(u > 0 ? -0.88 : 0.88, 2.0, 0), qy, [0.02, 0.2, 0.8], { visual: sg, density: 100, release: 20, supports: [canopy], sound: 'wood' });
   const goods: Part[] = [];
   for (let i = 0; i < 6; i++) {
     const p = off((Math.random() - 0.5) * 0.8, 1.06, -0.6 + i * 0.24);
@@ -856,7 +856,7 @@ export function holyrood() {
   fl.position.copy(toWorld(FINISH_S, 0, 0.03));
   add(fl);
   const bg = roadGroup(FINISH_S, 0, 0);
-  bg.add(F.gantryModel(-7.2, 7.2, 6.35, signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), { by: 5.4, bw: 13.6, bh: 1.28 }));
+  bg.add(F.gantryModel(-7.2, 7.2, 8.0, signTex(['FINISH · PALACE OF HOLYROODHOUSE · PLEASE WIPE YOUR FEET'], '#c4161c', '#fff', 1024, 96), { by: 7.05, bw: 13.6, bh: 1.28 }));
   add(bg);
 
   // fountain in the forecourt

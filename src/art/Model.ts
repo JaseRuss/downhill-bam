@@ -450,12 +450,13 @@ export function aim(pos: V3, dir: V3, scale: number | V3 = 1) {
 }
 
 /** Only the attributes a merge needs, indexed, in the model's own space. */
-export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4) {
+export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4, coloured = false) {
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'shade']) {
     const a = geo.getAttribute(name);
     if (a) g.setAttribute(name, a.clone());
   }
+  if (coloured && geo.getAttribute('color')) g.setAttribute('color', geo.getAttribute('color').clone());
   const n = g.getAttribute('position').count;
   g.setIndex(geo.index ? geo.index.clone() : Array.from({ length: n }, (_, i) => i));
   if (!g.getAttribute('normal')) g.computeVertexNormals();
@@ -499,14 +500,14 @@ export class Parts {
   /** Add a piece. Rotation is XYZ Euler; a negative scale mirrors it. */
   add(geo: THREE.BufferGeometry, mat: THREE.Material, pos?: Place, rot?: V3 | null, scale?: number | V3 | null, shade = 1) {
     if (mat.userData.grain) { const q = typeof scale === 'number' ? [scale, scale, scale] : scale ?? [1, 1, 1]; geo = grained(geo, q[0], q[1], q[2]); }
-    this.items.push({ geo: placed(geo, matrix(pos, rot, scale)), mat, shade });
+    this.items.push({ geo: placed(geo, matrix(pos, rot, scale), !!mat.userData.vc), mat, shade });
     return this;
   }
 
   /** Add another assembly, moved into place. */
   sub(other: Parts, pos?: Place, rot?: V3 | null, scale?: number | V3 | null) {
     const m = matrix(pos, rot, scale).clone();
-    for (const it of other.items) this.items.push({ geo: placed(it.geo, m), mat: it.mat, shade: it.shade });
+    for (const it of other.items) this.items.push({ geo: placed(it.geo, m, !!it.mat.userData.vc), mat: it.mat, shade: it.shade });
     return this;
   }
 

@@ -175,7 +175,7 @@ export function land(city: City, spec: LandSpec): LandInfo {
     } else if (e.side === 'plain') {
       // a gable nobody has built against: harled or bare, with a window or two
       const yb = Math.min(e.ground(0), e.ground(w)) - 0.6;
-      upper(p, { ...k, wall: k.wall.m === 'ashlar' ? k.low : k.wall }, st, w, { ...lv, yf }, { code, seed: seed * 11 + i, winH: Math.min(winH, 1.5), winW: 0.9, y0: yb, blind: 0.55, bays: Math.max(1, Math.round(w / 3.4)), shade: 0.95 });
+      upper(p, { ...k, wall: k.wall.m === 'ashlar' ? k.low : k.wall }, st, w, { ...lv, yf }, { code, seed: seed * 11 + i, winH: Math.min(winH, 1.5), winW: 0.9, y0: yb, blind: 0.3, bays: Math.max(1, Math.round(w / 3.4)), shade: 0.95 });
     } else {
       const yb = Math.min(e.ground(0), e.ground(w), e.next ?? Infinity) - 1;
       p.front(k.low, 0, w, yb, lv.top, 0, [0.7, 0.7, 0.9, 0.9]);

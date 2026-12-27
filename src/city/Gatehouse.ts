@@ -116,9 +116,9 @@ export function gatehouse(city: City, s: number) {
     city.small(() => { for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) q.box(P('#15130f'), 0.12 + i * 0.32, 0.2 + i * 0.32, g + 0.3 + j * 0.42, g + 0.38 + j * 0.42, 0.05, 0.08, F | LF | RT | TP); });
   }
   // over the arch: motto, and a framed panel with the arms between two wee windows
-  p.box(P('#1d2f4d'), -1.5, 1.5, g + 5.06, g + 5.34, zp, zp + 0.08, F | LF | RT | TP | UN);
-  board(p, -1.5, 1.5, g + 5.06, g + 5.34, zp + 0.082, P('#1d2f4d').t, INK.gold, 'NEMO ME IMPUNE LACESSIT', 'serif', 0.62, 0.92);
-  const pa = g + 5.55, pb = g + 7.25, pw = 1.95;
+  p.box(P('#1d2f4d'), -1.62, 1.62, g + 5.3, g + 5.62, zp, zp + 0.14, F | LF | RT | TP | UN);
+  board(p, -1.62, 1.62, g + 5.3, g + 5.62, zp + 0.142, P('#1d2f4d').t, INK.gold, 'NEMO ME IMPUNE LACESSIT', 'serif', 0.62, 0.92);
+  const pa = g + 5.72, pb = g + 7.3, pw = 1.95;
   p.front(RUB, -C, -pw, g + 5.05, H + g, zp, 1);
   p.front(RUB, pw, C, g + 5.05, H + g, zp, 1);
   p.front(RUB, -pw, pw, g + 5.05, pa, zp, 1);

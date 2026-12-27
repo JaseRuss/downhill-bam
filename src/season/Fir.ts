@@ -115,9 +115,49 @@ function needleGeo(h: number, seed: number, trunk: number) {
   return g;
 }
 
+/** A rope of the same stuff along a path, `r` thick: sprigs laid along it, splaying out all round. */
+export function greenery(path: THREE.Vector3[], r: number, seed: number) {
+  const rnd = rng(seed * 13 + 5), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], gap = r * 0.62, S = r * 3.1;
+  const V = () => new THREE.Vector3(), t = V(), a = V(), b = V(), d = V(), f = V(), x = V(), p = V(), o = V();
+  let carry = 0, turn = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    t.subVectors(path[i + 1], path[i]);
+    const L = t.length();
+    if (L < 1e-5) continue;
+    t.divideScalar(L);
+    a.set(0, Math.abs(t.y) > 0.9 ? 0 : 1, Math.abs(t.y) > 0.9 ? 1 : 0).cross(t).normalize();
+    b.crossVectors(t, a);
+    let s = carry;
+    for (; s < L; s += gap) for (let k = 0; k < 3; k++) {
+      const an = (turn += 2.4 + rnd() * 0.5), z = S * (0.8 + rnd() * 0.4), tone = rnd(), roll = (rnd() - 0.5) * 1.6;
+      o.copy(a).multiplyScalar(Math.cos(an)).addScaledVector(b, Math.sin(an));
+      d.copy(t).multiplyScalar(0.8).addScaledVector(o, 0.42 + rnd() * 0.4).normalize();
+      x.crossVectors(d, o).normalize();
+      f.crossVectors(x, d).normalize();
+      x.multiplyScalar(Math.cos(roll)).addScaledVector(f, Math.sin(roll)).normalize();
+      p.copy(path[i]).addScaledVector(t, s).addScaledVector(d, -z * 0.3);
+      const corner = (u: number, v: number) => {
+        pos.push(p.x + d.x * v * z + x.x * (u - 0.455) * z * 0.9, p.y + d.y * v * z + x.y * (u - 0.455) * z * 0.9, p.z + d.z * v * z + x.z * (u - 0.455) * z * 0.9);
+        nor.push(o.x, o.y + 0.35, o.z);
+        uv.push(u * 0.48 + 0.01, 0.5 + (1 - v) * 0.48 + 0.01);
+        const l = (0.42 + 0.58 * v) * (0.8 + 0.2 * o.y);
+        col.push(l * (0.9 + tone * 0.2), l, l * (1.05 - tone * 0.25));
+      };
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) corner(u, v);
+    }
+    carry = s - L;
+  }
+  const g = new THREE.BufferGeometry(), at = (n: number[], k: number) => new THREE.Float32BufferAttribute(n, k);
+  g.setAttribute('position', at(pos, 3));
+  g.setAttribute('normal', at(nor, 3));
+  g.setAttribute('uv', at(uv, 2));
+  g.setAttribute('color', at(col, 3));
+  return g;
+}
+
 const mats: (THREE.MeshStandardMaterial | undefined)[] = [];
 /** Needles. `lit`: the wee bulbs wound through them light them up from close by. */
-function needleMat(lit: boolean) {
+export function needleMat(lit: boolean) {
   const had = mats[+lit];
   if (had) return had;
   const m = new THREE.MeshStandardMaterial({ map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true, alphaToCoverage: !PLATFORM.mobile });

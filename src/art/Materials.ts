@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { barrelTex, graniteTex, tartanTex, TARTANS, stripeTex, jumperTex, withRelief } from './Textures';
+import { barrelTex, tartanTex, TARTANS, stripeTex, jumperTex, withRelief } from './Textures';
 import { isDry } from '../season/Winter';
 import { surfaceMat, SurfaceName, SurfaceOpts } from './Surfaces';
 import { skyReflection } from './Sky';
@@ -87,8 +87,8 @@ export const M = {
   planks: () => m('planks', () => timber('#9b8b74')),
   barrel: () => m('barrel', () => new THREE.MeshStandardMaterial({ map: barrelTex(), roughness: 0.7 })),
   barrelEnd: () => m('barrelEnd', () => new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 })),
-  /** Dressed granite in any colour: plinths, copes, old wall stones. */
-  granite: (hex: number) => m(`granite${hex}`, () => withRelief(new THREE.MeshStandardMaterial({ map: graniteTex(), color: hex, roughness: 0.82 }), 0.7)),
+  /** Dressed stone in any colour: plinths, copes, old wall stones. */
+  granite: (hex: number) => m(`granite${hex}`, () => surfaceMat('dressed', { uv: 1.2, tint: hex })),
   /** A plain colour seen from both sides: linings, cones, anything you can look into. */
   both: (hex: number, rough = 0.8, metal = 0) => m(`both_${hex}_${rough}_${metal}`, () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide })),
   metal: () => color(0x2a2c30, 0.45, 0.7),
@@ -98,7 +98,7 @@ export const M = {
   white: () => color(0xf2efe8, 0.7),
   black: () => color(0x161616, 0.6),
   glass: () =>
-    m('glass', () => new THREE.MeshStandardMaterial({ color: 0xbad6e6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false })),
+    m('glass', () => new THREE.MeshStandardMaterial({ color: 0x8fa9b2, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false })),
   skin: (i = 0) => color([0xf1c7a5, 0xd9a07a, 0x8d5a3b, 0xf6d6c0, 0xb57a52][i % 5], 0.7),
   tartan: (name: keyof typeof TARTANS) =>
     m(`tartan_${name}`, () => {

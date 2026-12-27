@@ -281,8 +281,22 @@ export function gatePostModel() {
     p.add(sbox(1.06, 0.5, 1.06), stone, [0, -1.65, 0]);
     for (let k = 0; k < 4; k++) p.add(UNIT, pale, [Math.sin(k * HALF) * 0.455, 0.1, Math.cos(k * HALF) * 0.455], [0, k * HALF, 0], [0.5, 2.2, 0.03]);
     band(p, pale, 1.72, 0.9, 0.14, 0.32);
-    p.add(lathe([[0.4, 2.04], [0.0001, 2.2]], 4), pale, null, [0, Math.PI / 4, 0]);
-    p.add(lathe([[0.1, 2.14], [0.08, 2.24], [0.26, 2.42], [0.3, 2.6], [0.2, 2.74], [0.24, 2.8], [0.0001, 2.9]], q(12, 7), { cap: 'none' }), gold);
+    // joints cut into the pier, and an open stone crown on top with a gilt orb and cross
+    for (const y of [-1.0, -0.4, 0.2, 0.8, 1.4]) p.add(UNIT, color(0x5d564a, 0.95), [0, y, 0], null, [0.906, 0.025, 0.906]);
+    p.add(sbox(0.78, 0.16, 0.78), pale, [0, 2.12, 0]);
+    const n = q(20, 12), Y = 2.2;
+    p.add(lathe([[0.36, Y], [0.4, Y + 0.02], [0.4, Y + 0.07], [0.35, Y + 0.09], [0.35, Y + 0.2], [0.4, Y + 0.22], [0.4, Y + 0.27], [0.33, Y + 0.29], [0.33, Y + 0.12], [0.0001, Y + 0.12]], n, { cap: 'none' }), pale);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      // fleurs-de-lis and crosses round the rim, by turns, and an arch springing from behind each cross
+      p.add(rbox(0.05, i % 2 ? 0.17 : 0.24, 0.13, 0.02, 1), pale, [c * 0.37, Y + (i % 2 ? 0.34 : 0.38), s * 0.37], [0, -a, 0]);
+      p.add(ball(i % 2 ? 0.05 : 0.06, 7), pale, [c * 0.38, Y + (i % 2 ? 0.45 : 0.53), s * 0.38]);
+      p.add(ball(0.034, 6), gold, [c * 0.355, Y + 0.145, s * 0.355]);
+      if (i % 2 === 0) p.add(pipe([[c * 0.35, Y + 0.28, s * 0.35], [c * 0.45, Y + 0.56, s * 0.45], [c * 0.33, Y + 0.8, s * 0.33], [0, Y + 0.76, 0]], [0.05, 0.046, 0.042, 0.05], { seg: 7, curve: true, steps: 4 }), pale);
+    }
+    p.add(ball(0.12, 12), gold, [0, Y + 0.9, 0]);
+    p.add(rbox(0.035, 0.24, 0.035, 0.008, 1), gold, [0, Y + 1.12, 0]);
+    p.add(rbox(0.16, 0.035, 0.035, 0.008, 1), gold, [0, Y + 1.14, 0]);
     return p.build();
   });
 }

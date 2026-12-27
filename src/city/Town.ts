@@ -97,6 +97,12 @@ function overlap(a: P2[], b: P2[], slack = 0.12) {
 /** Straight out from the route at s, away from it on one side. */
 const out = (s: number, side: number): P2 => [-Math.cos(theta(s)) * side, Math.sin(theta(s)) * side];
 
+const inside = (q: P2[], x: number, z: number) => {
+  let on = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > z !== q[j][1] > z && x < ((q[j][0] - q[i][0]) * (z - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) on = !on;
+  return on;
+};
+
 class Planner {
   taken: P2[][] = [];
   /** Would this stand in a street? */
@@ -463,6 +469,16 @@ export function buildTown(o: TownOpts) {
   }
 
   // ---------------------------------------------------------------- build
+  // a party wall nobody's built against, or only a wee thing well off from it, gets windows like any other
+  const built = (x: number, z: number) => plan.taken.some((q) => Math.abs(q[0][0] - x) < 60 && Math.abs(q[0][1] - z) < 60 && inside(q, x, z));
+  for (const { spec } of jobs) for (const e of spec.edges) {
+    const l = dist(e.a, e.b);
+    if (e.side !== 'party' || l < 4) continue;
+    const nx = -(e.b[1] - e.a[1]) / l, nz = (e.b[0] - e.a[0]) / l;
+    let open = 0;
+    for (const t of [0.15, 0.5, 0.85]) if (![0.6, 2].some((d) => built(e.a[0] + (e.b[0] - e.a[0]) * t + nx * d, e.a[1] + (e.b[1] - e.a[1]) * t + nz * d))) open++;
+    if (open >= 2) e.side = 'plain';
+  }
   const infos: LandInfo[] = [];
   for (const { spec, s } of jobs) {
     const info = land(city, spec);
