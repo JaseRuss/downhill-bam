@@ -556,7 +556,7 @@ function scottMonument(s: number, u: number) {
   t.add(sbox(18.4, 10, 18.4), M.surface('ashlar', { uv: 8 }), [0, -4.85, 0]);
   t.add(sbox(18.9, 0.3, 18.9), M.stone(34, 44), [0, 0.02, 0]);
   t.build(g);
-  floodlight(g, 0x9db4ff, 2.0, 30);
+  floodlight(g, 0xffd9b0, 0.85, 26);
   add(g);
   trigger(s - 30, () => G.commentary.say('scott'));
 }

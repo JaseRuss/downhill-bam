@@ -1,3 +1,4 @@
+import { PLATFORM } from '../core/Platform';
 import * as THREE from 'three';
 import { flooded } from '../season/Flood';
 import { XMAS } from '../season/Season';
@@ -29,7 +30,7 @@ export const F = 1, LF = 2, RT = 4, TP = 8, UN = 16, BK = 32;
 
 const CELL = 64;
 /** How far off the small stuff is still drawn. */
-const NEAR = 95;
+const NEAR = PLATFORM.mobile ? 48 : 95;
 
 export class Bag {
   pos = new Float32Array(3 * 512);

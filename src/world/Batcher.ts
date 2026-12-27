@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PLATFORM } from '../core/Platform';
 
 /**
  * Collects static scenery and merges it into one mesh per (material, street chunk).
@@ -120,7 +121,7 @@ export function bake(scene: THREE.Scene, chunk = 90) {
     m.castShadow = !transparent && casts;
     m.receiveShadow = true;
     m.userData.batch = true;
-    m.userData.near = near;
+    m.userData.near = near * (PLATFORM.mobile ? 0.5 : 1);
     scene.add(m);
     out.push(m);
   }

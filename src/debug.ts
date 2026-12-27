@@ -172,6 +172,7 @@ export function installDebug(game: any) {
       cam.position.copy(Road.toWorld(s, 0, 3.2));
       cam.lookAt(Road.toWorld(s + 14, 0, 1.5));
       cam.updateMatrixWorld(true);
+      r.info.reset();
       r.render(scene, cam);
       const c = r.info.render.calls, t = r.info.render.triangles;
       calls += c; drawn += t; worst = Math.max(worst, c);
