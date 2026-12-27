@@ -25,7 +25,7 @@ import { Career, GOALS, STAGES, Goal } from './Career';
 import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
 import { Boot, ARC_R } from '../level/Boot';
-import { bake } from '../world/Batcher';
+import { bake, letGo, setStanding, track } from '../world/Batcher';
 import { buildCountry, land } from '../world/Country';
 import { buildSea } from '../art/Water';
 import { initInteriors } from '../art/Interiors';
@@ -221,8 +221,13 @@ export class Game {
     // the road must be laid out before anything is placed on it
     Road.setCourse(this.tier >= 2 ? 'diversion' : 'royalmile', this.tier);
 
+    // going again on the same course: the town's still standing
+    const course = `${this.tier}`;
+    if (this.kept && this.kept.course !== course) this.knockDown();
+    setStanding(!!this.kept);
+
     const scene = new THREE.Scene();
-    clearLight();
+    if (!this.kept) clearLight();
     scene.fog = new THREE.FogExp2(AIR.haze, AIR.density);
     this.scene = scene;
     this.sky = new Sky(scene);
@@ -266,12 +271,15 @@ export class Game {
     G.trolley = new Trolley(scene, START_S, 0, this.vehicle);
     this.level = this.tier >= 2 ? buildDiversion(this.tier) : buildRoyalMile();
     this.festive?.dress(this.tier);
-    this.country = buildCountry(scene);
+    if (!this.kept) this.country = buildCountry(scene);
     if (!this.level.sea) buildSea(scene, land()?.sea ?? -20, Road.flat((Road.S_MIN + Road.S_MAX) / 2, 0));
     // baked scenery chunks that fade into the haar (the far silhouettes ignore fog and stay)
-    this.fogged = bake(scene).filter((m) => (m.material as THREE.Material & { fog?: boolean }).fog !== false);
+    const baked = this.kept ? [] : bake(scene);
+    this.fogged = (this.kept?.baked ?? baked).filter((m) => (m.material as THREE.Material & { fog?: boolean }).fog !== false);
     this.festive?.finish();
-    this.lightUp();
+    if (this.kept) this.standUp(this.kept);
+    else this.lightUp(course, baked);
+    setStanding(false);
     this.boot = new Boot(scene, START_S, this.spec);
     this.boot.setAngle(BOOT_REST);
     this.hud.setMarks(this.level.tour.slice(1).filter((t) => t.s < FINISH_S + 5), START_S, FINISH_S);
@@ -309,7 +317,7 @@ export class Game {
   }
 
   /** Work out the light of the finished street (see Light.ts). */
-  private lightUp() {
+  private lightUp(course: string, baked: THREE.Mesh[]) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     const p = new THREE.Vector3();
     for (let s = Road.S_MIN; s <= Road.S_MAX; s += 5) {
@@ -318,9 +326,11 @@ export class Game {
     }
     const m = 130, box: [number, number, number, number] = [x0 - m, z0 - m, x1 + m, z1 + m];
     const solid = (o: THREE.Mesh) => !(o.material as THREE.Material).transparent && !o.userData.near;
-    const town = this.fogged.filter(solid);
+    const town = this.fogged.filter(solid), hills = this.country?.children ?? [];
+    track(hills);
     // the rest of the city, wherever there's nothing in the way, and then trees round all of it
     const far = buildFar(this.scene, this.light.survey(this.scene, town, box), (M) => { buildCastle(M); buildSkyline(M); })?.children ?? [];
+    track(far);
     this.forest = new Forest(this.renderer, [...realTrees(this.light.survey(this.scene, [...town, ...far], box)), ...planted]);
     const canopy = this.forest.canopy();
     this.scene.add(this.forest.group, canopy);
@@ -331,20 +341,51 @@ export class Game {
     canopy.dispose();
     // what hides what, for leaving out of the picture whatever's behind the houses
     this.sight = new Sight(this.light.survey(this.scene, [...town, ...far, ...ground], box).map(), openwork);
-    const still = [...G.terrain.look.meshes(), ...(this.country?.children ?? []), ...far, ...this.forest.group.children.filter((m) => m.userData.trees)];
-    this.unfogged = still.filter((m) => !this.fogged.includes(m as THREE.Mesh));
-    this.sight.watch([...this.fogged, ...still]);
+    const road = G.terrain.look.meshes(), still = [...hills, ...far, ...this.forest.group.children.filter((m) => m.userData.trees)];
+    this.unfogged = [...road, ...still];
+    this.sight.watch([...this.fogged, ...this.unfogged]);
+    letGo([...baked, ...hills, ...far]);
+    this.kept = { course, baked, road, still, stand: [...baked, ...(this.country ? [this.country] : []), ...(far[0]?.parent ? [far[0].parent] : []), this.forest.group], sight: this.sight };
+  }
+
+  /** What's worked out once for a course and can't be moved or broken, kept so going again doesn't build it all afresh. */
+  private kept?: { course: string; baked: THREE.Mesh[]; road: THREE.Object3D[]; still: THREE.Object3D[]; stand: THREE.Object3D[]; sight: Sight };
+
+  private standUp(k: NonNullable<Game['kept']>) {
+    this.scene.add(...k.stand);
+    // the street itself is new: last time's may have craters in it
+    const road = G.terrain.look.meshes();
+    k.sight.swap(k.road, road);
+    k.road = road;
+    this.sight = k.sight;
+    this.unfogged = [...road, ...k.still];
+  }
+
+  private knockDown() {
+    for (const o of this.kept?.stand ?? []) o.traverse((m) => {
+      (m as THREE.Mesh).geometry?.dispose();
+      if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose();
+    });
+    this.kept = undefined;
+    this.country = null;
+  }
+
+  /** The graphics card's gone: keep what he's earned so far. */
+  lost() {
+    if (!this.recorded && (this.state === 'run' || this.state === 'ending')) this.career.bankTally(this.runTally());
+    this.recorded = true;
   }
 
   teardown() {
     // bailing out of a run part-way: what the tracker showed him earning is kept
-    if (!this.recorded && (this.state === 'run' || this.state === 'ending')) this.career.bankTally(this.runTally());
+    this.lost();
     this.hud.clear();
     $('derby').style.display = 'none';
     this.sfx.engineHum(false, 0);
     G.fx.clear();
     G.crowd.dispose();
     G.contacts.dispose();
+    if (this.kept) this.scene.remove(...this.kept.stand);
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();

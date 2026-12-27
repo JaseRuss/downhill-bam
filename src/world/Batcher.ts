@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLATFORM } from '../core/Platform';
+import { fullNormals, slimNormals } from '../art/Model';
 
 /**
  * Collects static scenery and merges it into one mesh per (material, street chunk).
@@ -8,14 +9,22 @@ import { PLATFORM } from '../core/Platform';
  */
 const statics: THREE.Object3D[] = [];
 
+/**
+ * Whether the course being set up is the one that stood here a moment ago. Its scenery's still up,
+ * so whatever scenery is made this time round is thrown away.
+ */
+let stands = false;
+export const standing = () => stands;
+export const setStanding = (on: boolean) => { stands = on; };
+
 export function addStatic<T extends THREE.Object3D>(o: T): T {
-  statics.push(o);
+  if (!stands) statics.push(o);
   return o;
 }
 
 /** Meshes that come merged already, chunk by chunk (the town's buildings). */
 const ready: THREE.Mesh[] = [];
-export const addBaked = (m: THREE.Mesh[]) => ready.push(...m);
+export const addBaked = (m: THREE.Mesh[]) => { if (!stands) ready.push(...m); };
 
 const canon = new Map<string, THREE.Material>();
 
@@ -58,7 +67,7 @@ function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, pa
   // models painted with vertex colour keep that and need no UVs; everything else is textured
   for (const name of both ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', painted ? 'color' : 'uv']) {
     const a = geo.getAttribute(name);
-    if (a) g.setAttribute(name, a.clone());
+    if (a) g.setAttribute(name, name === 'normal' ? fullNormals(a) : a.clone());
   }
   // a missing attribute reads as nought, which would turn it black
   if (both && !g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
@@ -75,6 +84,33 @@ function subGeometry(geo: THREE.BufferGeometry, start: number, count: number, pa
   for (let i = start; i < end; i++) sub[i - start] = index[i];
   g.setIndex(new THREE.BufferAttribute(sub, 1));
   return g;
+}
+
+type Kept = THREE.BufferAttribute & { up?: boolean; done?: boolean };
+const drop = (a: Kept) => { a.array = new (a.array.constructor as Uint8ArrayConstructor)(0); };
+const uploaded = function (this: Kept) {
+  this.up = true;
+  if (this.done) drop(this);
+};
+const parts = (o: THREE.Object3D) => {
+  const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+  if (!g) return [];
+  return [...Object.values(g.attributes), g.index].filter((a) => a && (a as Kept).isBufferAttribute && !(a as unknown as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) as Kept[];
+};
+/** Notice when these reach the graphics card. Call before they're first drawn. */
+export function track(list: Iterable<THREE.Object3D>) {
+  for (const o of list) for (const a of parts(o)) a.onUpload(uploaded);
+}
+/** Nothing's going to read or change these again: the graphics card has the only copy it needs. */
+export function letGo(list: Iterable<THREE.Object3D>) {
+  for (const o of list) {
+    const g = (o as THREE.Mesh).geometry;
+    if (!g) continue;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (!g.boundingBox) g.computeBoundingBox();
+    for (const a of parts(o)) if (a.up) drop(a);
+    else a.done = true;
+  }
 }
 
 export function bake(scene: THREE.Scene, chunk = 90) {
@@ -118,6 +154,7 @@ export function bake(scene: THREE.Scene, chunk = 90) {
     geos.forEach((g) => g.dispose());
     if (!merged) continue;
     merged.computeBoundingSphere();
+    slimNormals(merged);
     const m = new THREE.Mesh(merged, mat);
     const transparent = (mat as any).transparent;
     m.castShadow = !transparent && casts;
@@ -131,5 +168,6 @@ export function bake(scene: THREE.Scene, chunk = 90) {
   for (const m of ready) scene.add(m);
   out.push(...ready);
   ready.length = 0;
+  track(out);
   return out;
 }

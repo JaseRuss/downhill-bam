@@ -2,7 +2,7 @@ import { clearSigns } from './Signs';
 import * as THREE from 'three';
 import { G } from '../ctx';
 import { RAPIER } from '../core/Physics';
-import { addBaked, addStatic } from '../world/Batcher';
+import { addBaked, addStatic, standing } from '../world/Batcher';
 import * as Road from '../world/Road';
 import { along, baseH, curvature, edge, flat, fromStreet, gaps, KERB, MARKS, Street, streetGround, STREETS, theta, toRoad, wall as wallLine } from '../world/Road';
 import type { Look } from '../world/StreetMap';
@@ -139,10 +139,13 @@ class Planner {
   }
 }
 
+/** What the last town was built of. */
+let drawn: LandInfo[] | null = null;
+
 export function buildTown(o: TownOpts) {
   const city = new City(), plan = new Planner(), jobs: { spec: LandSpec; look: Look; s: number }[] = [];
   PLAN.length = 0;
-  clearSigns();
+  if (!standing()) clearSigns();
   let seed = Math.round(Math.abs(o.from)) * 3 + 1;
 
   for (const { side, s0, s1, u0, u1 } of o.plots ?? []) {
@@ -488,17 +491,19 @@ export function buildTown(o: TownOpts) {
     for (const t of [0.15, 0.5, 0.85]) if (![0.6, 2].some((d) => built(e.a[0] + (e.b[0] - e.a[0]) * t + nx * d, e.a[1] + (e.b[1] - e.a[1]) * t + nz * d))) open++;
     if (open >= 2) e.side = 'plain';
   }
-  const infos: LandInfo[] = [];
-  for (const { spec, s } of jobs) {
-    const info = land(city, spec);
+  // (the same course again has the same houses)
+  const last = standing() ? drawn : null, infos: LandInfo[] = [];
+  for (const [i, { spec, s }] of jobs.entries()) {
+    const info = last?.[i] ?? land(city, spec);
     infos.push(info);
     if (XMAS) festoon(info, spec, s);
     else if (!spec.far) for (const { pen, spot } of info.shops) if (spot.pub && spot.x1 - spot.x0 > 3) addStatic(baskets(pen, spot, spec.seed + Math.round(spot.x0)));
   }
+  drawn = infos;
   closeStreets(city, o.from, o.to);
   for (const w of o.walls ?? []) boundary(city, w);
   o.also?.(city);
-  const { meshes, tris } = city.build(cityMaterial);
+  const { meshes, tris } = standing() ? { meshes: [], tris: 0 } : city.build(cityMaterial);
   addBaked(meshes);
   return { lands: infos.length, tris, meshes: meshes.length, decks };
 }

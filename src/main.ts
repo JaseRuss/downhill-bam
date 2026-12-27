@@ -10,6 +10,9 @@ import { loadLeaves } from './art/Trees';
 import { loadFar } from './city/FarCity';
 import { loadPeople } from './art/People';
 
+const LOST = 'downhillbam.lost';
+let stopped = false;
+
 async function boot() {
   dressPage();
   const surfaces = Promise.all([loadSurfaces(), loadSignFonts(), loadSky(), loadLand(), loadLeaves(), loadFar(), loadPeople()]);
@@ -23,8 +26,27 @@ async function boot() {
   const game = new Game(canvas);
   document.getElementById('loading')!.remove();
   if (location.search.includes('debug')) installDebug(game);
+  // the browser can take the graphics card away (a phone short of memory, a laptop waking up). Nothing
+  // on screen survives that, so bank the run and start afresh, unless it keeps happening
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    stopped = true;
+    game.lost();
+    let n = 0;
+    try {
+      n = +(sessionStorage.getItem(LOST) ?? 0) + 1;
+      sessionStorage.setItem(LOST, `${n}`);
+    } catch {}
+    const el = document.createElement('div');
+    el.id = 'loading';
+    el.textContent = n < 3 ? 'The graphics gave out. Your points are safe: starting again…' : 'The graphics keep giving out. Close a few tabs, then tap to try again.';
+    document.body.append(el);
+    if (n < 3) setTimeout(() => location.reload(), 1500);
+    else el.addEventListener('click', () => location.reload());
+  });
   let last = performance.now();
   const frame = (now: number) => {
+    if (stopped) return;
     const dt = (now - last) / 1000;
     last = now;
     // the debug helpers can pause the live loop and step frames by hand

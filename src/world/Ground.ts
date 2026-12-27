@@ -25,8 +25,8 @@ const D = 8;
 class Patch {
   pos: number[] = [];
   nor: number[] = [];
-  road: number[] = [];
-  at: number[] = [];
+  road: number[] | Float32Array = [];
+  at: number[] | Float32Array = [];
   mark: number[] = [];
   idx: number[] = [];
   s0 = Infinity;
@@ -38,8 +38,8 @@ class Patch {
   put(v: V) {
     this.pos.push(v[0], v[1], v[2]);
     this.nor.push(v[3], v[4], v[5]);
-    this.road.push(v[6], v[7], v[8], v[9]);
-    this.at.push(v[10], v[11]);
+    (this.road as number[]).push(v[6], v[7], v[8], v[9]);
+    (this.at as number[]).push(v[10], v[11]);
     this.mark.push(v[12], v[13], v[14]);
     if (v[10] < this.s0) this.s0 = v[10];
     if (v[10] > this.s1) this.s1 = v[10];
@@ -52,7 +52,8 @@ class Patch {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('aRoad', new THREE.Float32BufferAttribute(this.road, 4));
+    g.setAttribute('aRoad', new THREE.BufferAttribute((this.road = Float32Array.from(this.road)), 4));
+    this.at = Float32Array.from(this.at);
     g.setAttribute('aMark', new THREE.Float32BufferAttribute(this.mark, 3));
     const uv = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
@@ -70,7 +71,7 @@ class Patch {
     this.mesh.userData.ground = true;
     this.shade(t);
     scene.add(this.mesh);
-    this.pos = this.nor = [];
+    this.pos = this.nor = this.mark = this.idx = [];
     return this;
   }
 

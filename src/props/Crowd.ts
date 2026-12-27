@@ -6,7 +6,7 @@ import { G } from '../ctx';
 import { QUALITY } from '../core/Platform';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color } from '../art/Materials';
-import { ball, cyl, loft, model, Parts, q, rbox } from '../art/Model';
+import { ball, cyl, fullNormals, loft, model, Parts, q, rbox, slimNormals } from '../art/Model';
 import { theta, toWorld, toRoad, forward, right } from '../world/Road';
 import { bakeFigure, buildHuman, Idle, IDLES, poseIdle, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
 import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
@@ -489,7 +489,7 @@ export class Tourist implements Entity {
       const n = src.getAttribute('position').count;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', src.getAttribute('position').clone());
-      g.setAttribute('normal', src.getAttribute('normal').clone());
+      g.setAttribute('normal', fullNormals(src.getAttribute('normal')));
       // vertex-coloured models keep their colours, textured ones their UVs
       if (o.material.vertexColors && src.getAttribute('color')) g.setAttribute('color', src.getAttribute('color').clone());
       else g.setAttribute('uv', src.getAttribute('uv')?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
@@ -502,6 +502,7 @@ export class Tourist implements Entity {
       const merged = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
       if (geos.length > 1) geos.forEach((g) => g.dispose());
       if (!merged) continue;
+      slimNormals(merged);
       const m = new THREE.Mesh(merged, mat);
       m.castShadow = true;
       lod.add(m);

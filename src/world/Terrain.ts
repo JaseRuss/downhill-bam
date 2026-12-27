@@ -100,6 +100,7 @@ export class Terrain implements Entity {
       .setContactForceEventThreshold(90000);
     const c = this.physics.world.createCollider(desc, this.body);
     this.physics.register(c, this);
+    c.clearShapeCache(); // the engine has its own copy
     return c;
   }
 

@@ -37,6 +37,7 @@ export class Sight {
     out.fill(-1e9);
     for (let j = 1; j < h - 1; j++) for (let i = 0; i < w; i++) { const k = j * w + i; out[k] = Math.min(row[k - w], row[k], row[k + w]); }
     this.y = out;
+    this.map = { ...map, y: new Float32Array(0) };
   }
 
   /** Keep an eye on some scenery: sets `userData.unseen` on each. */
@@ -73,6 +74,12 @@ export class Sight {
       const c = box.getCenter(new THREE.Vector3());
       this.things.push({ m, pts: Float32Array.from([...tops.values()].flat()), r: Math.hypot(sx, sz) / 2, c, last: 0 });
     }
+  }
+
+  /** The same things made again, in the same places. */
+  swap(was: THREE.Object3D[], now: THREE.Object3D[]) {
+    const to = new Map(was.map((m, i) => [m, now[i]]));
+    for (const t of this.things) t.m = to.get(t.m) ?? t.m;
   }
 
   /** Whether there's a clear line from the eye to a spot. */

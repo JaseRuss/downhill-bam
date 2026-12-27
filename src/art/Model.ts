@@ -454,7 +454,7 @@ export function placed(geo: THREE.BufferGeometry, m: THREE.Matrix4, coloured = f
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'shade']) {
     const a = geo.getAttribute(name);
-    if (a) g.setAttribute(name, a.clone());
+    if (a) g.setAttribute(name, name === 'normal' && !(a.array instanceof Float32Array) ? fullNormals(a) : a.clone());
   }
   if (coloured && geo.getAttribute('color')) g.setAttribute('color', geo.getAttribute('color').clone());
   const n = g.getAttribute('position').count;
@@ -493,6 +493,21 @@ export function grained(g: THREE.BufferGeometry, sx = 1, sy = 1, sz = 1) {
   return src;
 }
 let grains = 0;
+
+/** An eight-bit direction is as good as a thirty-two-bit one here, at a third of the size. */
+export function slimNormals(g: THREE.BufferGeometry) {
+  const n = g.getAttribute('normal');
+  if (!n || !(n.array instanceof Float32Array)) return;
+  const a = new Int8Array(n.count * 4), f = n.array;
+  for (let i = 0; i < n.count; i++) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(f[i * 3 + k] * 127);
+  g.setAttribute('normal', new THREE.BufferAttribute(a, 4, true));
+}
+/** A copy of some normals to work with (turn, merge) at full size. */
+export function fullNormals(n: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  const a = new Float32Array(n.count * 3);
+  for (let i = 0; i < n.count; i++) { a[i * 3] = n.getX(i); a[i * 3 + 1] = n.getY(i); a[i * 3 + 2] = n.getZ(i); }
+  return new THREE.BufferAttribute(a, 3);
+}
 
 export class Parts {
   private items: Item[] = [];
@@ -539,6 +554,7 @@ export class Parts {
       const merged = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
       if (!merged) continue;
       merged.computeBoundingSphere();
+      slimNormals(merged);
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = !(mat as any).transparent;
       mesh.userData.tint = tint;
