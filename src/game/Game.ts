@@ -631,7 +631,8 @@ export class Game {
     const f = this.launchDir();
     const anchor = G.trolley.position.addScaledVector(f, -(this.boot.back + 2.4));
     anchor.y = baseH(START_S) + 3.0;
-    return { anchor, fwd: f, angle: Math.PI / 2, dist: 12.5, height: 0.4, ahead: 0, lookY: 0 };
+    // high enough to look over the parapet, not at the top of it
+    return { anchor, fwd: f, angle: Math.PI / 2, dist: 12.5, height: 1.5, ahead: 0, lookY: -0.1 };
   }
 
   launch() {
@@ -662,7 +663,7 @@ export class Game {
     this.lastBig = G.time;
     // watch it go from the side until it's clear of the gantry, then swing round behind
     const f = this.launchDir();
-    const track: Frame = { anchor: G.trolley.position, fwd: f, angle: Math.PI / 2, dist: 10, height: 1.6, ahead: 1.5, lookY: 0.6 };
+    const track: Frame = { anchor: G.trolley.position, fwd: f, angle: Math.PI / 2, dist: 7.3, height: 1.5, ahead: 1.5, lookY: 0.7 };
     this.rig.frameTo(track, 0.6, { follow: true });
     this.swingBackT = 0.75;
     this.sideView = false;
