@@ -713,7 +713,19 @@ export class Crowd {
   /** A loose group of tourists, often gathered round something. */
   group(s: number, u: number, n: number, spread = 1.6) {
     n = Math.max(QUALITY.crowd < 1 && Math.random() > QUALITY.crowd ? 0 : 1, Math.round(n * QUALITY.crowd));
-    for (let i = 0; i < n; i++) this.tourist(s + (Math.random() - 0.5) * spread * 2, u + (Math.random() - 0.5) * spread);
+    const at: [number, number][] = [], p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      // not on top of each other, or with a lamp post through the middle of them
+      for (let k = 0; k < 10; k++) {
+        const a = s + (Math.random() - 0.5) * spread * (2 + k * 0.2), b = u + (Math.random() - 0.5) * spread * (1 + k * 0.1);
+        toWorld(a, b, 0, p);
+        if (at.some(([x, z]) => (x - p.x) ** 2 + (z - p.z) ** 2 < 0.55)) continue;
+        if (G.destruction.parts.some((q) => (q.mesh.position.x - p.x) ** 2 + (q.mesh.position.z - p.z) ** 2 < 0.5)) continue;
+        at.push([p.x, p.z]);
+        this.tourist(a, b);
+        break;
+      }
+    }
   }
 
   pigeons(s: number, u: number, n = 7, gulls = false) {

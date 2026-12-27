@@ -46,7 +46,7 @@ export interface TownOpts {
   /** Particular buildings on a corner: `STREET NAME|lo` stands before its mouth, `|hi` after. */
   corners?: Record<string, Special>;
   /** A level walk over a row of shops, with the buildings behind it set back (Victoria Terrace). */
-  terraces?: (Reserved & { depth: number; look: Look; names?: readonly string[] })[];
+  terraces?: (Reserved & { depth: number; look: Look })[];
   /** Walls and railings where nothing's built. */
   walls?: WallSpec[];
   /** Side streets with nothing up them on one side or both: open ground. */
@@ -154,19 +154,21 @@ export function buildTown(o: TownOpts) {
     const l = dist(a, b) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
     return { a, b, side, ground: (x) => g(a[0] + dx * x, a[1] + dz * x) };
   };
-  const nameIdx: Partial<Record<Look, number>> = {};
-  const namesFor = (look: Look, n: number) => {
+  // the names over the shops: whichever's been longest away from this bit of the street
+  const used = new Map<string, number[]>();
+  for (const q of o.named ?? []) if (q.name) used.set(q.name, [(q.s0 + q.s1) / 2]);
+  const namesFor = (look: Look, n: number, s: number) => {
     const list = o.names?.[look] ?? STYLES[look].names;
-    if (!list.length) return [];
-    const i = nameIdx[look] ?? 0;
-    nameIdx[look] = i + n;
-    return Array.from({ length: n }, (_, k) => list[(i + k) % list.length]);
+    const gap = (q: string) => Math.min(999, ...(used.get(q) ?? []).map((v) => Math.abs(v - s)));
+    const out = list.map((q, i) => ({ q, d: gap(q), i })).sort((a, b) => b.d - a.d || a.i - b.i).slice(0, n).map((v) => v.q);
+    for (const q of out) used.set(q, [...(used.get(q) ?? []), s]);
+    return out;
   };
   const put = (edges: Edge[], look: Look, s: number, more: Partial<LandSpec> = {}) => {
     const poly = edges.map((e) => e.a);
     plan.take(poly);
     PLAN.push({ poly, look, kind: more.turret ? 'turret' : more.far ? 'far' : 'land' });
-    jobs.push({ spec: { edges, style: STYLES[look], seed: seed++, names: namesFor(look, 3), ...more }, look, s });
+    jobs.push({ spec: { edges, style: STYLES[look], seed: seed++, names: more.names ?? namesFor(look, 4, s), ...more }, look, s });
   };
 
   // ---------------------------------------------------------------- corners
@@ -331,8 +333,7 @@ export function buildTown(o: TownOpts) {
           ? [edgeOf(e, c, 'front', gr), edgeOf(c, cb, lo, gr), edgeOf(cb, eb, 'back', gr), edgeOf(eb, e, hi, gr)]
           : [edgeOf(c, e, 'front', gr), edgeOf(e, eb, hi, gr), edgeOf(eb, cb, 'back', gr), edgeOf(cb, c, lo, gr)];
       };
-      const nm = q.names ? [q.names[i % q.names.length]] : undefined;
-      put(row(C, E, q.depth, g, i ? 'party' : 'plain', i < n - 1 ? 'party' : 'plain'), q.look, (s0 + s1) / 2, { deck: top, kind: i % 3 === 1 ? 'arches' : 'shops', noAwning: false, ...(nm ? { names: nm } : {}) });
+      put(row(C, E, q.depth, g, i ? 'party' : 'plain', i < n - 1 ? 'party' : 'plain'), q.look, (s0 + s1) / 2, { deck: top, kind: i % 3 === 1 ? 'arches' : 'shops', noAwning: false });
       // the lands behind stand on the walk
       const up = () => top;
       put(row(add(C, n0, q.depth), add(E, n1, q.depth), 9, up, i ? 'party' : 'plain', i < n - 1 ? 'party' : 'plain'), q.look, (s0 + s1) / 2, { kind: i % 2 ? 'house' : 'shops', noAwning: true, floors: 2 + ((i * 7) % 3 === 0 ? 1 : 0), stacks: [true, i === 0] });

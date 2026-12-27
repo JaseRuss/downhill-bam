@@ -337,11 +337,11 @@ export class Pen {
     g.idx[g.ni++] = i; g.idx[g.ni++] = i + 1; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i; g.idx[g.ni++] = i + 2; g.idx[g.ni++] = i + 3;
   }
 
-  /** A shop's window: room `kind` seen through it (see Interiors.ts), a whole number of rooms wide. */
-  room(x0: number, x1: number, y0: number, y1: number, z: number, kind: number, W: number, kinds: number, sill: number) {
+  /** A shop's window: room `kind` seen through it (see Interiors.ts), a whole number of rooms wide, starting with this `half` of the shop. */
+  room(x0: number, x1: number, y0: number, y1: number, z: number, kind: number, W: number, kinds: number, sill: number, half = 0) {
     const g = this.city.bag('shop');
     g.need(4, 6);
-    const w = x1 - x0, n = Math.max(1, Math.round(w / 3)), k = W / (w / n), o = (((kind % kinds) + kinds) % kinds) * W * 8 + W * 4;
+    const w = x1 - x0, n = Math.max(1, Math.round(w / 3)), k = W / (w / n), o = (((kind % kinds) + kinds) % kinds) * W * 8 + W * (n < 4 ? 4 + (half & 1) : 4);
     const i = this.vert(g, x0, y0, z, 0, 0, 1, o, sill, ONE, 1);
     this.vert(g, x1, y0, z, 0, 0, 1, o + w * k, sill, ONE, 1);
     this.vert(g, x1, y1, z, 0, 0, 1, o + w * k, sill + y1 - y0, ONE, 1);

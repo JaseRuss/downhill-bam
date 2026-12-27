@@ -35,6 +35,7 @@ type Room = { g: THREE.Scene; p: Parts };
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.userData.words = !!(mat as THREE.MeshStandardMaterial).emissiveMap;
   m.position.set(x, y, z);
   g.add(m);
   return m;
@@ -201,7 +202,8 @@ function floorMat(hex: number, boards: boolean) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, side: THREE.BackSide });
 }
 
-let folk = 0;
+let folk = 0, half = 0;
+const SHIRTS = [0x7a2f3a, 0x35506a, 0xd8c9a4, 0x4a6a3f, 0x5a4a6a, 0xb9b4aa];
 /**
  * Somebody in the shop, the same sort of body as the folk out on the street. `yaw` 0 looks out of the window.
  * Keep them by a wall: the trick that makes the room deep stretches anything standing in the middle of it.
@@ -209,7 +211,7 @@ let folk = 0;
 function person(g: THREE.Object3D, x: number, z: number, yaw: number, shirt: number, o: Partial<Outfit> & { seat?: number; arms?: [number, number, number, number]; nod?: number } = {}) {
   const i = folk++;
   const rig = buildHuman({
-    skin: M.skin(i * 2 + 1), shirt: color(shirt, 0.85), longSleeves: i % 2 === 0, legs: 'trousers', legMat: color([0x2a2c38, 0x3b4a66, 0x4a3a2c][i % 3], 0.85),
+    skin: M.skin(i * 2 + 1), shirt: color(half && x * x > 0.5 ? SHIRTS[i % 6] : shirt, 0.85), longSleeves: i % 2 === 0, legs: 'trousers', legMat: color([0x2a2c38, 0x3b4a66, 0x4a3a2c][i % 3], 0.85),
     shoes: color(0x1a1614, 0.6), hair: color([0x2a1a10, 0x6b3a1c, 0xb98a44, 0x8a8a8a, 0x141012][i % 5], 0.9), hairStyle: (['short', 'long', 'bun', 'short', 'wild'] as const)[i % 5],
     height: 1.62 + (i % 3) * 0.05, build: 0.94 + (i % 4) * 0.05,
     hat: XMAS && i % 2 === 0 ? 'santa' : null, ...o,
@@ -593,8 +595,19 @@ export function roomFor(name: string): number {
 export function initInteriors(renderer: THREE.WebGLRenderer) {
   if (cubes.length) return;
   const builders = [pub, giftShop, cafe, kiltShop], sharp = QUALITY.detail >= 1;
-  for (const build of builders) {
+  // each shop has two halves: the second's the other way round, with other folk in it, so that windows
+  // side by side don't show the same thing twice
+  for (half = 0; half < (sharp ? 2 : 1); half++) for (const build of builders) {
     const scene = dry(build);
+    if (half) {
+      const other = new THREE.Group();
+      for (const o of [...scene.children]) {
+        if (o.userData.words) o.position.x *= -1;
+        else other.add(o);
+      }
+      other.scale.x = -1;
+      scene.add(other);
+    }
     scene.traverse((o: any) => {
       if (o.material) [o.material].flat().forEach((m: THREE.Material) => (m.userData.win ??= 'dry'));
       if (o.isMesh && o.material.length === undefined) o.castShadow = o.receiveShadow = !o.material.emissive || o.material.emissive.getHex() === 0;
@@ -636,6 +649,10 @@ const frag = /* glsl */ `
   uniform samplerCube uRoom1;
   uniform samplerCube uRoom2;
   uniform samplerCube uRoom3;
+  uniform samplerCube uRoom4;
+  uniform samplerCube uRoom5;
+  uniform samplerCube uRoom6;
+  uniform samplerCube uRoom7;
   varying vec3 vWorld;
   varying vec3 vN;
   varying vec2 vUv;
@@ -660,7 +677,9 @@ const frag = /* glsl */ `
     vec3 dir = vec3(hit.x, hit.y - H * 0.5, hit.z + D * 0.5);
     // which room it is comes in with the UVs
     float kind = floor(vUv.x / (W * 8.0) + 0.001);
-    vec3 c = kind < 0.5 ? textureCube(uRoom0, dir).rgb : kind < 1.5 ? textureCube(uRoom1, dir).rgb : kind < 2.5 ? textureCube(uRoom2, dir).rgb : textureCube(uRoom3, dir).rgb;
+    vec3 c;
+    if (mod(tile, 2.0) < 0.5) c = kind < 0.5 ? textureCube(uRoom0, dir).rgb : kind < 1.5 ? textureCube(uRoom1, dir).rgb : kind < 2.5 ? textureCube(uRoom2, dir).rgb : textureCube(uRoom3, dir).rgb;
+    else c = kind < 0.5 ? textureCube(uRoom4, dir).rgb : kind < 1.5 ? textureCube(uRoom5, dir).rgb : kind < 2.5 ? textureCube(uRoom6, dir).rgb : textureCube(uRoom7, dir).rgb;
     // what the glass mirrors: the sky over the roofs opposite, or the front of them
     vec3 R = reflect(V, N);
     // old plate glass ripples a little
@@ -694,13 +713,13 @@ export function windowMaterial() {
   material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uRoom0: { value: null }, uRoom1: { value: null }, uRoom2: { value: null }, uRoom3: { value: null } },
+      { uRoom0: { value: null }, uRoom1: { value: null }, uRoom2: { value: null }, uRoom3: { value: null }, uRoom4: { value: null }, uRoom5: { value: null }, uRoom6: { value: null }, uRoom7: { value: null } },
     ]),
     vertexShader: vert,
     fragmentShader: frag,
     fog: true,
   });
-  for (let i = 0; i < KINDS; i++) material.uniforms[`uRoom${i}`].value = cubes[i] ?? fallback;
+  for (let i = 0; i < KINDS * 2; i++) material.uniforms[`uRoom${i}`].value = cubes[i] ?? cubes[i % KINDS] ?? fallback;
   Object.assign(material.uniforms, lightUniforms, { uSky: skyUniforms.uSky });
   return material;
 }

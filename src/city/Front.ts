@@ -650,7 +650,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
   if (d0 - inner0 > 0.4) glass.push([inner0, d0]);
   if (inner1 - d1 > 0.4) glass.push([d1, inner1]);
   const ys = gy + sillH, kind = roomFor(o.name) + (r() < 0.12 ? 1 : 0);
-  for (const [a, b] of glass) {
+  for (const [i, [a, b]] of glass.entries()) {
     // stall riser down to the slope of the pavement
     p.footed(body, a, b, foot(a), foot(b), ys, 0, [0.62, 0.62, 0.95, 0.95]);
     p.box(lo, a, b, ys, ys + 0.06, zg, 0.05, F | TP | UN, 1.1);
@@ -659,7 +659,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
       for (let i = 0; i < n; i++) p.box(lo, a + i * pw + 0.1, a + (i + 1) * pw - 0.1, Math.max(ground(a), ground(b)) + 0.16, ys - 0.1, 0, 0.014, F | LF | RT | TP | UN, 0.92);
     });
     const yg = ys + 0.06, tr = yF0 - (o.pub ? 0.62 : 0.5);
-    p.room(a, b, yg, yF0, zg, kind, ROOM_W, KINDS, 0);
+    p.room(a, b, yg, yF0, zg, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
     for (let i = 0; i <= n; i++) {
       const xx = Math.min(b - 0.04, Math.max(a + 0.04, a + i * pw));
       p.box(body, xx - 0.035, xx + 0.035, yg, yF0, zg, 0.02, F | LF | RT);
@@ -784,9 +784,9 @@ function arch(p: Pen, k: Skin, x0: number, x1: number, gy: number, y1: number, o
   const face = faceOf(name, style), fc = mul(col, 0.9), ink = luma(fc) < 0.25 ? pick(r, [INK.gold, INK.cream, INK.white]) : INK.black;
   board(p, x0, x1, tr - fasc, tr, d + 0.06, fc, ink, name, face, 0.7);
   p.box(body, x0, x1, tr, tr + 0.07, d, d + 0.12, F | TP | UN);
-  for (const [a, b] of [[x0, d0], [d1, x1]]) {
+  for (const [i, [a, b]] of [[x0, d0], [d1, x1]].entries()) {
     p.footed(body, a, b, foot(a), foot(b), gy + 0.55, d + 0.03, [0.6, 0.6, 0.9, 0.9]);
-    p.room(a, b, gy + 0.55, tr - fasc, d, kind, ROOM_W, KINDS, 0);
+    p.room(a, b, gy + 0.55, tr - fasc, d, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
     for (const xx of [a + 0.04, b - 0.04]) p.box(body, xx - 0.04, xx + 0.04, gy + 0.55, tr - fasc, d, d + 0.07, F | LF | RT);
   }
   p.footed(k.trim, d0, d1, foot(d0), foot(d1), gy + 0.03, d + 0.03, 0.8);

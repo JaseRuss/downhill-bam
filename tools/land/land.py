@@ -236,6 +236,17 @@ def course(name, real, cov, trees):
     mv = np.stack(np.meshgrid(z0 + (np.arange(MASK) + 0.5) * MSTEP, x0 + (np.arange(MASK) + 0.5) * MSTEP, indexing='ij'), -1).reshape(-1, 2)
     mr, mj = w.to_real(mv)
     m = {k: sample(gaussian_filter(a, 0.8), LX0, LY1, LS, mr, fill=0) for k, a in cov.items()}
+    if name == 'diversion':
+        # under the castle rock the street's been pulled in, over what are really yards: turf there, right up to the wall
+        a, b = c[(c[:, 0] >= marks['westport'] + 5) & (c[:, 0] <= marks['princes'] - 1)], 55
+        at = np.where((mv[:, 0] > a[:, 1].min() - b) & (mv[:, 0] < a[:, 1].max() + b) & (mv[:, 1] > a[:, 2].min() - b) & (mv[:, 1] < a[:, 2].max() + b))[0]
+        for part in np.array_split(at, max(1, len(at) // 200000)):
+            pu, ps, pi = w.across(mv[part])
+            pd = pu - c[pi, 6]
+            k = smooth(-1, 1, pd) * (1 - smooth(34, 50, pd)) * (ps >= marks['westport'] + 5) * (ps <= marks['princes'] - 1)
+            m['grass'][part] = np.maximum(m['grass'][part], k)
+            m['paved'][part] *= 1 - k * smooth(0.8, 0.95, m['paved'][part])
+            m['paved'][part] *= 1 - k * (1 - smooth(3, 9, pd))
     outside = (mr[:, 0] < 323000) | (mr[:, 0] > 328800) | (mr[:, 1] < 672100) | (mr[:, 1] > 677800)
     rgba = np.stack([np.where(outside, 0.55, m['grass']), np.maximum(m['wood'], m['rock'] * 0.0), m['paved'], np.maximum(m['rail'], 0)], -1)
     mask = (np.clip(rgba, 0, 1) * 255).astype(np.uint8).reshape(MASK, MASK, 4)

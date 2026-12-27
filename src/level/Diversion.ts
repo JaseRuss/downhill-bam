@@ -1270,7 +1270,7 @@ export function buildDiversion(tier: number): Level {
       'RAMSAY LANE|hi': OBSCURA,
       'SHANDWICK PLACE|lo': { name: 'THE CALEDONIAN', wall: 'ashlar', tone: '#a4614a', floors: 5, look: 'princes', roof: 'mansard' },
     },
-    terraces: [{ side: 1, s0: tA, s1: tB, depth: 3.6, look: 'victoria', names: VIC_NAMES }],
+    terraces: [{ side: 1, s0: tA, s1: tB, depth: 3.6, look: 'victoria' }],
     walls: [
       ...ESPLANADE,
       HUB_WALL,
