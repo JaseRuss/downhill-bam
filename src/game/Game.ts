@@ -148,6 +148,7 @@ export class Game {
     this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.info.autoReset = false;
     if (!PLATFORM.mobile) this.post = new Post(this.renderer);
+    this.recallEffort();
     this.light = new TownLight(this.renderer);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(CAM.fov, 1, 0.1, 2600);
@@ -345,7 +346,10 @@ export class Game {
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
+      if (o.isInstancedMesh) o.dispose();
     });
+    this.sight = undefined;
+    this.fogged = this.unfogged = [];
     G.physics.dispose();
   }
 
@@ -913,7 +917,25 @@ export class Game {
       if (to > this.rung && this.fastFor === 0) this.slips = Math.min(5, this.slips + 1);
       this.setEffort(to);
       this.slowFor = this.fastFor = 0;
+      try {
+        // start there next time, rather than stuttering down to it again
+        localStorage.setItem('downhillbam.effort', String(to));
+      } catch {}
     }
+  }
+
+  /** Pick up at the effort this machine settled on last time. */
+  private recallEffort() {
+    if (!this.post || location.search.includes('debug')) return;
+    try {
+      const r = Math.floor(+(localStorage.getItem('downhillbam.effort') ?? 0));
+      if (r > 0 && r < LADDER.length) {
+        this.rung = r;
+        this.post.effort = LADDER[r];
+        this.pixelRatio = Math.min(QUALITY.pixelRatio, LADDER[r].scale);
+        this.renderer.setPixelRatio(this.pixelRatio);
+      }
+    } catch {}
   }
 
   setEffort(rung: number) {

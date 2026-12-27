@@ -636,12 +636,20 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
     // console bracket: a scroll in profile
     const prof: P2[] = [[0.1, yF0 - 0.04], [0.17, yF0 + 0.04], [0.15, yF0 + 0.2], [0.24, yF1 - 0.16], [0.32, yF1 - 0.04], [0.32, yF1]];
     p.run(body, prof, a, a + pil, LF | RT, [0.7, 0.85, 0.9, 0.95, 1, 1]);
+    p.box(body, a, a + pil, yF0 - 0.05, yF1 + 0.02, -0.02, 0.1, LF | RT, 0.85);
   }
   // fascia, leaning out a little, and the cornice that keeps the rain off it
   const zf = 0.2;
   board(p, x0 + pil, x1 - pil, yF0, yF1, zf, fascia, ink, o.name, face);
   p.under(lo, x0 + pil, x1 - pil, yF0, zg, zf, 0.5);
-  p.run(body, [[zf, yF1], [zf + 0.06, yF1 + 0.03], [zf + 0.18, yF1 + 0.09], [zf + 0.18, yF1 + 0.15], [0, yF1 + 0.2]], x0 - 0.05, x1 + 0.05, LF | RT, [0.6, 0.7, 0.9, 1, 1]);
+  // nothing showing through the joints: a dark board behind it all, and the soffit past its ends
+  p.front(lo, x0, x1, yF0 - 0.02, yF1 + 0.1, 0.1, 0.4);
+  p.under(lo, x0, x1, yF0 + 0.02, zg - 0.7, 0.1, 0.3);
+  p.under(lo, x0 - 0.05, x0, yF1, 0, zf + 0.02, 0.6);
+  p.under(lo, x1, x1 + 0.05, yF1, 0, zf + 0.02, 0.6);
+  p.left(lo, x0 + pil, yF0, yF1, 0.1, zf);
+  p.right(lo, x1 - pil, yF0, yF1, 0.1, zf);
+  p.run(body, [[zf, yF1], [zf + 0.06, yF1 + 0.03], [zf + 0.18, yF1 + 0.09], [zf + 0.18, yF1 + 0.15], [-0.03, yF1 + 0.206]], x0 - 0.05, x1 + 0.05, LF | RT, [0.6, 0.7, 0.9, 1, 1]);
   // where the door goes
   const inner0 = x0 + pil, inner1 = x1 - pil, iw = inner1 - inner0, dw = Math.min(1.18, iw * 0.45);
   const middle = o.pub ? r() < 0.35 : iw > 5 && r() < 0.35;
@@ -659,9 +667,9 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
       for (let i = 0; i < n; i++) p.box(lo, a + i * pw + 0.1, a + (i + 1) * pw - 0.1, Math.max(ground(a), ground(b)) + 0.16, ys - 0.1, 0, 0.014, F | LF | RT | TP | UN, 0.92);
     });
     const yg = ys + 0.06, tr = yF0 - (o.pub ? 0.62 : 0.5);
-    p.room(a, b, yg, yF0, zg, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
+    p.room(a + 0.025, b - 0.025, yg, yF0, zg, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
     for (let i = 0; i <= n; i++) {
-      const xx = Math.min(b - 0.04, Math.max(a + 0.04, a + i * pw));
+      const xx = Math.min(b - 0.034, Math.max(a + 0.034, a + i * pw));
       p.box(body, xx - 0.035, xx + 0.035, yg, yF0, zg, 0.02, F | LF | RT);
     }
     p.box(body, a, b, tr - 0.03, tr + 0.03, zg, 0.0, F | TP | UN);
@@ -683,7 +691,7 @@ function shopfront(p: Pen, k: Skin, x0: number, x1: number, gy: number, H: numbe
   p.under(lo, d0, d1, yF0, zd, 0, 0.35);
   p.front(body, d0 - 0.02, d1 + 0.02, gy, yF0 + 0.02, zd, 0.42); // the frame, and nothing showing round it
   door(p, d0 + 0.05, d1 - 0.05, gy + 0.03, dt, zd, body, true, o.seed);
-  p.sash(d0 + 0.05, d1 - 0.05, dt + 0.06, yF0 - 0.02, zd, col, sash(1, 1, 2), (o.seed * 3 + 11) & 4095, XMAS ? 0.8 : 0.1);
+  p.sash(d0 + 0.05, d1 - 0.05, dt + 0.06, yF0 - 0.02, zd + 0.012, col, sash(1, 1, 2), (o.seed * 3 + 11) & 4095, XMAS ? 0.8 : 0.1);
   p.box(body, d0, d1, dt, dt + 0.06, zd, zd + 0.05, F | TP | UN, 0.7);
   if (o.clear !== false) {
     const v = r();
@@ -786,7 +794,7 @@ function arch(p: Pen, k: Skin, x0: number, x1: number, gy: number, y1: number, o
   p.box(body, x0, x1, tr, tr + 0.07, d, d + 0.12, F | TP | UN);
   for (const [i, [a, b]] of [[x0, d0], [d1, x1]].entries()) {
     p.footed(body, a, b, foot(a), foot(b), gy + 0.55, d + 0.03, [0.6, 0.6, 0.9, 0.9]);
-    p.room(a, b, gy + 0.55, tr - fasc, d, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
+    p.room(a + 0.02, b - 0.02, gy + 0.55, tr - fasc, d, kind, ROOM_W, KINDS, 0, Math.round(x0 * 1.7) + i);
     for (const xx of [a + 0.04, b - 0.04]) p.box(body, xx - 0.04, xx + 0.04, gy + 0.55, tr - fasc, d, d + 0.07, F | LF | RT);
   }
   p.footed(k.trim, d0, d1, foot(d0), foot(d1), gy + 0.03, d + 0.03, 0.8);

@@ -73,8 +73,13 @@ export function clearSigns() {
   if (tex) tex.needsUpdate = true;
 }
 
+const SMALL = new Set(['of', 'the', 'and', 'a', 'to', 'in', 'not', 'or', 'ye', 'on', 'no']);
+/** Nobody sets a script in capitals: its letters are drawn to join on to small ones. */
+const capped = (t: string) => t.toLowerCase().replace(/[\p{L}’']+/gu, (w, at: number) => (at && SMALL.has(w) && !/[(—-]\s*$/.test(t.slice(0, at)) ? w : w[0].toUpperCase() + w.slice(1)));
+
 /** Letter some words, and say where on the sheet they are. */
 export function letter(text: string, face: Face = 'roman', plate = false): Lettering {
+  if (face === 'script') text = capped(text);
   const key = `${face}|${plate}|${text}`;
   const had = done.get(key);
   if (had) return had;

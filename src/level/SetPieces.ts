@@ -6,7 +6,7 @@ import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
 import { addStatic } from '../world/Batcher';
 import { M, color, mapMat } from '../art/Materials';
-import { caskHeadTex, heartTex, lionTex, saltireTex, signTex, checkerTex } from '../art/Textures';
+import { caskHeadTex, heartTex, lionTex, saltireTex, signTex, checkerTex, rng } from '../art/Textures';
 import { H, HALF_STREET, START_S, FINISH_S, baseH, edge, edgeL, edgeR, halfRoad, inMouth, theta, toWorld, toWorldAbs, roadGroup, right, forward } from '../world/Road';
 import { staticBox } from './Buildings';
 import { barrel, barrelModel, barrier, hatCone, haggis, scaffold, yawQ, aBoard, communalBin, lampPost, bollard, bench, cone as coneProp } from '../props/Props';
@@ -727,24 +727,34 @@ export function worldsEnd(s: number) {
   ps.rotation.y += Math.PI;
   ps.add(F.hangingSign(signTex(['THE', "WORLD'S", 'END'], '#1e1e1e', '#e8c45a', 128, 160, 'Georgia')));
   add(ps);
-  const bw = 0.6, bh = 0.3, rows = 6;
+  // coursed rubble: every course its own height, every stone its own length, no joint over another
+  const courses = [0.34, 0.27, 0.33, 0.28, 0.31, 0.25], r = rng(1513);
   const bricks: Part[] = [];
   const half = HALF_STREET - 0.05;
-  for (let r = 0; r < rows; r++) {
-    const offset = r % 2 ? bw / 2 : 0;
-    for (let x = -half - offset; x < half; x += bw) {
-      const a = Math.max(x, -half), b = Math.min(x + bw, half);
-      const w = b - a;
-      if (w < 0.15) continue;
-      const uu = (a + b) / 2;
-      const ground = H(s, uu);
+  // the bottom course takes up the kerbs and the camber, so everything above it lies level
+  let high = -Infinity;
+  for (let u = -half; u <= half; u += 0.2) high = Math.max(high, H(s, u));
+  let under: number[] = [], y = high;
+  courses.forEach((bh, row) => {
+    const joints: number[] = [], stops = row ? [half] : [-halfRoad(s), halfRoad(s), half];
+    for (let x = -half; x < half - 0.02; ) {
+      const stop = stops.find((v) => v > x + 0.02)!;
+      let to = x + bh * (1.15 + r() * 1.55);
+      const clash = under.find((v) => Math.abs(v - to) < 0.09);
+      if (clash !== undefined) to = clash + 0.13;
+      if (to > stop - 0.3) to = stop;
+      const w = to - x, uu = (x + to) / 2, foot = row ? y : Math.max(H(s, x + 0.03), H(s, to - 0.03)), tall = y + bh - foot;
       bricks.push(
-        G.destruction.add(toWorldAbs(s, uu, ground + bh / 2 + r * bh + 0.004 + r * 0.002, new THREE.Vector3()), theta(s), [w / 2 - 0.004, bh / 2, 0.15], {
-          visual: F.rubbleModel(w - 0.008, bh, 0.3, r * 7 + Math.round((x + half) * 3), r === rows - 1), dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
+        G.destruction.add(toWorldAbs(s, uu, foot + tall / 2 + 0.004 + row * 0.002, new THREE.Vector3()), theta(s), [w / 2 - 0.003, tall / 2, 0.15], {
+          visual: F.rubbleModel(w - 0.004, tall, 0.31, Math.floor(r() * 16), row === courses.length - 1), dynamic: true, density: 330, points: 8, label: 'Wall Brick', sound: 'stone', retain: 0.94, friction: 0.8,
         }),
       );
+      joints.push(to);
+      x = to;
     }
-  }
+    under = joints;
+    y += bh;
+  });
   // the bronze plaque's bolted to a stone in the middle, and goes wherever that goes
   const mid = toWorld(s, 0, 1.2);
   const held = bricks.reduce((a, b) => (b.mesh.position.distanceToSquared(mid) < a.mesh.position.distanceToSquared(mid) ? b : a));
