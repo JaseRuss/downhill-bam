@@ -113,6 +113,8 @@ export class HUD {
 
   bam(text = 'BAM!') {
     this.bamEl.textContent = text;
+    // a long one's no wider than a short one, and none of them hide what they're shouting about
+    this.bamEl.style.setProperty('--fit', `${150 / Math.max(4, text.length)}vw`);
     this.bamEl.classList.add('show');
     this.bamTimer = 0.7;
   }

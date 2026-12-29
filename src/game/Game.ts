@@ -654,7 +654,7 @@ export class Game {
     this.sfx.clubHit(r.power);
     this.sfx.rumble(0.6 + r.power * 0.5);
     this.sfx.cannon();
-    G.fx.dust(this.boot.toe, 2.4, 0xdddddd, 18);
+    G.fx.dust(this.boot.toe, 2, XMAS ? 0xf2f6ff : 0xb9b0a2, 30);
     this.rig.shake(0.8 + r.power * 0.6);
     this.hud.bam(BOOT_WORDS[Math.floor(Math.random() * BOOT_WORDS.length)]);
     this.mobile.buzz(60 + r.power * 80);

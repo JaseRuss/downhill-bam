@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { canvas } from '../art/Textures';
+import { G } from '../ctx';
 
 interface Particle {
   obj: THREE.Object3D;
@@ -14,22 +15,34 @@ interface Particle {
   fade: boolean;
   flutter?: number;
   follow?: THREE.Object3D;
+  /** It billows up off the ground at this height, rather than being sliced through by it. */
+  floor?: number;
   offset?: THREE.Vector3;
 }
 
-let puffTex: THREE.Texture | null = null;
+/** Billows of dust: a heap of soft lobes, lit from above and thinning out raggedly at the edge. A few, so no two side by side match. */
+const puffTex: THREE.Texture[] = [];
 function puff() {
-  if (puffTex) return puffTex;
-  const c = canvas(64, 64);
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,.55)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  puffTex = new THREE.CanvasTexture(c);
-  return puffTex;
+  if (!puffTex.length) for (let k = 0; k < 4; k++) {
+    const c = canvas(128, 128), g = c.getContext('2d')!;
+    const lobe = (x: number, y: number, r: number, l: number, a: number) => {
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      for (const [t, f] of [[0, 1], [0.35, 0.72], [0.7, 0.2], [1, 0]]) grad.addColorStop(t, `rgba(${l},${l},${l},${a * f})`);
+      g.fillStyle = grad;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    lobe(64, 66, 52, 214, 0.5);
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4 + k * 1.7, d = 34 * Math.sqrt((i + 0.5) / 26), r = 13 + ((i * 7 + k * 5) % 9) * 1.5;
+      const x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d * 0.9;
+      lobe(x, y + 3, r, 176, 0.17);
+      lobe(x - 1, y - 3, r * 0.8, 255, 0.24);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    puffTex.push(t);
+  }
+  return puffTex[Math.floor(Math.random() * puffTex.length)];
 }
 
 let starTex: THREE.Texture | null = null;
@@ -83,6 +96,7 @@ function feather() {
 }
 
 const GRIT = new THREE.Color(0x9a8f80);
+const DUSK = new THREE.Color(0.46, 0.54, 0.74);
 
 /** Splinters of glass, each a different broken shape. */
 const splinter = (k: number) => {
@@ -129,16 +143,17 @@ export class Fx {
     const tone = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 };
     tone.getHSL(hsl);
     if (hsl.l < 0.85) tone.lerp(GRIT, 0.45 + 0.45 * hsl.s);
-    if (XMAS) tone.multiplyScalar(0.55);
+    // by night what lights it is the blue of the sky and the snow
+    if (XMAS) tone.multiply(DUSK);
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.SpriteMaterial({ map: puff(), color: tone, transparent: true, opacity: 0.7, depthWrite: false });
+      const mat = new THREE.SpriteMaterial({ map: puff(), color: tone, transparent: true, opacity: 0.85, depthWrite: false, rotation: (Math.random() - 0.5) * 1.2 });
       mat.userData.own = true;
       const s = new THREE.Sprite(mat);
       s.scale.setScalar(size * (0.5 + Math.random() * 0.5));
       s.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * size, Math.random() * size * 0.5, (Math.random() - 0.5) * size));
       this.add({
         obj: s, vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0.6 + Math.random() * 1.4, (Math.random() - 0.5) * 2),
-        life: 0, max: 1.2 + Math.random() * 0.8, gravity: -0.4, drag: 1.5, grow: size * 1.4, spin: 0, fade: true,
+        life: 0, max: 1.2 + Math.random() * 0.8, gravity: -0.4, drag: 1.5, grow: size * 1.4, spin: 0, fade: true, floor: G.terrain?.heightAt(pos.x, pos.z),
       });
     }
   }
@@ -225,6 +240,7 @@ export class Fx {
         p.obj.rotation.y += p.spin * dt * 0.7;
       }
       if (p.grow) p.obj.scale.addScalar(p.grow * dt);
+      if (p.floor !== undefined && p.obj.position.y > p.floor - 0.5) p.obj.position.y = Math.max(p.obj.position.y, p.floor + p.obj.scale.y * 0.36);
       if (p.fade) {
         const m: any = (p.obj as any).material;
         if (m) m.opacity = (m.userData.baseOpacity ??= m.opacity) * (1 - k);

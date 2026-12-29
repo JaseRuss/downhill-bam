@@ -53,7 +53,7 @@
     #commentary { bottom: 26px; left: 50%; transform: translateX(-50%); max-width: min(90vw, 760px); background: rgba(20,18,16,.78); border: 3px solid var(--gold); border-radius: 14px; padding: 10px 18px 12px; font-family: 'Special Elite', monospace; font-size: 19px; text-shadow: none; opacity: 0; transition: opacity .25s; }
     #commentary b { font-family: 'Lilita One'; color: var(--gold); letter-spacing: 1px; margin-right: 8px; }
     #commentary.show { opacity: 1; }
-    #bam { inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Bangers', cursive; font-size: 180px; color: #ffd23f; -webkit-text-stroke: 6px #000; opacity: 0; transform: scale(.4) rotate(-8deg); transition: none; }
+    #bam { inset: 0 0 26vh; display: flex; align-items: center; justify-content: center; font-family: 'Bangers', cursive; font-size: min(180px, 26vh, var(--fit, 180px)); color: #ffd23f; -webkit-text-stroke: 6px #000; opacity: 0; transform: scale(.4) rotate(-8deg); transition: none; }
     #bam.show { opacity: 1; transform: scale(1) rotate(-8deg); transition: transform .12s cubic-bezier(.3,1.8,.6,1); }
     #swing { top: 96px; left: 50%; transform: translateX(-50%); display: none; text-align: center; }
     #swing .label { font-size: 22px; white-space: nowrap; }
@@ -205,7 +205,7 @@
     body.mobile #wanted { top: 68px; font-size: 18px; right: calc(14px + env(safe-area-inset-right)); }
     body.mobile #progress { top: 12px; width: 38vw; }
     body.mobile #commentary { font-size: 14px; bottom: 10px; max-width: 54vw; padding: 6px 12px 8px; }
-    body.mobile #bam { font-size: 110px; }
+    body.mobile #bam { font-size: min(110px, 26vh, var(--fit, 110px)); }
     body.mobile #swing { top: 64px; }
     body.mobile #swing .label { font-size: 17px; }
     body.mobile #aimhint { bottom: 150px; font-size: 16px; }
