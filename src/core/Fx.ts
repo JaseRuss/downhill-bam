@@ -45,6 +45,13 @@ function puff() {
   return puffTex[Math.floor(Math.random() * puffTex.length)];
 }
 
+/** A puff's a ball, though it's drawn flat: judged by its front, things it's wrapped round don't cut slices out of it. */
+const round = (sh: THREE.WebGLProgramParametersWithUniforms) => {
+  sh.vertexShader = sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', `gl_Position = projectionMatrix * mvPosition;
+    vec4 front = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + min(scale.x * 0.5, -mvPosition.z * 0.5), 1.0);
+    gl_Position.z = front.z / front.w * gl_Position.w;`);
+};
+
 let starTex: THREE.Texture | null = null;
 function star() {
   if (starTex) return starTex;
@@ -147,6 +154,7 @@ export class Fx {
     if (XMAS) tone.multiply(DUSK);
     for (let i = 0; i < n; i++) {
       const mat = new THREE.SpriteMaterial({ map: puff(), color: tone, transparent: true, opacity: 0.85, depthWrite: false, rotation: (Math.random() - 0.5) * 1.2 });
+      mat.onBeforeCompile = round;
       mat.userData.own = true;
       const s = new THREE.Sprite(mat);
       s.scale.setScalar(size * (0.5 + Math.random() * 0.5));
