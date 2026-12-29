@@ -222,6 +222,9 @@ function leaded() {
       .replace('#include <map_fragment>', /* glsl */ `
         vec4 lt = texture2D(map, vMapUv);
         float leadK = 1.0 - smoothstep(0.02, 0.14, lt.a), pane = fract(lt.a * 53.0);
+        // which piece it is can only be told where a piece is bigger than a pixel: past that it's noise, and it sparkled
+        vec2 px = fwidth(vMapUv * vec2(textureSize(map, 0)));
+        pane = mix(pane, 0.5, max(smoothstep(0.8, 1.7, max(px.x, px.y)), smoothstep(0.04, 0.3, fwidth(lt.a * 53.0))));
         diffuseColor.rgb = mix(lt.rgb * ${XMAS ? '0.05' : '0.085'}, vec3(0.045), leadK);`)
       .replace('#include <color_fragment>', '')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.09 + 0.12 * pane, 0.62, leadK);')

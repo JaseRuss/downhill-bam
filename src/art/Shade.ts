@@ -319,10 +319,13 @@ const MAPS = /* glsl */ `
   float a1 = texture2D(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y * 0.22) * 0.83).r, a2 = texture2D(uNoise, vec2(vWinP.z - vWinP.x, vWinP.y) * 0.47 + 0.3).g;
   // rain settles on the shoulders and runs down from there in streaks
   float a3 = texture2D(uNoise, vec2(vWinP.x + vWinP.z, vWinP.y * 0.3) * 2.9 + 0.6).b;
-  float green = 0.72 * smoothstep(0.5, 0.95, a1 * 0.46 + a2 * 0.22 + a3 * 0.3 + 0.36 * max(up, 0.0) - 0.1 * (1.0 - sh));
-  diffuseColor.rgb = mix(vec3(0.062, 0.047, 0.033), vec3(0.112, 0.168, 0.135), green) * mix(0.5, 1.0, sh) * (0.86 + 0.28 * a3);
-  roughnessFactor = mix(0.44, 0.8, green);
-  metalnessFactor = mix(0.6, 0.12, green);
+  float wet = a1 * 0.5 + a2 * 0.2 + a3 * 0.3 + 0.3 * max(up, 0.0) - 0.12 * max(-up, 0.0) + 0.16 * (1.0 - sh);
+  float green = 0.85 * smoothstep(0.5, 0.74, wet);
+  // near black where it's sheltered, brown where the weather and hands have kept it bare, verdigris in the runs
+  vec3 bare = mix(vec3(0.034, 0.027, 0.021), vec3(0.092, 0.062, 0.036), smoothstep(0.35, 0.6, a2 * 0.7 + 0.3 * a3));
+  diffuseColor.rgb = mix(bare, vec3(0.135, 0.225, 0.185) * (0.75 + 0.5 * a3), green) * mix(0.45, 1.0, sh);
+  roughnessFactor = mix(0.36, 0.85, green);
+  metalnessFactor = mix(0.65, 0.05, green);
 }
 #endif
 #ifdef GROUND
