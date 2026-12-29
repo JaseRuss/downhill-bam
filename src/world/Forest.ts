@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLATFORM } from '../core/Platform';
 import { XMAS } from '../season/Season';
-import { KINDS, farTreeMaterial, photographTrees, treeMaterial, treeShape, treeUniforms } from '../art/Trees';
+import { COPPER, KINDS, farTreeMaterial, photographTrees, treeMaterial, treeShape, treeUniforms } from '../art/Trees';
 import { land, landAt } from './Country';
 import { baseH, COURSE, edge, MARKS, toRoad } from './Road';
 
@@ -176,7 +176,7 @@ class Weight {
     this.mesh.setMatrixAt(this.n, M);
     // the same as the far trees do with these
     const l = 0.72 + 0.56 * t.light, c = t.warm > 1.5, w = c ? t.warm - 2 : t.warm;
-    this.tint.setXYZ(this.n, (0.86 + 0.36 * w) * l * (c ? 0.82 : 1), (0.98 + 0.08 * w) * l * (c ? 0.30 : 1), (0.95 - 0.17 * w) * l * (c ? 0.62 : 1));
+    this.tint.setXYZ(this.n, (0.86 + 0.36 * w) * l * (c ? COPPER[0] : 1), (0.98 + 0.08 * w) * l * (c ? COPPER[1] : 1), (0.95 - 0.17 * w) * l * (c ? COPPER[2] : 1));
     this.n++;
   }
   done() {

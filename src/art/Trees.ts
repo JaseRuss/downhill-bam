@@ -24,6 +24,9 @@ export interface TreeKind {
   gap: number; lift: number;
   green: [number, number, number];
 }
+/** What turns a green tree into a copper beech: wine red where the sun's on it, near purple where it isn't. */
+export const COPPER = [0.95, 0.3, 2.5];
+
 export const KINDS: TreeKind[] = [
   // a lime: tall, dense, egg-shaped
   { h: 15, r: 5.0, low: 2.6, domes: 17, fat: 0.40, leaf: 0, sprig: 1.75, gap: 1.0, lift: -0.12, green: [0.80, 0.92, 0.62] },
@@ -349,7 +352,7 @@ export function treeMaterial(kind: number, fine: boolean) {
           vec3 wood = texture2D(uBark, vBark / 1.2).rgb * vec3(${bare ? '1.25, 1.2, 1.15' : '0.95, 0.95, 0.9'});
           vec3 green = leaf.rgb * vec3(${g.map((v) => v.toFixed(3)).join(', ')});
           ${bare ? 'green = wood * 1.1 + leaf.rgb * 0.12;' : 'green *= mix(vec3(0.74, 0.79, 0.76), vec3(1.02, 0.86, 0.62), vFol.y);'}
-          diffuseColor = vec4(mix(wood, green * (0.72 + 0.56 * vFol.z), vFol.w) * vTint * vFol.x, mix(1.0, leaf.a, vFol.w));
+          diffuseColor = vec4(mix(wood * dot(vTint, vec3(0.333)), green * (0.72 + 0.56 * vFol.z) * vTint, vFol.w) * vFol.x, mix(1.0, leaf.a, vFol.w));
           ${XMAS ? 'float fr = frost(inverseTransformDirection(treeN, viewMatrix), vWinP, vFol.w); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93) * (0.55 + 0.45 * vFol.x), fr);' : ''}
         }`)
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${fine || PLATFORM.mobile ? '' : 'diffuseColor.a *= vFade;'}`)
@@ -520,7 +523,7 @@ export function farTreeMaterial() {
         vec2 px = fwidth(vQ) * ${FRAME}.0;
         tc.a *= 1.0 + 0.2 * max(0.0, log2(max(max(px.x, px.y), 1e-3)));
         tn = normalize(vec3(tn.x * vYaw.y + tn.z * vYaw.x, tn.y, tn.z * vYaw.y - tn.x * vYaw.x));
-        diffuseColor = vec4(tc.rgb * tc.rgb / 1.6 * mix(vec3(0.86, 0.98, 0.95), vec3(1.22, 1.06, 0.78), vHow.z > 1.5 ? vHow.z - 2.0 : vHow.z) * (vHow.z > 1.5 ? vec3(0.82, 0.30, 0.62) : vec3(1.0)) * (0.72 + 0.56 * vHow.w), tc.a);
+        diffuseColor = vec4(tc.rgb * tc.rgb / 1.6 * mix(vec3(0.86, 0.98, 0.95), vec3(1.22, 1.06, 0.78), vHow.z > 1.5 ? vHow.z - 2.0 : vHow.z) * (vHow.z > 1.5 ? vec3(${COPPER.map((v) => v.toFixed(2)).join(', ')}) : vec3(1.0)) * (0.72 + 0.56 * vHow.w), tc.a);
         // light it where the leaves are, not where the card is
         vec3 treeP = vWinP + tn * vYaw.z * vec3(0.8, 0.45, 0.8);
         ${XMAS ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93) * 0.8, frost(tn, treeP, 1.0));' : ''}
