@@ -275,6 +275,36 @@ export function tolboothClockModel() {
 // =====================================================================
 // Holyrood
 // =====================================================================
+/** A thistle in the flat, about 0.8 m high about its middle: a scaly bulb, a tuft, a stem and a pair of jagged leaves. */
+function thistle(p: Parts, body: THREE.Material, tuft: THREE.Material, at: V3, k = 1, leaves = true) {
+  const s = new Parts();
+  s.add(pipe([[0, -0.42, 0], [0.012, -0.28, 0], [0, -0.1, 0]], 0.022, { seg: 6, curve: true, steps: 3 }), body);
+  s.add(ball(0.135, q(16, 9), 1, 0.95, 0.62), body, [0, -0.02, 0]);
+  if (FINE) for (let r = 0; r < 3; r++) for (let i = -2; i <= 2; i++) {
+    // its scales, each row set between the ones below
+    const a = (i + (r % 2) * 0.5) * 0.52, y = -0.09 + r * 0.065, w = 0.135 * Math.cos((y + 0.02) * 6);
+    if (Math.abs(a) < 1.4) for (const z of [-1, 1]) s.add(OCTA, body, [Math.sin(a) * w, y, z * Math.cos(a) * w * 0.62], null, [0.016, 0.03, 0.012]);
+  }
+  s.add(lathe([[0.06, 0.09], [0.1, 0.115], [0.1, 0.13], [0.07, 0.15]], q(14, 8), { cap: 'none' }), body, [0, 0, 0], null, [1, 1, 0.62]);
+  s.add(lathe([[0.075, 0.11], [0.09, 0.19], [0.12, 0.27], [0.0001, 0.29]], q(14, 8), { cap: 'none', crease: 30 }), tuft, [0, 0, 0], null, [1, 1, 0.6]);
+  // the bristles, splaying out of it
+  for (const [n, r0, h, o] of FINE ? [[14, 0.115, 0.33, 0], [9, 0.07, 0.35, 0.3], [1, 0, 0.36, 0]] : [[8, 0.1, 0.33, 0]]) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + o, c = Math.cos(a) * r0, d = Math.sin(a) * r0 * 0.6;
+    s.add(cyl(0.004, 0.024, 0.2, 5), tuft, [c * 1.12, h - 0.06, d * 1.12], [(d / 0.1) * 0.3, 0, -(c / 0.1) * 0.3]);
+  }
+  if (leaves) for (const m of [-1, 1]) {
+    const leaf: [number, number][] = [[0, -0.36], [0.1, -0.33], [0.13, -0.38], [0.2, -0.27], [0.26, -0.29], [0.28, -0.17], [0.35, -0.16], [0.32, -0.04], [0.37, 0.05], [0.27, 0.02], [0.24, -0.07], [0.18, -0.05], [0.16, -0.15], [0.1, -0.14], [0.07, -0.23], [0, -0.27]];
+    s.add(extrude(m > 0 ? leaf : leaf.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.03), body);
+    s.add(pipe([[0, -0.32, 0], [m * 0.17, -0.21, 0], [m * 0.33, 0.0, 0]], [0.02, 0.018, 0.006], { seg: 5, curve: true, steps: 4 }), body);
+  }
+  p.sub(s, at, [0, 0, 0], k);
+}
+
+/** A pair of scrolls that meet in a heart, w wide and h high about their middle: what a smith fills a frieze with. */
+function heart(p: Parts, m: THREE.Material, at: V3, w: number, h: number, t: number) {
+  for (const s of [-1, 1]) p.add(pipe(([[0, -0.5], [-0.34, -0.12], [-0.46, 0.24], [-0.27, 0.48], [-0.08, 0.3], [-0.15, 0.08], [-0.28, 0.14], [-0.25, 0.26]] as const).map(([x, y]) => [at[0] + s * x * w, at[1] + y * h, at[2]] as V3), [t, t, t, t, t * 0.9, t * 0.8, t * 0.8, t * 1.5], { seg: q(6, 4), curve: true, steps: q(4, 2) }), m);
+}
+
 /** A gate pier: panelled stone, a moulded cap, a gilt urn. 3.8 m of stone, centred. */
 export function gatePostModel() {
   return model('gatepost', () => {
@@ -282,7 +312,24 @@ export function gatePostModel() {
     const stone = M.stone(36, 52, 81), pale = dressed(36, 60), gold = M.gold();
     p.add(sbox(0.9, 3.8, 0.9), stone);
     p.add(sbox(1.06, 0.5, 1.06), stone, [0, -1.65, 0]);
-    for (let k = 0; k < 4; k++) p.add(UNIT, pale, [Math.sin(k * HALF) * 0.455, 0.1, Math.cos(k * HALF) * 0.455], [0, k * HALF, 0], [0.5, 2.2, 0.03]);
+    // on each face a sunk panel in a moulded frame, and down it a drop of thistles hung from a ribbon
+    const sunk = dressed(36, 38);
+    for (let k = 0; k < 4; k++) {
+      const f = new Parts();
+      f.add(UNIT, sunk, [0, 0, 0], null, [0.5, 2.2, 0.03]);
+      for (const m of [-1, 1]) {
+        f.add(rbox(0.06, 2.32, 0.07, 0.015, 1), pale, [m * 0.27, 0, 0.012]);
+        f.add(rbox(0.6, 0.06, 0.07, 0.015, 1), pale, [0, m * 1.13, 0.012]);
+        // the ribbon's two loops and its tails
+        f.add(pipe([[0, 0.86, 0.03], [m * 0.1, 0.95, 0.045], [m * 0.17, 0.89, 0.04], [m * 0.1, 0.82, 0.045], [0, 0.86, 0.03]], 0.018, { seg: 5, curve: true, steps: 3 }), pale);
+        f.add(pipe([[0, 0.86, 0.03], [m * 0.08, 0.74, 0.04], [m * 0.06, 0.64, 0.03], [m * 0.12, 0.54, 0.03]], [0.018, 0.018, 0.016, 0.008], { seg: 5, curve: true, steps: 3 }), pale);
+      }
+      f.add(ball(0.04, 8), pale, [0, 0.86, 0.04]);
+      f.add(pipe([[0, 0.86, 0.02], [0, -0.98, 0.02]], 0.014, { seg: 5 }), pale);
+      for (const [y, z] of [[0.42, 0.52], [-0.1, 0.6], [-0.66, 0.52]]) thistle(f, pale, pale, [0, y, 0.025], z);
+      f.add(lathe([[0.012, -0.94], [0.045, -0.97], [0.03, -1.0], [0.05, -1.06], [0.0001, -1.06]], 8, { cap: 'none' }), pale, [0, 0, 0.02]);
+      p.sub(f, [Math.sin(k * HALF) * 0.455, 0.1, Math.cos(k * HALF) * 0.455], [0, k * HALF, 0]);
+    }
     band(p, pale, 1.72, 0.9, 0.14, 0.32);
     // joints cut into the pier, and an open stone crown on top with a gilt orb and cross
     for (const y of [-1.0, -0.4, 0.2, 0.8, 1.4]) p.add(UNIT, color(0x5d564a, 0.95), [0, y, 0], null, [0.906, 0.025, 0.906]);
@@ -313,24 +360,63 @@ export function sideRailingModel() {
   });
 }
 
-/** One leaf of the palace gates: 3.2 x 2.8 m of ironwork with a gilt cartouche, centred. */
+/** One leaf of the palace gates: 3.2 x 2.8 m of wrought iron, a crowned thistle in a gilt roundel at its heart, centred. */
 export function gateLeafModel() {
   return model('gateleaf', () => {
-    const p = new Parts();
-    const iron = M.black(), gold = M.gold();
-    for (let i = 0; i <= 20; i++) {
-      const x = -1.55 + i * 0.155;
-      // the tops sweep up to the meeting stile
-      const h = 2.8 + 0.3 * Math.sin((i / 20) * Math.PI);
-      p.add(UNIT, iron, [x, -1.4 + h / 2, 0], null, [0.03, h, 0.03]);
-      p.add(OCTA, gold, [x, -1.4 + h + 0.06, 0], null, [0.04, 0.12, 0.04]);
+    const p = new Parts(), N = 20, R = 0.5, CY = 0.62;
+    const iron = M.black(), gold = M.gold(), bar = (x: number, y0: number, y1: number, t = 0.015) => p.add(cyl(t, t, y1 - y0, q(7, 5)), iron, [x, (y0 + y1) / 2, 0]);
+    // the hanging and the meeting stiles, square and stout
+    for (const x of [-1.56, 1.56]) {
+      p.add(rbox(0.075, 3.0, 0.075, 0.01, 1), iron, [x, 0.08, 0]);
+      p.add(ball(0.055, q(12, 8)), gold, [x, 1.63, 0]);
     }
-    for (const y of [-1.2, 0, 1.2]) p.add(UNIT, iron, [0, y, 0], null, [3.2, 0.06, 0.05]);
-    p.add(UNIT, iron, [0, -0.98, 0], null, [3.2, 0.44, 0.02]);
-    if (FINE) for (let i = 0; i < 6; i++) p.add(torus(0.2, 0.02, q(12, 8), 4), iron, [-1.3 + i * 0.52, 0.28, 0]);
-    p.add(cyl(0.42, 0.42, 0.07, q(18, 10)), gold, [0, 0.75, 0], [HALF, 0, 0]);
-    p.add(torus(0.5, 0.04, q(18, 10), 5), gold, [0, 0.75, 0]);
-    p.add(extrude([[-0.2, 0], [-0.26, 0.2], [-0.13, 0.12], [0, 0.26], [0.13, 0.12], [0.26, 0.2], [0.2, 0]], 0.06), gold, [0, 1.22, 0]);
+    for (let i = 1; i < N; i++) {
+      // the tops sweep up to the middle of the leaf, and the bars stop at the roundel
+      const x = -1.55 + i * 0.155, top = 1.42 + 0.26 * Math.sin((i / N) * Math.PI), d = Math.abs(x) < R ? Math.sqrt(R * R - x * x) : 0;
+      if (d) {
+        bar(x, 0.02, CY - d);
+        if (Math.abs(x) > 0.24) bar(x, CY + d, top);
+      } else bar(x, 0.02, top);
+      bar(x, -1.34, -0.36);
+      if (Math.abs(x) > 0.24) {
+        p.add(lathe([[0.016, 0], [0.028, 0.012], [0.016, 0.03], [0.034, 0.075], [0.0001, 0.19]], q(8, 4), { cap: 'none' }), gold, [x, top - 0.01, 0]);
+      }
+      // dog bars between, to keep out anything lower than a trolley
+      if (FINE) {
+        bar(x + 0.0775, -1.34, -0.62, 0.011);
+        p.add(OCTA, iron, [x + 0.0775, -0.56, 0], null, [0.026, 0.09, 0.026]);
+      }
+    }
+    for (const [y, h] of [[-1.34, 0.08], [-0.72, 0.035], [-0.36, 0.05], [0.02, 0.05], [1.24, 0.05]]) for (const m of y > 1 ? [-1, 1] : [0]) {
+      // (the top one's broken by the roundel's crown)
+      p.add(rbox(m ? 1.27 : 3.12, h, 0.06, 0.008, 1), iron, [m * 0.925, y, 0]);
+    }
+    // a frieze of scrolls between the two middle rails, a gilt collar on each
+    for (let i = 0; i < 8; i++) {
+      const x = -1.365 + i * 0.39;
+      heart(p, iron, [x, -0.17, 0], 0.37, 0.3, 0.013);
+      p.add(rbox(0.05, 0.04, 0.05, 0.008, 1), gold, [x, -0.31, 0]);
+      if (FINE && i) p.add(ball(0.02, 7), gold, [x - 0.195, -0.17, 0]);
+    }
+    // the roundel: two rings with beads between them
+    p.add(torus(R, 0.034, q(40, 22), q(8, 5)), gold, [0, CY, 0]);
+    p.add(torus(R - 0.085, 0.014, q(36, 20), 5), gold, [0, CY, 0]);
+    if (FINE) for (let i = 0; i < 32; i++) p.add(ball(0.016, 6), gold, [Math.cos((i / 16) * Math.PI) * (R - 0.05), CY + Math.sin((i / 16) * Math.PI) * (R - 0.05), 0]);
+    thistle(p, gold, color(0x5a2468, 0.6), [0, CY + 0.01, 0], 0.94);
+    // the crown over it: a jewelled band, fleurs, a crimson cap and two arches to the orb
+    const Y = CY + R + 0.03, crown = new Parts();
+    crown.add(lathe([[0.2, 0], [0.215, 0.012], [0.2, 0.025], [0.2, 0.06], [0.215, 0.07], [0.205, 0.085], [0.18, 0.085], [0.18, 0]], q(20, 12), { cap: 'none' }), gold);
+    crown.add(lathe([[0.18, 0.05], [0.185, 0.12], [0.165, 0.19], [0.11, 0.25], [0.0001, 0.275]], q(16, 10), { cap: 'none' }), color(0x6e0f1c, 0.85));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+      crown.add(OCTA, gold, [c * 0.205, 0.13, d * 0.205], [0, -a, 0], i % 2 ? [0.02, 0.05, 0.035] : [0.022, 0.07, 0.05]);
+      crown.add(ball(0.017, 6), i % 2 ? color(0x16407c, 0.2, 0.3) : color(0x9c1224, 0.2, 0.3), [c * 0.205, 0.043, d * 0.205]);
+      if (i % 2 === 0) crown.add(pipe([[c * 0.2, 0.09, d * 0.2], [c * 0.235, 0.2, d * 0.235], [c * 0.16, 0.32, d * 0.16], [0, 0.3, 0]], 0.017, { seg: 6, curve: true, steps: 4 }), gold);
+    }
+    crown.add(ball(0.045, 10), gold, [0, 0.345, 0]);
+    crown.add(rbox(0.018, 0.1, 0.018, 0.004, 1), gold, [0, 0.43, 0]);
+    crown.add(rbox(0.065, 0.018, 0.018, 0.004, 1), gold, [0, 0.44, 0]);
+    p.sub(crown, [0, Y, 0]);
     return p.build();
   });
 }

@@ -25,7 +25,7 @@ export interface TreeKind {
   green: [number, number, number];
 }
 /** What turns a green tree into a copper beech: wine red where the sun's on it, near purple where it isn't. */
-export const COPPER = [0.95, 0.3, 2.5];
+export const COPPER = [0.66, 0.23, 1.25];
 
 export const KINDS: TreeKind[] = [
   // a lime: tall, dense, egg-shaped

@@ -110,7 +110,7 @@ def main():
         px = np.power(e, 1 / 2.2) * 255
         px += (np.random.default_rng(1).random(px.shape[:2]) - .5)[..., None]
         im = Image.fromarray(np.clip(px + .5, 0, 255).astype(np.uint8))
-        im.save(f"{out}/sky_{name}.webp", quality=86, method=6)
+        im.save(f"{out}/sky_{name}.webp", quality=95, method=6)
         if name == "dusk":
             t = Image.fromarray((np.clip(a[..., 3], 0, 1) * 255 + .5).astype(np.uint8)).resize((w // 4, w // 16), Image.LANCZOS)
             t.save(f"{out}/sky_dusk_clear.webp", quality=80, method=6)
