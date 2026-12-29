@@ -7,7 +7,7 @@ import { QUALITY } from '../core/Platform';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color } from '../art/Materials';
 import { ball, cyl, fullNormals, loft, model, Parts, q, rbox, slimNormals } from '../art/Model';
-import { theta, toWorld, toRoad, forward, right } from '../world/Road';
+import { edgeL, edgeR, theta, toWorld, toRoad, forward, right } from '../world/Road';
 import { bakeFigure, buildHuman, emptyWardrobe, GRIP, Idle, IDLES, poseIdle, poseSelfie, Selfie, reach, carollerOutfit, cyclistOutfit, doormanOutfit, workerOutfit, fanOutfit, wizardOutfit, influencerOutfit, marcherOutfit, poseRun, ghostOutfit, mimeOutfit, piperOutfit, poseFlail, poseSplat, poseStand, Rig, touristOutfit } from '../art/Humanoid';
 import { apron, bagpipes, bicycle, bumbag, camera, helmet, hiVis, lantern, phone, pointyHat, scarf, songbook, shades, specs, umbrella, wand } from '../art/Accessories';
 
@@ -543,19 +543,20 @@ export function bird(gull: boolean) {
     // tail, belly and breast all in one, then the folded back over the top
     const body = new Parts();
     body.add(loft([
-      { t: -0.125, w: 0.022, d: [0.012, 0.012], x: 0.03 },
-      { t: -0.08, w: 0.046, d: [0.032, 0.03], x: 0.017 },
+      { t: -0.125, w: 0.02, d: [0.01, 0.012], x: 0.004 },
+      { t: -0.08, w: 0.04, d: [0.026, 0.03], x: 0.004 },
       { t: -0.02, w: 0.06, d: [0.05, 0.05], x: 0.002 },
       { t: 0.045, w: 0.065, d: [0.056, 0.058], x: 0 },
       { t: 0.092, w: 0.054, d: [0.05, 0.05], x: 0.016 },
       { t: 0.12, w: 0.03, d: [0.034, 0.03], x: 0.036 },
     ], { axis: 'x', seg: s, sub: 2, cap: 'round', dome: 0.012 }), coat);
     body.add(loft([
-      { t: -0.215, w: 0.036, d: [0.004, 0.004], x: 0.026 },
-      { t: -0.15, w: 0.03, d: [0.007, 0.006], x: 0.03 },
-      { t: -0.09, w: 0.028, d: [0.014, 0.01], x: 0.03 },
+      // the tail sits under the folded wing tips
+      { t: -0.205, w: 0.034, d: [0.004, 0.004], x: -0.008 },
+      { t: -0.15, w: 0.028, d: [0.006, 0.006], x: 0 },
+      { t: -0.09, w: 0.024, d: [0.01, 0.01], x: 0.006 },
     ], { axis: 'x', seg: 8, sub: 1, cap: 'flat' }), gull ? coat : back);
-    if (!gull) body.add(rbox(0.028, 0.0095, 0.074, 0.003, 1), dark, [-0.202, 0.026, 0]);
+    if (!gull) body.add(rbox(0.028, 0.0095, 0.074, 0.003, 1), dark, [-0.194, -0.007, 0]);
     for (const z of [-0.026, 0.026]) {
       body.add(cyl(0.0045, 0.0045, 0.062, 5), leg, [0.006, -0.073, z]);
       for (const a of [-0.45, 0, 0.45]) body.add(rbox(0.034, 0.005, 0.0065, 0.002, 1), leg, [0.006 + Math.cos(a) * 0.016, -0.1015, z - Math.sin(a) * 0.016], [0, a, 0]);
@@ -578,8 +579,8 @@ export function bird(gull: boolean) {
       head.add(ball(0.0065, 6), c(0xe4e2da), [0.036, 0.004, 0]);
     }
     for (const z of [-1, 1]) {
-      head.add(ball(0.0062, 7), c(gull ? 0xe9d26a : 0xd4622a, 0.3), [0.0165, 0.007, z * 0.0262]);
-      head.add(ball(0.0042, 6), c(0x08080a, 0.12), [0.0178, 0.007, z * 0.0296]);
+      head.add(ball(0.0062, 7), c(gull ? 0xe9d26a : 0xd4622a, 0.3), [0.0165, 0.007, z * 0.0234]);
+      head.add(ball(0.0042, 6), c(0x08080a, 0.12), [0.0178, 0.007, z * 0.0272]);
     }
     const h = head.build(new THREE.Group());
     h.position.set(0.118, 0.1, 0);
@@ -604,7 +605,7 @@ export function bird(gull: boolean) {
       const w = wing.build(new THREE.Group());
       w.name = 'wing';
       w.position.set(0.056, 0.024, z * 0.064);
-      w.rotation.set(z * 0.1, -z * 1.74, -1.0, 'YXZ'); // folded along the flank, front edge down
+      w.rotation.set(z * -0.03, -z * 1.77, -1.0, 'YXZ'); // folded along the flank, front edge down
       g.add(w);
     }
     g.scale.setScalar(k);
@@ -617,8 +618,8 @@ function farBird(gull: boolean) {
   return model(`farbird|${gull}`, () => dry(() => {
     const p = new Parts(), k = gull ? 1.3 : 1, coat = color(gull ? 0xf6f6f2 : 0x6d7681, 0.62), back = color(gull ? 0xa3abb4 : 0x7d8791, 0.62), hood = color(gull ? 0xfafaf6 : 0x3d454f, 0.62), dark = color(gull ? 0x17181a : 0x23262b, 0.62);
     p.add(loft([{ t: -0.13, w: 0.03, d: 0.02, x: 0.03 }, { t: 0.02, w: 0.066, d: 0.054 }, { t: 0.12, w: 0.03, d: 0.034, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), coat);
-    p.add(loft([{ t: -0.215, w: 0.03, d: 0.005, x: 0.026 }, { t: -0.02, w: 0.069, d: 0.02, x: 0.034 }, { t: 0.06, w: 0.05, d: 0.02, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), back);
-    p.add(rbox(0.04, 0.012, 0.09, 0.002, 1), dark, [-0.19, 0.026, 0]);
+    p.add(loft([{ t: -0.215, w: 0.03, d: 0.005, x: 0.006 }, { t: -0.02, w: 0.069, d: 0.02, x: 0.034 }, { t: 0.06, w: 0.05, d: 0.02, x: 0.036 }], { axis: 'x', seg: 6, cap: 'flat' }), back);
+    p.add(rbox(0.04, 0.012, 0.09, 0.002, 1), dark, [-0.19, 0.008, 0]);
     p.add(loft([{ t: 0, w: 0.045, d: 0.044, x: 0.084 }, { t: 0.09, w: 0.032, d: 0.033, x: 0.12 }], { axis: 'y', seg: 6, cap: 'round' }), hood);
     p.add(cyl(0.001, 0.009, 0.045, 4), color(gull ? 0xf0b52c : 0x2a2a2c, 0.5), [0.17, 0.095, 0], [0, 0, -Math.PI / 2]);
     p.add(cyl(0.006, 0.006, 0.07, 3), color(0xb0525c, 0.6), [0.006, -0.07, 0.02]);
@@ -637,6 +638,12 @@ interface Pigeon {
   vel: THREE.Vector3;
   flying: boolean;
   t: number;
+  /** Where on the street, what it's up to, and for how much longer. */
+  s: number;
+  u: number;
+  yaw: number;
+  mode: 'look' | 'peck' | 'walk';
+  left: number;
 }
 
 class Flock {
@@ -645,17 +652,63 @@ class Flock {
   startled = false;
   scored = false;
 
+  private home: [number, number];
+  /** How high a bird's middle is with its feet on the ground. */
+  private get stand() { return this.gulls ? 0.135 : 0.104; }
+  private keep(s: number, u: number) { return THREE.MathUtils.clamp(u, -edgeL(s) + 0.5, edgeR(s) - 0.5); }
+
+  /** Pottering about: a look round, a few pecks, a short walk with the head going. */
+  private potter(b: Pigeon, dt: number) {
+    const head = b.near.children[1];
+    if ((b.left -= dt) <= 0) {
+      const r = Math.random();
+      b.mode = r < 0.4 ? 'peck' : r < 0.75 ? 'walk' : 'look';
+      b.left = b.mode === 'peck' ? 0.8 + Math.random() * 1.6 : b.mode === 'walk' ? 0.6 + Math.random() * 1.4 : 0.5 + Math.random() * 1.5;
+      if (b.mode === 'walk') {
+        // back towards the others if it has strayed
+        const out = Math.hypot(b.s - this.home[0], b.u - this.home[1]) > 1.6;
+        b.yaw = out ? Math.atan2(-(this.center.z - b.mesh.position.z), this.center.x - b.mesh.position.x) : b.yaw + (Math.random() - 0.5) * 2.6;
+      }
+      b.t = 0;
+    }
+    const turn = THREE.MathUtils.euclideanModulo(b.yaw - b.mesh.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+    b.mesh.rotation.y += turn * Math.min(1, dt * 7);
+    let x = 0.118, y = 0.1, dip = 0, look = 0;
+    if (b.mode === 'peck') {
+      const k = Math.max(0, Math.sin(b.t * 9)) ** 0.7 * Math.min(1, b.left * 5);
+      x += 0.035 * k; y -= 0.105 * k; dip = -0.75 * k;
+    } else if (b.mode === 'walk') {
+      const v = this.gulls ? 0.42 : 0.34, th = theta(b.s), dx = Math.cos(b.mesh.rotation.y) * v * dt, dz = -Math.sin(b.mesh.rotation.y) * v * dt;
+      b.s += dx * Math.sin(th) + dz * Math.cos(th);
+      b.u = this.keep(b.s, b.u - dx * Math.cos(th) + dz * Math.sin(th));
+      toWorld(b.s, b.u, this.stand, b.mesh.position);
+      // a pigeon's head stays put while the body catches it up, then darts on
+      if (!this.gulls) { const f = (b.t * 3.4) % 1; x += f < 0.7 ? 0.016 - f * 0.046 : -0.016 + (f - 0.7) * 0.107; }
+    } else look = Math.sin(b.t * 2.1) > 0 ? 0.5 : -0.4;
+    head.position.set(x, y, 0);
+    head.rotation.z = dip;
+    head.rotation.y += (look - head.rotation.y) * Math.min(1, dt * 12);
+  }
+
   constructor(s: number, u: number, n: number, public gulls = false) {
     this.center = toWorld(s, u, 0);
+    this.home = [s, u];
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group(), near = bird(gulls), far = farBird(gulls);
       g.add(near, far);
-      const p = toWorld(s + (Math.random() - 0.5) * 3, u + (Math.random() - 0.5) * 2.5, 0.1);
-      g.position.copy(p);
-      g.rotation.y = Math.random() * 6;
+      // each on its own bit of ground, and none of them in the wall
+      let bs = s, bu = u;
+      for (let k = 0; k < 12; k++) {
+        bs = s + (Math.random() - 0.5) * 3;
+        bu = this.keep(bs, u + (Math.random() - 0.5) * 2.5);
+        if (!this.birds.some((o) => (o.s - bs) ** 2 + (o.u - bu) ** 2 < 0.2)) break;
+      }
+      const yaw = Math.random() * Math.PI * 2;
+      toWorld(bs, bu, this.stand, g.position);
+      g.rotation.y = yaw;
       G.scene.add(g);
       const b: Pigeon = {
-        mesh: g, near, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5,
+        mesh: g, near, vel: new THREE.Vector3(), flying: false, t: Math.random() * 5, s: bs, u: bu, yaw, mode: 'look', left: Math.random() * 2,
         lod: (c) => { near.visible = b.flying || g.position.distanceToSquared(c) < 100; far.visible = !near.visible; },
       };
       this.birds.push(b);
@@ -688,8 +741,7 @@ class Flock {
           if (c.name === 'wing') c.rotation.set(Math.sin(b.t * 40) * 0.9 * (c.position.z > 0 ? 1 : -1), 0, 0);
         });
       } else {
-        // peck peck
-        b.near.children[1].position.y = 0.08 - Math.max(0, Math.sin(b.t * 6)) * 0.07;
+        this.potter(b, dt);
       }
     }
   }
