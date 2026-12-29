@@ -139,7 +139,14 @@ export class HUD {
       const mx = Math.min(w / 2, p.w / 2 + 12), x = Math.min(w - mx, Math.max(mx, (v.x * 0.5 + 0.5) * w));
       let y = Math.min(h * 0.82, Math.max(Math.min(h * 0.2, 130), (-v.y * 0.5 + 0.5) * h));
       // the newest goes where it happened, older ones shuffle up out of its way
-      for (const [px, py, pw, ph] of put) if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < (ph + p.h) * 0.36) y = py - (ph + p.h) * 0.36;
+      // (looking again after each move: out of the way of one can be on top of the next)
+      for (let k = 0, moved = true; moved && k < 12; k++) {
+        moved = false;
+        for (const [px, py, pw, ph] of put) {
+          const gap = (ph + p.h) * 0.42;
+          if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < gap - 0.5) { y = py - gap; moved = true; }
+        }
+      }
       put.push([x, y, p.w, p.h]);
       p.el.style.left = `${x}px`;
       p.el.style.top = `${y}px`;
