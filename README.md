@@ -97,7 +97,9 @@ Both courses follow the real streets, shortened to about 0.4 of their length. Ev
 - One shader extension (`src/art/Shade.ts`) covers every surface: sunlight, sky light, light bounced off the street, haze and the ground's wear and paint. `Light.ts` surveys the finished street at start-up and works out how much sky each spot can see.
 - Stone, setts, slate, paving, grass and bark (`public/tex`) are tiling textures with relief, made by the scripts in `tools/textures`. The skies are rendered by `tools/sky/sky.c`. `Post.ts` does the final grade, bloom and contact shading.
 - The sea (`Water.ts`) is waves in a shader over a map of how far it is to the shore, which is where the froth goes.
-- Only what can be seen from the street is drawn (`Sight.ts`), and a slow computer steps down through lighter settings by itself, remembering where it got to.
+- Only what can be seen from the street is drawn (`Sight.ts`), and a slow computer steps down through lighter settings by itself, remembering where it got to. If a step down doesn't speed things up, it goes back to the better picture.
+- Levels of detail (`src/world/Lod.ts`): props, birds, traffic, far-off people, greenery and broken bits that share a material are drawn in one go, each in one of three versions made at start-up by `Coarse.ts` (as built, nothing under 2.5 cm, nothing under 7 cm). Which one depends on how many pixels the difference would cover, so the change shouldn't show. Shadows always use the lighter ones.
+- Shaders and textures are handed to the graphics card while loading and on the title screen (`src/art/Warm.ts`), not the first time they come into view.
 
 ## Shop interiors
 
