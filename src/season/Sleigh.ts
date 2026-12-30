@@ -94,7 +94,7 @@ function sleighBody() {
 }
 
 export class Sleigh {
-  private g = new THREE.Group();
+  readonly g = new THREE.Group();
   private deer: ReturnType<typeof reindeer>[] = [];
   private t = 0;
   private wait = 7;

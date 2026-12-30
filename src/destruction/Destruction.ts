@@ -138,6 +138,11 @@ function lump(h: THREE.Vector3, mat: THREE.Material) {
   return g;
 }
 
+const piece = (half: THREE.Vector3, mat: THREE.Material) => {
+  const g = lump(half, mat);
+  return new THREE.Mesh(mat.userData.grain ? grained(g) : g, mat);
+};
+
 interface Debris {
   body: RAPIER.RigidBody;
   mesh: THREE.Object3D;
@@ -248,6 +253,27 @@ export class Destruction {
     for (const dep of p.dependents) this.queueRelease(dep, 0.05 + Math.random() * 0.22);
   }
 
+  /** What the pieces of something are made of. */
+  private stuffOf(p: Part) {
+    const o = p.opts;
+    let mat: THREE.Material = o.pieceMat ?? (o.glass ? M.glass() : undefined);
+    if (!mat) {
+      if (Array.isArray(o.mat)) mat = o.mat[0];
+      else if (o.mat) mat = o.mat as THREE.Material;
+      else p.mesh.traverse((m: any) => { if (!mat && m.isMesh) mat = Array.isArray(m.material) ? m.material[0] : m.material; });
+      // a model painted with vertex colour breaks into pieces of its main colour
+      if (mat && mat.userData.vc) mat = color(p.mesh.userData.tint ?? 0x888888, (mat as THREE.MeshStandardMaterial).roughness, (mat as THREE.MeshStandardMaterial).metalness);
+    }
+    return mat;
+  }
+
+  /** One bit of everything that could be broken, for getting ready to draw them. */
+  samples() {
+    const mats = new Set<THREE.Material>(), h = new THREE.Vector3(0.1, 0.1, 0.1);
+    for (const p of this.parts) if (p.opts.fracture && p.state !== 'gone') for (const m of p.opts.boards ?? [this.stuffOf(p)]) if (m) mats.add(m);
+    return [...mats].map((m) => piece(h, m));
+  }
+
   private doFracture(p: Part) {
     if (p.state === 'gone') return;
     const o = p.opts;
@@ -267,14 +293,7 @@ export class Destruction {
     const [nx, ny, nz] = o.fracture!;
     const h = p.half.clone();
     if (p.shape !== 'box') h.set(h.x * 0.8, h.y, h.x * 0.8);
-    let mat: THREE.Material = o.pieceMat ?? (o.glass ? M.glass() : undefined);
-    if (!mat) {
-      if (Array.isArray(o.mat)) mat = o.mat[0];
-      else if (o.mat) mat = o.mat as THREE.Material;
-      else p.mesh.traverse((m: any) => { if (!mat && m.isMesh) mat = Array.isArray(m.material) ? m.material[0] : m.material; });
-      // a model painted with vertex colour breaks into pieces of its main colour
-      if (mat && mat.userData.vc) mat = color(p.mesh.userData.tint ?? 0x888888, (mat as THREE.MeshStandardMaterial).roughness, (mat as THREE.MeshStandardMaterial).metalness);
-    }
+    const mat = this.stuffOf(p);
     const cuts = (n: number, hh: number) => {
       const c = [-hh];
       for (let i = 1; i < n; i++) c.push(-hh + ((2 * hh) * (i + (Math.random() - 0.5) * 0.6)) / n);
@@ -344,7 +363,7 @@ export class Destruction {
     );
     const mass = 8 * half.x * half.y * half.z * density;
     this.physics.register(col, { kind: 'debris', mass });
-    const box = lump(half, mat), mesh = new THREE.Mesh(mat.userData.grain ? grained(box) : box, mat);
+    const mesh = piece(half, mat);
     mesh.castShadow = half.x + half.y + half.z > 0.25;
     mesh.position.copy(pos);
     if (rot) mesh.quaternion.copy(rot);

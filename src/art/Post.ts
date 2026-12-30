@@ -27,14 +27,16 @@ export interface Effort {
   samples: number;
   corners: boolean;
   glow: boolean;
+  /** How much sooner than it needs to a thing changes to its lighter models (see Lod.ts). */
+  ease: number;
 }
 export const LADDER: Effort[] = [
-  { scale: 1.75, samples: 4, corners: true, glow: true },
-  { scale: 1.25, samples: 4, corners: true, glow: true },
-  { scale: 1, samples: 4, corners: true, glow: true },
-  { scale: 1, samples: 2, corners: false, glow: true },
-  { scale: 0.8, samples: 2, corners: false, glow: true },
-  { scale: 0.65, samples: 0, corners: false, glow: false },
+  { scale: 1.75, samples: 4, corners: true, glow: true, ease: 1 },
+  { scale: 1.25, samples: 4, corners: true, glow: true, ease: 1 },
+  { scale: 1, samples: 4, corners: true, glow: true, ease: 1 },
+  { scale: 1, samples: 2, corners: false, glow: true, ease: 1.4 },
+  { scale: 0.8, samples: 2, corners: false, glow: true, ease: 1.7 },
+  { scale: 0.65, samples: 0, corners: false, glow: false, ease: 2.2 },
 ];
 
 export class Post {
@@ -204,6 +206,15 @@ export class Post {
     this.quad.material = m;
     this.renderer.setRenderTarget(to);
     this.quad.render(this.renderer);
+  }
+
+  /** Do something with the renderer set up as it is for drawing the scene. */
+  within(f: () => void) {
+    const r = this.renderer, s = r.getDrawingBufferSize(new THREE.Vector2()), out = r.getRenderTarget();
+    this.resize(s.x, s.y);
+    r.setRenderTarget(this.rt);
+    f();
+    r.setRenderTarget(out);
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {

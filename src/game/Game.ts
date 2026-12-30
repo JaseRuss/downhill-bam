@@ -3,6 +3,7 @@ import { buildFar } from '../city/FarCity';
 import { buildCastle } from '../art/Castle';
 import { buildSkyline } from '../art/Skyline';
 import { breathe } from '../art/Trees';
+import { Warm } from '../art/Warm';
 import { Forest, glades, planted, realTrees } from '../world/Forest';
 import * as THREE from 'three';
 import { G } from '../ctx';
@@ -35,7 +36,7 @@ import { initInteriors } from '../art/Interiors';
 import { makeEnv } from '../art/Materials';
 import { AIR, EXPOSURE, SUN_DIR, SUN_LIGHT, clearLight } from '../art/Shade';
 import { Sky, skyProbe } from '../art/Sky';
-import { LADDER, Post } from '../art/Post';
+import { Effort, LADDER, Post } from '../art/Post';
 import { TownLight } from '../art/Light';
 import { policeTally, resetWanted } from '../props/Homages';
 import { addRun, Cosmetic, COSMETICS, RunTally, SLOTS } from './Cosmetics';
@@ -154,6 +155,9 @@ export class Game {
     if (!PLATFORM.mobile) this.post = new Post(this.renderer);
     this.recallEffort();
     this.light = new TownLight(this.renderer);
+    this.warm = new Warm(this.renderer);
+    // asking whether each shader's all right means waiting for it to be finished
+    this.renderer.debug.checkShaderErrors = location.search.includes('debug');
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(CAM.fov, 1, 0.1, 2600);
     this.input = new Input(canvas);
@@ -891,6 +895,7 @@ export class Game {
   private sight?: Sight;
   private turn = 0;
 
+  private readonly warm: Warm;
   private lod?: Lod;
   /** Draw the props, birds and far-off folk by the batch (see Lod.ts), once they're all in their places. */
   private sortOut() {
@@ -898,7 +903,13 @@ export class Game {
     const roots: THREE.Object3D[] = G.destruction.parts.filter((p) => p.state !== 'gone').map((p) => p.mesh);
     for (const t of G.crowd.tourists) if (t.lod) roots.push(t.lod);
     for (const f of G.crowd.flocks) for (const b of f.birds) roots.push(b.mesh);
+    if (this.festive) roots.push(this.festive.sleigh.g);
     this.lod.take(roots);
+    // and get all the shaders in hand, those for the broken bits included
+    const bits = G.destruction.samples(), odd = bits.filter((b) => !this.lod!.room(b));
+    const ready = () => this.warm.shaders(this.scene, this.camera, [...odd, ...G.fx.samples()], !PLATFORM.mobile);
+    if (this.post) this.post.within(ready);
+    else ready();
   }
   private readonly shadesAt = (at: THREE.Vector3, r: number) => this.shades(_ball.set(at, r));
 
@@ -970,28 +981,70 @@ export class Game {
 
   private rung = 0;
   private slips = 0;
+  /** The frame rate before the last step down, and what it's been since: did it do any good? */
+  private trial: { was: number; from: number; t: number; n: number; sum: number } | null = null;
+  private rest = 0;
+  private duds = 0;
+  /** How slow it's been while it's been slow. */
+  private sag = 60;
+  /** The next rung of the ladder that'd look any different on this screen. */
+  private rungFrom(at: number, by: 1 | -1) {
+    const looks = (e: Effort) => `${Math.min(QUALITY.pixelRatio, e.scale)}|${e.samples}|${e.corners}|${e.glow}|${e.ease}`;
+    let to = at + by;
+    while (LADDER[to] && LADDER[to + by] && looks(LADDER[to]) === looks(LADDER[at])) to += by;
+    return LADDER[to] && looks(LADDER[to]) !== looks(LADDER[at]) ? to : at;
+  }
   /** Computers: step down the ladder of effects while the frame rate sags, and back up if there's plenty in hand. */
   private adaptEffort(fps: number, dt: number) {
-    if (fps < 45) {
-      this.slowFor += dt * (fps < 28 ? 2 : 1);
+    const go = (to: number) => {
+      this.setEffort(to);
+      this.slowFor = this.fastFor = 0;
+    };
+    const keep = () => {
+      try {
+        // start there next time, rather than stuttering down to it again
+        localStorage.setItem('downhillbam.effort', String(this.rung));
+      } catch {}
+    };
+    const try_ = this.trial;
+    if (try_) {
+      // (the first bit after a change is no guide)
+      if ((try_.t += dt) > 0.8) try_.sum += fps, try_.n++;
+      if (try_.t < 3) return;
+      this.trial = null;
+      if (try_.sum / try_.n < try_.was * 1.05 && try_.was > 20) {
+        // no better: it isn't the picture that's holding things up, so there's no sense in spoiling it
+        go(try_.from);
+        this.rest = 20 * 2 ** this.duds;
+        this.duds = Math.min(4, this.duds + 1);
+      } else {
+        this.duds = 0;
+        keep();
+      }
+      return;
+    }
+    this.rest -= dt;
+    if (fps < 52) {
+      this.sag = this.slowFor ? this.sag * 0.6 + fps * 0.4 : fps;
+      this.slowFor += dt * (fps < 28 ? 2 : fps < 45 ? 1 : 0.6);
       this.fastFor = 0;
     } else if (fps > 57) {
       this.fastFor += dt;
       this.slowFor = 0;
     } else this.slowFor = this.fastFor = 0;
-    let to = this.rung;
-    if (this.slowFor > 2) to++;
-    // a step up that didn't hold is waited on longer each time
-    else if (this.fastFor > 12 * 2 ** this.slips) to--;
-    to = Math.max(0, Math.min(LADDER.length - 1, to));
-    if (to !== this.rung) {
-      if (to > this.rung && this.fastFor === 0) this.slips = Math.min(5, this.slips + 1);
-      this.setEffort(to);
-      this.slowFor = this.fastFor = 0;
-      try {
-        // start there next time, rather than stuttering down to it again
-        localStorage.setItem('downhillbam.effort', String(to));
-      } catch {}
+    if (this.slowFor > 2 && this.rest <= 0) {
+      const from = this.rung;
+      let to = this.rungFrom(from, 1);
+      if (this.duds) to = this.rungFrom(to, 1);
+      if (to === from) return;
+      this.slips = Math.min(5, this.slips + 1);
+      this.trial = { was: this.sag, from, t: 0, n: 0, sum: 0 };
+      go(to);
+    } else if (this.fastFor > 12 * 2 ** this.slips) {
+      // a step up that didn't hold is waited on longer each time
+      const to = this.rungFrom(this.rung, -1);
+      go(to);
+      keep();
     }
   }
 
@@ -1205,8 +1258,10 @@ export class Game {
     this.forest?.update(this.camera.position);
     this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
     if (!this.lod) this.sortOut();
+    if (this.state !== 'run' && this.state !== 'ending') this.warm.step();
+    for (const d of G.destruction.debris) if (!d.mesh.userData.lod) this.lod!.bit(d.mesh as THREE.Mesh);
     Lod.place(this.scene, this.camera);
-    for (const l of [this.lod!, this.kept!.trim]) l.update(this.camera, this.renderer.domElement.height, this.shadesAt);
+    for (const l of [this.lod!, this.kept!.trim]) l.update(this.camera, this.renderer.domElement.height, this.post?.effort.ease ?? 1.4, this.shadesAt);
     if (!this.skipRender) {
       this.renderer.info.reset();
       if (this.post) this.post.render(this.scene, this.camera);

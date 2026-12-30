@@ -13,7 +13,8 @@ interface Particle {
   drag: number;
   grow: number;
   spin: number;
-  fade: boolean;
+  /** Whether it fades away, and the stages it goes through if it shares its materials. */
+  fade: boolean | THREE.Material[];
   flutter?: number;
   follow?: THREE.Object3D;
   /** It billows up off the ground at this height, rather than being sliced through by it. */
@@ -123,6 +124,25 @@ const plume = () => {
   return g;
 };
 
+/**
+ * A material at each stage of fading away. A smash sends hundreds of bits flying, and everything that
+ * went up together fades together, so they can share: setting up a material apiece cost more than drawing them.
+ */
+const STAGES = 16;
+const fading = new Map<string, THREE.Material[]>();
+const fades = (key: string, make: () => THREE.Material) => {
+  let l = fading.get(key);
+  if (!l) {
+    l = Array.from({ length: STAGES }, (_, i) => {
+      const m = make();
+      m.opacity *= 1 - (i + 0.5) / STAGES;
+      return m;
+    });
+    fading.set(key, l);
+  }
+  return l;
+};
+
 /** Lightweight particles: dust puffs, glass glints, feathers, whisky, dizzy stars. */
 export class Fx {
   list: Particle[] = [];
@@ -170,44 +190,55 @@ export class Fx {
   sparkle(pos: THREE.Vector3, n = 14) {
     for (let i = 0; i < n; i++) {
       // it's the sky and the lights in them that make them glitter
-      const mat = new THREE.MeshStandardMaterial({ color: 0xaac4c8, roughness: 0.04, metalness: 0.75, envMapIntensity: 1.5, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
-      mat.userData.own = true;
-      const m = new THREE.Mesh(this.shards[i % 6], mat);
+      const mats = fades('glass', () => new THREE.MeshStandardMaterial({ color: 0xaac4c8, roughness: 0.04, metalness: 0.75, envMapIntensity: 1.5, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(this.shards[i % 6], mats[0]);
       m.position.copy(pos);
       m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
       this.add({
         obj: m, vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6),
-        life: 0, max: 1 + Math.random(), gravity: 9.8, drag: 0.3, grow: 0, spin: 12, fade: true,
+        life: 0, max: 1 + Math.random(), gravity: 9.8, drag: 0.3, grow: 0, spin: 12, fade: mats,
       });
     }
   }
 
   feathers(pos: THREE.Vector3, n = 12) {
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshLambertMaterial({ map: feather(), color: [0x8d929c, 0xf2f2f2, 0x5d6370][i % 3], side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
-      mat.userData.own = true;
-      const m = new THREE.Mesh(this.featherGeo, mat);
+      const color = [0x8d929c, 0xf2f2f2, 0x5d6370][i % 3], mats = fades(`feather${color}`, () => new THREE.MeshLambertMaterial({ map: feather(), color, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 }));
+      const m = new THREE.Mesh(this.featherGeo, mats[0]);
       m.scale.setScalar(0.55 + Math.random() * 0.6);
       m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       m.position.copy(pos);
       this.add({
         obj: m, vel: new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3),
-        life: 0, max: 3 + Math.random() * 2, gravity: 1.2, drag: 2.2, grow: 0, spin: 3, fade: true, flutter: Math.random() * 6,
+        life: 0, max: 3 + Math.random() * 2, gravity: 1.2, drag: 2.2, grow: 0, spin: 3, fade: mats, flutter: Math.random() * 6,
       });
     }
   }
 
   splash(pos: THREE.Vector3, color = 0xc77a1a, n = 20) {
+    const mats = fades(`drop${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.1, transparent: true, opacity: 0.85 }));
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.1, transparent: true, opacity: 0.85 });
-      mat.userData.own = true;
-      const m = new THREE.Mesh(this.dropGeo, mat);
+      const m = new THREE.Mesh(this.dropGeo, mats[0]);
       m.position.copy(pos);
       this.add({
         obj: m, vel: new THREE.Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 4, (Math.random() - 0.5) * 5),
-        life: 0, max: 0.9 + Math.random() * 0.5, gravity: 9.8, drag: 0.2, grow: 0, spin: 0, fade: true,
+        life: 0, max: 0.9 + Math.random() * 0.5, gravity: 9.8, drag: 0.2, grow: 0, spin: 0, fade: mats,
       });
     }
+  }
+
+  /** One of everything, for getting ready beforehand. */
+  samples() {
+    const had = this.list, at = new THREE.Vector3(0, -500, 0);
+    this.list = [];
+    this.dust(at, 1, 0xffffff, 1);
+    this.sparkle(at, 1);
+    this.feathers(at, 1);
+    this.splash(at, 0xffffff, 1);
+    const out = this.list.map((p) => p.obj);
+    for (const o of out) this.scene.remove(o);
+    this.list = had;
+    return out;
   }
 
   /** Cartoon dizzy stars circling above an object. */
@@ -250,7 +281,8 @@ export class Fx {
       }
       if (p.grow) p.obj.scale.addScalar(p.grow * dt);
       if (p.floor !== undefined && p.obj.position.y > p.floor - 0.5) p.obj.position.y = Math.max(p.obj.position.y, p.floor + p.obj.scale.y * 0.36);
-      if (p.fade) {
+      if (Array.isArray(p.fade)) (p.obj as THREE.Mesh).material = p.fade[Math.min(STAGES - 1, Math.floor(k * STAGES))];
+      else if (p.fade) {
         const m: any = (p.obj as any).material;
         if (m) m.opacity = (m.userData.baseOpacity ??= m.opacity) * (1 - k);
       }
