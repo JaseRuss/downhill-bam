@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
+import { lampLight } from '../season/Lamps';
 import { canvas } from '../art/Textures';
 import { G } from '../ctx';
 
@@ -103,7 +104,7 @@ function feather() {
 }
 
 const GRIT = new THREE.Color(0x9a8f80);
-const DUSK = new THREE.Color(0.46, 0.54, 0.74);
+const DUSK = new THREE.Color(0.46, 0.54, 0.74), _lit = new THREE.Color();
 
 /** Splinters of glass, each a different broken shape. */
 const splinter = (k: number) => {
@@ -150,8 +151,8 @@ export class Fx {
     const tone = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 };
     tone.getHSL(hsl);
     if (hsl.l < 0.85) tone.lerp(GRIT, 0.45 + 0.45 * hsl.s);
-    // by night what lights it is the blue of the sky and the snow
-    if (XMAS) tone.multiply(DUSK);
+    // by night what lights it is the blue of the sky and the snow, and whatever lamps are near
+    if (XMAS) tone.multiply(lampLight(pos, _lit.copy(DUSK))).multiplyScalar(hsl.l < 0.85 ? 1 : 1.25);
     for (let i = 0; i < n; i++) {
       const mat = new THREE.SpriteMaterial({ map: puff(), color: tone, transparent: true, opacity: 0.85, depthWrite: false, rotation: (Math.random() - 0.5) * 1.2 });
       mat.onBeforeCompile = round;

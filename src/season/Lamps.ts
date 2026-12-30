@@ -92,3 +92,13 @@ export function falloff(l: Lamp, dx: number, dy: number, dz: number) {
   const nl = Math.max(0, (dy / Math.sqrt(d2 + 1e-4)) * 0.75 + 0.25);
   return ((k * k * l.power) / (1 + d2 * 0.09)) * nl;
 }
+
+/** Adds up the lamplight falling at a point, as the street under it has it. */
+export function lampLight(at: THREE.Vector3, out: THREE.Color) {
+  for (const l of lamps) {
+    if (!l.on) continue;
+    const f = falloff(l, l.pos.x - at.x, l.pos.y - at.y, l.pos.z - at.z);
+    if (f) { out.r += l.color.r * f; out.g += l.color.g * f; out.b += l.color.b * f; }
+  }
+  return out;
+}
