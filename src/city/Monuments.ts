@@ -1,3 +1,4 @@
+import { openwork } from '../art/Sight';
 import { baseH, flat, KERB } from '../world/Road';
 import { BK, City, F, LF, P2, P3, Pen, RT, Stuff, Tint, TP, UN } from './Mesher';
 import { HI, sash } from './Front';
@@ -190,6 +191,8 @@ export function academy(city: City, s0: number, s1: number, u: number) {
   const { p, W } = plot(city, 1, s0, s1, u), k = stone('buff', 0.86), D = 28, g = baseH((s0 + s1) / 2) + KERB, y = g + 1.05;
   const n = 8, r = 0.5, gap = (W - 2 * r) / (n - 1), H = 6.7, T = 1.75, dep = 4.2, rise = 2.5, top = y + H + T;
   const [f, rt, bk, lf] = around(p, W, D);
+  // the Old Town shows between the end columns
+  for (let s = Math.min(s0, s1); s <= Math.max(s0, s1); s += 3) { const c = flat(s, u + dep / 2); openwork.push({ x: c.x, z: c.z, r: 3 }); }
   // solid ground under it, whatever the hill's doing
   for (const [q, L] of [[f, W], [rt, D], [bk, W], [lf, D]] as const) q.front(k.wall, -0.2, L + 0.2, g - 4, y, 0.2, [0.7, 0.7, 0.9, 0.9]);
   p.top(k.cut, -0.2, W + 0.2, y, -D - 0.2, 0.2, 0.9);

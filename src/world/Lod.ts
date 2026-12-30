@@ -70,7 +70,8 @@ class Batch extends THREE.BatchedMesh {
     this.boundingSphere = new THREE.Sphere();
     const t = (this as unknown as { _indirectTexture: THREE.DataTexture })._indirectTexture, { width, height, data } = t.image as { width: number; height: number; data: Uint32Array };
     this.ids = [t, new THREE.DataTexture(new Uint32Array(data.length), width, height, THREE.RedIntegerFormat, THREE.UnsignedIntType)];
-    this.ids[1].needsUpdate = true;
+    // both have to be sent once, even if what goes in them first is no different from blank
+    for (const i of this.ids) i.needsUpdate = true;
     if (!(src.alphaTest > 0 || src.alphaToCoverage)) this.customDepthMaterial = solid;
   }
 
