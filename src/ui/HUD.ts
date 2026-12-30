@@ -4,6 +4,8 @@ const $ = (id: string) => document.getElementById(id)!;
 
 interface Pop {
   el: HTMLElement;
+  /** It came up behind the big word, and has gone below it. */
+  under?: boolean;
   pos: THREE.Vector3;
   t: number;
   max: number;
@@ -28,6 +30,7 @@ export class HUD {
   private trackTimer = 0;
   private pops: Pop[] = [];
   private bamTimer = 0;
+  private bamBox = [0, 0];
   private marks: { el: HTMLElement; s: number }[] = [];
 
   constructor(public camera: THREE.PerspectiveCamera) {}
@@ -117,6 +120,9 @@ export class HUD {
     this.bamEl.style.setProperty('--fit', `${150 / Math.max(4, text.length)}vw`);
     this.bamEl.classList.add('show');
     this.bamTimer = 0.7;
+    // how much of the screen it takes up, leaning as it does
+    const fs = parseFloat(getComputedStyle(this.bamEl).fontSize) || 100, bw = fs * 0.42 * text.length;
+    this.bamBox = [bw / 2, fs * 0.42 + bw * 0.07];
   }
 
   update(dt: number) {
@@ -142,11 +148,16 @@ export class HUD {
       let y = Math.min(h * 0.82, Math.max(Math.min(h * 0.2, 130), (-v.y * 0.5 + 0.5) * h));
       // the newest goes where it happened, older ones shuffle up out of its way
       // (looking again after each move: out of the way of one can be on top of the next)
+      // (and what lands behind the big word drops below it, and stays there)
+      const [bw, bh] = this.bamBox, by = h * 0.37;
+      if (this.bamTimer > 0 && Math.abs(x - w / 2) < bw + p.w / 2 && Math.abs(y - by) < bh + p.h * 0.4) p.under = true;
+      const way = p.under ? 1 : -1;
+      if (p.under) y = Math.max(y, by + bh + p.h * 0.4);
       for (let k = 0, moved = true; moved && k < 12; k++) {
         moved = false;
         for (const [px, py, pw, ph] of put) {
           const gap = (ph + p.h) * 0.42;
-          if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < gap - 0.5) { y = py - gap; moved = true; }
+          if (Math.abs(px - x) < (pw + p.w) / 2 && Math.abs(py - y) < gap - 0.5) { y = py + gap * way; moved = true; }
         }
       }
       put.push([x, y, p.w, p.h]);

@@ -200,7 +200,7 @@ export function putUp(M: FarMesh, v: P2[], kinds: ArrayLike<number>, o: { base: 
     const a = v[i], b = v[(i + 1) % n], L = len[i] / ks, kind = kinds[i], d = dir[i];
     if (L < 0.4) continue;
     const at = (t: number, y: number): number[] => [a[1] + d[1] * t, y, a[0] + d[0] * t, t / ks, (y - o.y) / ks];
-    const party = kind === 2 || kind === 4, base = party ? Math.max(o.base, o.eave - 4 * ks) : kind === 3 ? o.eave - 1 * ks : o.base;
+    const party = kind === 2 || kind === 4, base = kind === 3 && slopes.length ? o.eave - 1 * ks : o.base;
     const want = look === Look.Church ? 4.4 : look === Look.Modern ? 3.2 : look === Look.Glass ? 1.6 : look === Look.Castle ? 3.4 : 2.7;
     const bays = kind === 1 ? Math.max(1, Math.min(3, Math.round(L / 5))) : Math.max(1, Math.round((L - 0.6) / want));
     M.bay = [L / bays, sh, bays, floors];
@@ -300,7 +300,7 @@ export function farMaterial() {
           float farRough = 0.9; vec3 farGlow = vec3(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `
         {
-          float look = floor(vFar.x * 16.0 + 0.5), kind = floor(vFar.w * 8.0 + 0.5), seed = vFar.y, tone = vFar.z;
+          float look = floor(vFar.x * 16.0 + 0.5), kind = floor(vFar.w * 8.0 + 0.5), seed = floor(vFar.y * 255.0 + 0.5) / 255.0, tone = floor(vFar.z * 255.0 + 0.5) / 255.0; // (snapped, or the odds drawn from them change from pixel to pixel)
           vec4 big = texture2D(uNoise, (vWinP.xz + vWinP.y * vec2(0.7, 0.4)) * 0.021);
           vec3 ash = texture2D(uAshlar, vM / 4.8).rgb / vec3(0.368, 0.326, 0.256), rub = texture2D(uRubble, vM / 4.8).rgb / vec3(0.281, 0.247, 0.197);
           vec3 stone, trim;
@@ -372,7 +372,7 @@ export function farMaterial() {
             float win = inBox(vM, half_, w);
             vec2 q = abs(fract((vM + half_) / cellW) - 0.5) * cellW;
             float bar = 1.0 - inBox(q, cellW * 0.5 - 0.045, w);
-            float rnd = h1(floor(vM * 0.0) + vFar.yz * 91.0 + vBay.xy);
+            float rnd = h1(vec2(seed, tone) * 91.0 + floor(vBay.xy * 16.0 + 0.5) / 16.0);
             vec3 pane = mix(vec3(0.022, 0.026, 0.030), vec3(0.42, 0.42, 0.39), max(bar, 1.0 - inBox(vM, half_ - 0.09, w)));
             c = mix(trim * (0.85 + 0.3 * big.r), pane, win);
             farRough = mix(0.9, 0.12, win * (1.0 - bar));
@@ -418,6 +418,20 @@ export function buildFar(scene: THREE.Scene, top: (x: number, z: number, wide?: 
     else stay.push([i, a, v, mz, mx]);
   }
   const within = (p: P2[], z: number, x: number) => p.every((q, j) => { const w = p[(j + 1) % p.length]; return (w[1] - q[1]) * (z - q[0]) - (w[0] - q[0]) * (x - q[1]) < 0.02; });
+  // how high the walls of whatever stands at a point go, if anything does
+  const near = new Map<string, number[]>();
+  stay.forEach(([, , v], j) => {
+    const zs = v.map((p) => Math.floor(p[0] / 16)), xs = v.map((p) => Math.floor(p[1] / 16));
+    for (let z = Math.min(...zs); z <= Math.max(...zs); z++) for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
+      const k = `${z},${x}`, l = near.get(k);
+      if (l) l.push(j); else near.set(k, [j]);
+    }
+  });
+  const eaveAt = (z: number, x: number, not: number) => {
+    let y = -Infinity;
+    for (const j of near.get(`${Math.floor(z / 16)},${Math.floor(x / 16)}`) ?? []) if (stay[j][0] !== not && within(stay[j][2], z, x)) y = Math.max(y, F.h[2 * N + stay[j][0]] * 0.02);
+    return y;
+  };
   for (const [i, a, v, mz, mx] of stay) {
     const n = v.length, h = (c: number) => F.h[c * N + i] * 0.02, b = (c: number) => F.b[c * N + i], y = h(1), r = toRoad(mx, mz);
     // a wall that was shared with something that isn't there any more has to go down to the ground
@@ -425,6 +439,8 @@ export function buildFar(scene: THREE.Scene, top: (x: number, z: number, wide?: 
     for (let j = 0; j < n; j++) if (kinds[j] > 1) {
       const p = v[j], q = v[(j + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, z = (p[0] + q[0]) / 2 + ((q[1] - p[1]) / l) * 0.6, x = (p[1] + q[1]) / 2 - ((q[0] - p[0]) / l) * 0.6;
       if (gone.some((g) => Math.abs(g[0][0] - z) < 60 && Math.abs(g[0][1] - x) < 60 && within(g, z, x))) kinds[j] = kinds[j] === 4 ? 0 : 1;
+      // nor can a roof run on into something that's lower than it is
+      else if (kinds[j] === 3 && eaveAt(z, x, i) < h(2) - 0.9 * (b(1) / 200)) kinds[j] = 1;
     }
     putUp(M, v, kinds, { base: h(0), y, eave: h(2), ridge: h(3), pitch: b(0) / 100, ks: b(1) / 200, look: b(2), seed: b(3) / 255, floors: b(4), pots: !PLATFORM.mobile && Math.abs(r.u) < 170, id: i });
   }
