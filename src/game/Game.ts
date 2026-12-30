@@ -172,9 +172,9 @@ export class Game {
       void this.mobile.onPlay();
       this.play();
     });
-    $('retryBtn').addEventListener('click', () => this.restart(true));
-    $('tourBtn').addEventListener('click', () => this.restart(false));
-    $('garageBtn').addEventListener('click', () => this.toTitle());
+    $('retryBtn').addEventListener('click', () => this.move(() => this.restart(true)));
+    $('tourBtn').addEventListener('click', () => this.move(() => this.restart(false)));
+    $('garageBtn').addEventListener('click', () => this.move(() => this.toTitle()));
     for (const id of ['kitBtn', 'kitBtn2']) $(id).addEventListener('click', () => this.openKit());
     $('watchBtn').addEventListener('click', () => this.watch());
     $('kitDone').addEventListener('click', () => {
@@ -187,12 +187,12 @@ export class Game {
     $('swapBtn').addEventListener('click', () => {
       if (!this.swapTo) return;
       this.career.setVehicle(this.swapTo);
-      this.restart(true);
+      this.move(() => this.restart(true));
     });
     $('resetBtn').addEventListener('click', () => {
       if (confirm('Wipe your career? Points, unlocked stages and vehicles all go.')) {
         this.career.reset();
-        this.toTitle();
+        this.move(() => this.toTitle());
       }
     });
 
@@ -217,9 +217,9 @@ export class Game {
     return VEHICLES[this.vehicle];
   }
 
-  /** Stage the chosen vehicle can reach: no engine, no getting past the Grassmarket. */
+  /** The stage a vehicle's on: the trolley always goes straight down to Holyrood, the rest take the long way, as far as it's open. */
   tierFor(v: VehicleId) {
-    return VEHICLES[v].engine ? this.career.tier : Math.min(this.career.tier, 2);
+    return v === 'trolley' ? 1 : Math.max(2, this.career.tier);
   }
 
   // ------------------------------------------------------------------ world
@@ -427,10 +427,41 @@ export class Game {
     else this.beginTour();
   }
 
+  private moving = false;
+  /**
+   * Start again or go back to the garage. The street has to be set out afresh, which takes a moment (longer
+   * for the other route, when it's the whole town), and nothing's drawn meanwhile: so there's a word on
+   * screen first, instead of the last thing he hit.
+   */
+  private move(go: () => void) {
+    if (this.moving) return;
+    this.moving = true;
+    const to = this.tierFor(this.career.data.vehicle), same = this.kept?.course === `${to}`;
+    const el = document.createElement('div');
+    el.id = 'loading';
+    el.textContent = same || to === 1 ? 'Back up to the Castle…' : 'Putting out the diversion signs…';
+    document.body.append(el);
+    // give it a chance to be seen before starting, and leave it up till there's a picture
+    requestAnimationFrame(() => setTimeout(() => {
+      try {
+        go();
+      } catch (e) {
+        // there's half a street: better to start the whole game afresh than be left looking at the sea
+        el.remove();
+        this.update = () => { throw e; }; // (see main.ts for what happens then)
+        return;
+      }
+      this.moving = false;
+      let n = 3;
+      const wait = () => (n-- ? requestAnimationFrame(wait) : el.remove());
+      wait();
+    }, 30));
+  }
+
   /** PLAY on the title screen: rebuild first if the garage choice changed the course. */
   play() {
     this.sfx.unlock();
-    if (this.stale) this.restart(false);
+    if (this.stale) this.move(() => this.restart(false));
     else this.beginTour();
   }
 
@@ -443,7 +474,7 @@ export class Game {
   watch() {
     this.sfx.unlock();
     this.saver.start();
-    if (this.stale) this.toTitle();
+    if (this.stale) this.move(() => this.toTitle());
   }
 
   /** Back to the title screen and garage (rebuilding so new unlocks show up). */
@@ -481,8 +512,8 @@ export class Game {
   renderGarage() {
     const c = this.career;
     const d = c.data;
-    const st = STAGES[c.tier - 1];
-    $('stageName').textContent = `STAGE ${c.tier} — ${st.name.toUpperCase()}, EDINBURGH`;
+    const st = STAGES[this.tierFor(d.vehicle) - 1];
+    $('stageName').textContent = `STAGE ${st.tier} — ${st.name.toUpperCase()}, EDINBURGH`;
     const next = c.next;
     let bar = `<div>CAREER BANK: <b>${fmt(d.bank)}</b> pts &nbsp;·&nbsp; RUNS: ${d.runs} &nbsp;·&nbsp; BEST: ${fmt(Math.max(0, ...Object.values(d.best)))}</div>`;
     if (next) {
@@ -490,7 +521,7 @@ export class Game {
       bar += `<div class="goal">NEXT: ${next.title} → <b>${next.reward}</b></div><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div>`;
     } else bar += `<div class="goal">Everything unlocked. Edinburgh City Council has issued a warrant.</div>`;
     const sel = d.vehicle;
-    if (!VEHICLES[sel].engine && c.tier > 2) bar += `<div class="goal" style="color:#ffb0a0">No engine: ${VEHICLES[sel].name.replace(/^The /, 'the ')} can only make it as far as the Grassmarket.</div>`;
+    if (next?.longWay && this.tierFor(sel) === 1) bar += `<div class="goal" style="color:#ffb0a0">The trolley only goes down to Holyrood: take something else out for this one.</div>`;
     $('careerBar').innerHTML = bar;
     const garage = $('garage');
     garage.innerHTML = '';
@@ -701,10 +732,7 @@ export class Game {
       this.rig.frameTo({ anchor: p, fwd: f, angle: 0, dist: 7.5, height: 4.2, ahead: 9, lookY: 0.2 }, 2.4, { from: { ...from, anchor: this.rig.pos.clone().addScaledVector(f, from.dist).setY(p.y) }, follow: true });
     }
     this.sfx.engineHum(false, 0);
-    if (!this.finished && !G.trolley.splashed) {
-      if (!this.spec.engine && this.tier >= 2 && G.trolley.roadS > Road.ENGINE_S - 20 && !G.trolley.ejected) this.commentary.say('stalled', true);
-      else this.commentary.say(G.trolley.ejected ? 'wreck' : 'stopped', true);
-    }
+    if (!this.finished && !G.trolley.splashed) this.commentary.say(G.trolley.ejected ? 'wreck' : 'stopped', true);
   }
 
   /** What this run has done so far for the side objectives. */
@@ -786,7 +814,7 @@ export class Game {
     const next = c.next;
     if (next) {
       const [cur, max] = next.progress(d);
-      box += `<div style="margin-top:12px">NEXT GOAL:<br/><span style="font-family:'Special Elite'">${next.title}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><div style="font-size:13px;opacity:.85">${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</div></div>`;
+      box += `<div style="margin-top:12px">NEXT GOAL:<br/><span style="font-family:'Special Elite'">${next.title}${next.longWay && this.tier === 1 ? ' (not in the trolley, it never goes that way)' : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><div style="font-size:13px;opacity:.85">${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</div></div>`;
     } else box += `<div style="margin-top:12px">All goals done. Absolute menace.</div>`;
     $('results').querySelector('.careerBox')!.innerHTML = box;
     // a new vehicle in the garage: offer to take it straight out
@@ -1189,7 +1217,7 @@ export class Game {
         localStorage.setItem('downhillbam.cabview', this.cabView ? '1' : '0');
       } catch {}
     }
-    if (input.pressed('KeyR') && (this.state === 'run' || this.state === 'ending' || this.state === 'results' || this.state === 'aim')) this.restart(true);
+    if (input.pressed('KeyR') && (this.state === 'run' || this.state === 'ending' || this.state === 'results' || this.state === 'aim')) this.move(() => this.restart(true));
 
     // physics
     const steer = this.state === 'run' ? input.steer : 0;

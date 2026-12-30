@@ -22,7 +22,7 @@ Open http://localhost:5173.
 
 ## Screensaver
 
-**SCREENSAVER** in the garage clears the menus away and leaves the camera gliding down the course and back, for as long as you like. It goes full screen, hides the pointer and keeps the display awake where the browser allows (`src/ui/Screensaver.ts`). Any key, click or tap brings the garage back; moving the mouse only shows a reminder. It runs along whatever the vehicle you've picked can reach, so the more you've unlocked, the longer the tour.
+**SCREENSAVER** in the garage clears the menus away and leaves the camera gliding down the course and back, for as long as you like. It goes full screen, hides the pointer and keeps the display awake where the browser allows (`src/ui/Screensaver.ts`). Any key, click or tap brings the garage back; moving the mouse only shows a reminder. It runs along the route of the vehicle you've picked: the Royal Mile for the trolley, and as much of the long way as you've opened for the rest.
 
 ## SKOOSH
 
@@ -49,7 +49,7 @@ Click to start and the camera swings round 90° to watch the Big Boot™ from th
 
 ## Career and stages
 
-There's no route select: the course always follows the same progression, and each goal opens the next stretch plus a new vehicle. Progress is saved in the browser (`localStorage`).
+The vehicle picks the route. The plain trolley always goes straight down the Royal Mile to Holyrood. Everything else takes the long way, and each goal opens the next stretch of it plus a new vehicle. Progress is saved in the browser (`localStorage`).
 
 | Goal | Unlocks |
 | --- | --- |
@@ -58,9 +58,9 @@ There's no route select: the course always follows the same progression, and eac
 | Reach the East End of Princes Street | Stage 4 — Leith Walk & the Shore · Golf Buggy |
 | Drive off Starbank Road into the Forth | Sir Saltalot, the council gritter: seven tonnes, a snowplough, the fastest thing in the garage |
 
-From stage 2 the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Each stage ends at a ROAD CLOSED hoarding.
+On the long way the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Each stage ends at a ROAD CLOSED hoarding.
 
-Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). The plain trolley has no engine, so with it the course stops at the Grassmarket whatever you've unlocked. The title screen is the garage: pick a vehicle, see the next goal.
+Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). The last two unlocks are at the far end of the long way, so the trolley can't earn them (the garage says so). The title screen is the garage: pick a vehicle, see the next goal.
 
 ## Set pieces
 

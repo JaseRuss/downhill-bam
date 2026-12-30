@@ -34,6 +34,8 @@ export interface Goal {
   reward: string;
   tier?: number;
   vehicle?: VehicleId;
+  /** Can't be done in the trolley, which never goes that way. */
+  longWay?: boolean;
   /** Current progress and target (for the progress bar). */
   progress(d: CareerData, run?: RunSummary): [number, number];
   done(d: CareerData, run?: RunSummary): boolean;
@@ -73,6 +75,7 @@ export const GOALS: Goal[] = [
     reward: 'Leith Walk & the Shore + the Golf Buggy',
     tier: 4,
     vehicle: 'buggy',
+    longWay: true,
     progress: (_d, r) => [r && r.tier >= 3 && r.finished ? 1 : 0, 1],
     done: (_d, r) => !!(r && r.tier >= 3 && r.finished),
   },
@@ -81,6 +84,7 @@ export const GOALS: Goal[] = [
     title: 'Drive off Starbank Road into the Forth',
     reward: 'Sir Saltalot, the Council Gritter',
     vehicle: 'gritter',
+    longWay: true,
     progress: (d, r) => [d.splashes + (r?.splash ? 1 : 0) > 0 ? 1 : 0, 1],
     done: (d, r) => d.splashes > 0 || !!r?.splash,
   },

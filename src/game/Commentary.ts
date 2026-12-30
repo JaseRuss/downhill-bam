@@ -65,7 +65,6 @@ const LINES: Record<string, string[]> = {
   engine_scooter: ["Granny's scooter is up tae... four miles an hour. No, wait, he's took the limiter off!", "Mobility scooter, full beans!"],
   engine_buggy: ["The buggy's away! Fore!", "Electric golf buggy, unleashed on the public highway!"],
   engine_gritter: ["He's fired up the gritter! Seven tonnes of council property, heading for Princes Street!", "Sir Saltalot is ROLLING! Clear the road! Clear the CITY!"],
-  stalled: ["No engine and nae hill. That's that, then.", "He's run out o' downhill!"],
   grassmarket: ["Into the Grassmarket! Mind the drinkers!", "The beer garden's open. Not for long."],
   pints: ["That's a lot of spilt pints. There'll be a riot.", "Somebody's going tae want a refill."],
   terrace: ["He's cleared the whole terrace! Table for none?", "Al fresco dining, now with added trolley.", "That's the outdoor seating licence gone, then."],

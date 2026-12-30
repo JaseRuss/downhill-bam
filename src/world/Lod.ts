@@ -178,7 +178,9 @@ export class Lod {
     }
     this.batches.push(b);
     this.scene.add(b);
-    // the graphics card has the only copy it needs
+    // the graphics card has the only copy it needs (and nothing asks how big the whole lot is)
+    b.geometry.boundingSphere = new THREE.Sphere();
+    b.geometry.boundingBox = new THREE.Box3();
     track([b]);
     letGo([b]);
   }
