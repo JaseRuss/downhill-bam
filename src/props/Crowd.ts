@@ -53,7 +53,7 @@ export class Tourist implements Entity {
   private stopAt = Infinity;
   private parked = false;
   /** Far away and standing still: a low-detail copy, merged into one mesh per material. */
-  private lod: THREE.Group | null = null;
+  lod: THREE.Group | null = null;
   private lodOff = false;
 
   constructor(s: number, u: number, public type: TouristKind, public label: string, public points: number, yOff = 0, private selfie: Selfie = 'arm') {

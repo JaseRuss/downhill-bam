@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hasVersions, versions } from './Coarse';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLATFORM } from '../core/Platform';
 import { fullNormals, slimNormals } from '../art/Model';
@@ -113,8 +114,14 @@ export function letGo(list: Iterable<THREE.Object3D>) {
   }
 }
 
-export function bake(scene: THREE.Scene, chunk = 90) {
-  const buckets = new Map<string, { mat: THREE.Material; near: number; casts: boolean; geos: THREE.BufferGeometry[] }>();
+/** These are never going to be drawn as they are, so there's no need to hang on to them. */
+export function forget(list: Iterable<THREE.BufferGeometry>) {
+  for (const g of list) for (const a of parts({ geometry: g } as THREE.Mesh)) drop(a);
+}
+
+/** `chunk`: how big a patch of the town goes in one mesh; `small`: the same for wee details, which are drawn more finely from close by. */
+export function bake(scene: THREE.Scene, chunk = 90, small = 30) {
+  const buckets = new Map<string, { mat: THREE.Material; near: number; casts: boolean; geos: (THREE.BufferGeometry | null)[][] }>();
   for (const root of statics) {
     root.updateMatrixWorld(true);
     root.traverse((o: any) => {
@@ -126,35 +133,44 @@ export function bake(scene: THREE.Scene, chunk = 90) {
         ? geo.groups
         : [{ start: 0, count: geo.index ? geo.index.count : geo.getAttribute('position').count, materialIndex: 0 }];
       const wp = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
-      const ci = `${Math.floor(wp.x / chunk)},${Math.floor(wp.z / chunk)}`;
+      // wee details can ask not to be drawn past a certain distance
+      const near: number = mesh.userData.near ?? 0, size = near ? small : chunk;
+      const ci = `${Math.floor(wp.x / size)},${Math.floor(wp.z / size)}`;
       for (const gr of groups) {
         const mat = mats[gr.materialIndex ?? 0];
         if (!mat) continue;
-        const sub = subGeometry(geo, gr.start, gr.count, !!mat.userData.vc && !!geo.getAttribute('color'), !!mat.userData.both || (!!(mat as THREE.MeshStandardMaterial).vertexColors && !!(mat as THREE.MeshStandardMaterial).map));
+        const painted = !!mat.userData.vc && !!geo.getAttribute('color'), both = !!mat.userData.both || (!!(mat as THREE.MeshStandardMaterial).vertexColors && !!(mat as THREE.MeshStandardMaterial).map);
         const rep = repeatOf(mat);
-        if (rep) {
-          const uv = sub.getAttribute('uv') as THREE.BufferAttribute;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep.repeat.x + rep.offset.x, uv.getY(i) * rep.repeat.y + rep.offset.y);
-        }
-        sub.applyMatrix4(mesh.matrixWorld);
+        const subs = (near && groups.length === 1 && !Array.isArray(mesh.material) ? versions(geo, mat) : [geo]).map((v, i, all) => {
+          if (v === all[i - 1]) return null;
+          const sub = subGeometry(v, gr.start, v === geo ? gr.count : Infinity, painted, both);
+          if (rep) {
+            const uv = sub.getAttribute('uv') as THREE.BufferAttribute;
+            for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep.repeat.x + rep.offset.x, uv.getY(i) * rep.repeat.y + rep.offset.y);
+          }
+          return sub.applyMatrix4(mesh.matrixWorld);
+        });
         const cm = canonical(mat);
-        // wee details can ask not to be drawn past a certain distance
-        const near: number = mesh.userData.near ?? 0;
         const casts = !near || !!mesh.userData.casts;
         const key = `${cm.uuid}|${ci}|${near}|${casts}`;
         let b = buckets.get(key);
         if (!b) buckets.set(key, (b = { mat: cm, near, casts, geos: [] }));
-        b.geos.push(sub);
+        b.geos.push(subs);
       }
     });
   }
   const out: THREE.Mesh[] = [];
   for (const { mat, near, casts, geos } of buckets.values()) {
-    const merged = mergeGeometries(geos, false);
-    geos.forEach((g) => g.dispose());
+    const merged = mergeGeometries(geos.map((g) => g[0]!), false);
     if (!merged) continue;
     merged.computeBoundingSphere();
     slimNormals(merged);
+    if (geos.some((g) => g[1] || g[2])) {
+      const mid = mergeGeometries(geos.map((g) => g[1] ?? g[0]!), false), far = mergeGeometries(geos.map((g) => g[2] ?? g[1] ?? g[0]!), false);
+      slimNormals(mid);
+      slimNormals(far);
+      hasVersions(merged, [mid, far]);
+    }
     const m = new THREE.Mesh(merged, mat);
     const transparent = (mat as any).transparent;
     m.castShadow = !transparent && casts;

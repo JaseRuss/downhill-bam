@@ -26,6 +26,7 @@ import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
 import { Boot, ARC_R } from '../level/Boot';
 import { bake, letGo, setStanding, track } from '../world/Batcher';
+import { Lod } from '../world/Lod';
 import { newEra, sweepModels } from '../art/Model';
 import { emptyWardrobe, forgetShapes } from '../art/Humanoid';
 import { buildCountry, land } from '../world/Country';
@@ -55,6 +56,7 @@ const BAM_WORDS = ['BAM!', 'WALLOP!', 'SKELP!', 'BOOF!', 'CRASH!', 'KER-RANG!', 
 const BOOT_WORDS = ['BOOT!', 'HOOF!', 'THWUMP!', 'WELLY!', ...(XMAS ? ['HO HO HOOF!', 'SLEIGHED IT!'] : [])];
 /** Boot angle while waiting to swing: cocked up and back, out of the aiming camera's way. */
 const BOOT_REST = 1.15;
+const _ball = new THREE.Sphere();
 /** Where the pyramid of whisky barrels stands, on both courses. */
 const BARRELS_S = 45;
 const XMAS_PS = [
@@ -350,15 +352,20 @@ export class Game {
     const road = G.terrain.look.meshes(), still = [...hills, ...far, ...this.forest.group.children.filter((m) => m.userData.trees)];
     this.unfogged = [...road, ...still];
     this.sight.watch([...this.fogged, ...this.unfogged]);
+    // wee details that are only drawn from close by
+    const trim = new Lod(this.scene);
+    trim.take(baked.filter((m) => m.userData.near));
     letGo([...baked, ...hills, ...far]);
-    this.kept = { course, baked, road, still, stand: [...baked, ...(this.country ? [this.country] : []), ...(far[0]?.parent ? [far[0].parent] : []), this.forest.group], sight: this.sight };
+    trim.slim();
+    this.kept = { course, baked, road, still, trim, stand: [...trim.drawn, ...baked, ...(this.country ? [this.country] : []), ...(far[0]?.parent ? [far[0].parent] : []), this.forest.group], sight: this.sight };
   }
 
   /** What's worked out once for a course and can't be moved or broken, kept so going again doesn't build it all afresh. */
-  private kept?: { course: string; baked: THREE.Mesh[]; road: THREE.Object3D[]; still: THREE.Object3D[]; stand: THREE.Object3D[]; sight: Sight };
+  private kept?: { course: string; baked: THREE.Mesh[]; road: THREE.Object3D[]; still: THREE.Object3D[]; trim: Lod; stand: THREE.Object3D[]; sight: Sight };
 
   private standUp(k: NonNullable<Game['kept']>) {
     this.scene.add(...k.stand);
+    k.trim.moveTo(this.scene);
     // the street itself is new: last time's may have craters in it
     const road = G.terrain.look.meshes();
     k.sight.swap(k.road, road);
@@ -372,6 +379,7 @@ export class Game {
       (m as THREE.Mesh).geometry?.dispose();
       if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose();
     });
+    this.kept?.trim.dispose();
     this.kept = undefined;
     this.country = null;
   }
@@ -392,6 +400,8 @@ export class Game {
     G.crowd.dispose();
     G.contacts.dispose();
     if (this.kept) this.scene.remove(...this.kept.stand);
+    this.lod?.dispose();
+    this.lod = undefined;
     this.scene.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
@@ -881,6 +891,17 @@ export class Game {
   private sight?: Sight;
   private turn = 0;
 
+  private lod?: Lod;
+  /** Draw the props, birds and far-off folk by the batch (see Lod.ts), once they're all in their places. */
+  private sortOut() {
+    this.lod = new Lod(this.scene);
+    const roots: THREE.Object3D[] = G.destruction.parts.filter((p) => p.state !== 'gone').map((p) => p.mesh);
+    for (const t of G.crowd.tourists) if (t.lod) roots.push(t.lod);
+    for (const f of G.crowd.flocks) for (const b of f.birds) roots.push(b.mesh);
+    this.lod.take(roots);
+  }
+  private readonly shadesAt = (at: THREE.Vector3, r: number) => this.shades(_ball.set(at, r));
+
   /** Whether something out of sight could still throw its shadow on what we're looking at. */
   private shades(b: THREE.Sphere) {
     const t = this.sun.target.position, dx = b.center.x - t.x, dy = b.center.y - t.y, dz = b.center.z - t.z, R = 38 + b.radius, X = this.sunX, Y = this.sunY;
@@ -910,7 +931,7 @@ export class Game {
     const turn = (this.turn = (this.turn + 1) & 7), see = this.sight;
     let i = 0;
     const hid = (o: THREE.Object3D, up: number) => {
-      if ((i++ & 7) === turn || cut) { const p = o.position; o.userData.unseen = !!see && !see.clear(c.x, c.y + 0.5, c.z, p.x, p.y + up, p.z); }
+      if ((i++ & 7) === turn || cut) { const p = o.position; o.userData.unseen = !!see && see.hides(p.x, p.y + up, p.z); }
       if (o.userData.unseen) o.visible = false;
     };
     for (const p of G.destruction.parts) if (p.state !== 'gone') { vis(p.mesh); hid(p.mesh, Math.max(p.half.x, p.half.y, p.half.z) + 1); }
@@ -1183,6 +1204,9 @@ export class Game {
     breathe(dt);
     this.forest?.update(this.camera.position);
     this.festive?.update(dt, sdt, this.camera, this.renderer.domElement.height);
+    if (!this.lod) this.sortOut();
+    Lod.place(this.scene, this.camera);
+    for (const l of [this.lod!, this.kept!.trim]) l.update(this.camera, this.renderer.domElement.height, this.shadesAt);
     if (!this.skipRender) {
       this.renderer.info.reset();
       if (this.post) this.post.render(this.scene, this.camera);

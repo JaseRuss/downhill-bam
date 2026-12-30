@@ -3,18 +3,28 @@ import * as THREE from 'three';
 /**
  * What can be seen from where you are. A street in the Old Town hides nearly all of the rest of it,
  * and there's no sense in drawing what's behind the houses. The town is kept as a map of heights;
- * from the camera, lines are drawn to the highest points of each chunk of scenery, and if every one
- * of them runs into something taller on the way the chunk is left out. As it's all tested against a
- * height map, anything lower down in the chunk is behind the same wall.
+ * all round the camera, it's worked out how high the skyline stands at each distance, and if every one
+ * of the highest points of a chunk of scenery is below what stands in front of it the chunk is left
+ * out. As it's all tested against a height map, anything lower down in the chunk is behind the same wall.
  */
 export interface HeightMap { x0: number; z0: number; w: number; h: number; cell: number; y: Float32Array }
 
 /** Things you can see through, whatever their height: arches, lattice, a monument on four legs. */
 export const openwork: { x: number; z: number; r: number }[] = [];
 
-interface Seen { m: THREE.Object3D; pts: Float32Array; r: number; c: THREE.Vector3; last: number }
+interface Seen { m: THREE.Object3D; pts: Float32Array; r: number; c: THREE.Vector3; last: number; was: boolean }
 
 const SLACK = 0.7;
+/** The skyline: this many ways round, at these distances. */
+const WAYS = 1024;
+const FAR = 400;
+const step = (d: number) => (d < 63 ? 1.25 : 2.5);
+const DIST: number[] = [];
+for (let d = 3; d < FAR; d += step(d)) DIST.push(d);
+const K = DIST.length, FINE = DIST.findIndex((d) => d >= 63);
+const COS = Float32Array.from({ length: WAYS }, (_, i) => Math.cos((i / WAYS) * 2 * Math.PI)), SIN = Float32Array.from({ length: WAYS }, (_, i) => Math.sin((i / WAYS) * 2 * Math.PI));
+/** How steeply you have to look up, from `eye`, to see over everything up to each distance. */
+interface Skyline { eye: THREE.Vector3; rise: Float32Array }
 
 export class Sight {
   private y: Float32Array;
@@ -72,7 +82,7 @@ export class Sight {
         }
       }
       const c = box.getCenter(new THREE.Vector3());
-      this.things.push({ m, pts: Float32Array.from([...tops.values()].flat()), r: Math.hypot(sx, sz) / 2, c, last: 0 });
+      this.things.push({ m, pts: Float32Array.from([...tops.values()].flat()), r: Math.hypot(sx, sz) / 2, c, last: 0, was: false });
     }
   }
 
@@ -82,53 +92,91 @@ export class Sight {
     for (const t of this.things) t.m = to.get(t.m) ?? t.m;
   }
 
-  /** Whether there's a clear line from the eye to a spot. */
-  clear(ex: number, ey: number, ez: number, x: number, y: number, z: number) {
-    const { x0, z0, w, h, cell } = this.map, H = this.y;
-    const dx = x - ex, dz = z - ez, L = Math.hypot(dx, dz);
-    if (L < 6) return true;
-    const ux = dx / L / cell, uz = dz / L / cell, slope = (y - ey) / L, a = (ex - x0) / cell, b = (ez - z0) / cell;
-    for (let d = 3, step = 1.25; d < L - 2.5; d += step) {
-      const i = Math.floor(a + ux * d), j = Math.floor(b + uz * d);
-      if (i < 0 || j < 0 || i >= w || j >= h) {
-        // off the edge of the map: nothing out there is known to hide anything, but the line may still come in
-        if (d > 400) return true;
-        continue;
+  private lines: Skyline[] = [0, 1, 2].map(() => ({ eye: new THREE.Vector3(), rise: new Float32Array(WAYS * K) }));
+  /** How much of the next skyline is drawn. */
+  private drawn = 0;
+
+  private sweep(l: Skyline, from: number, to: number) {
+    const { x0, z0, w, h, cell } = this.map, H = this.y, ey = l.eye.y + SLACK, a = (l.eye.x - x0) / cell, b = (l.eye.z - z0) / cell;
+    for (let q = from; q < to; q++) {
+      const ux = COS[q] / cell, uz = SIN[q] / cell;
+      let top = -1e9;
+      for (let k = 0, o = q * K; k < K; k++, o++) {
+        const d = DIST[k], i = Math.floor(a + ux * d), j = Math.floor(b + uz * d);
+        // off the edge of the map nothing's known to hide anything
+        if (i >= 0 && j >= 0 && i < w && j < h) {
+          const up = (H[j * w + i] - ey) / d;
+          if (up > top) top = up;
+        }
+        l.rise[o] = top;
       }
-      if (H[j * w + i] > ey + slope * d + SLACK) return false;
-      step = d > 120 ? 2.5 : 1.25;
     }
-    return true;
   }
 
-  private look(t: Seen, ex: number, ey: number, ez: number) {
-    const d = Math.hypot(t.c.x - ex, t.c.z - ez);
-    if (d < t.r + 8) return true;
-    const p = t.pts, n = p.length / 3;
+  private under(l: Skyline, x: number, y: number, z: number) {
+    const dx = x - l.eye.x, dz = z - l.eye.z, L = Math.hypot(dx, dz);
+    if (L < 6) return false;
+    const d = Math.min(L - 2.5, FAR - 3), k = d < 63 ? Math.floor((d - 3) / 1.25) : FINE + Math.floor((d - DIST[FINE]) / 2.5);
+    const a = (Math.atan2(dz, dx) / (2 * Math.PI) + 1) * WAYS, i = Math.floor(a), up = (y - l.eye.y) / L, q = Math.max(0, k);
+    return l.rise[(i % WAYS) * K + q] > up && l.rise[((i + 1) % WAYS) * K + q] > up;
+  }
+
+  /** Whether a spot's behind something, both from where the camera was just now and from where it'll soon be. */
+  hides(x: number, y: number, z: number) {
+    return this.under(this.lines[0], x, y, z) && this.under(this.lines[1], x, y, z);
+  }
+
+  /** Whether any of it can be seen over the latest skyline. */
+  private look(t: Seen, cam: THREE.Vector3) {
+    const d = Math.hypot(t.c.x - cam.x, t.c.z - cam.z);
+    // right here, or too far off to be drawn anyway
+    if (d < t.r + 8 || d > t.r + (t.m.userData.near || 1e9) + 10) return true;
+    const p = t.pts, n = p.length / 3, l = this.lines[0];
     // whatever was in view last time most likely still is
     for (let k = 0; k < n; k++) {
-      const i = ((t.last + k * 7) % n) * 3;
-      if (this.clear(ex, ey, ez, p[i], p[i + 1] + 0.6, p[i + 2])) { t.last = i / 3; return true; }
+      const i = ((t.last + k) % n) * 3;
+      if (!this.under(l, p[i], p[i + 1] + 0.6, p[i + 2])) { t.last = i / 3; return true; }
     }
-    // 7 and the number of points may share a factor
-    if (n % 7 === 0) for (let k = 0; k < n; k++) if (this.clear(ex, ey, ez, p[k * 3], p[k * 3 + 1] + 0.6, p[k * 3 + 2])) { t.last = k; return true; }
     return false;
+  }
+
+  private check(t: Seen, cam: THREE.Vector3, sure: boolean) {
+    const hid = !this.look(t, cam);
+    // it has to be behind something twice running, from here and from a bit further on
+    t.m.userData.unseen = hid && (sure || t.was);
+    t.was = hid;
   }
 
   /** A few of them each frame, or the lot if the camera's jumped (which it says). */
   update(cam: THREE.Vector3): boolean {
-    if (!this.on || !this.things.length) return false;
-    const jump = this.eye.distanceTo(cam) > 5;
-    this.vel.copy(cam).sub(this.eye);
-    if (jump) this.vel.setScalar(0);
+    const N = this.things.length;
+    if (!this.on || !N) return false;
+    const go = this.vel.copy(cam).sub(this.eye).length(), jump = go > 5, [now, , next] = this.lines;
     this.eye.copy(cam);
-    // look from where the camera will be by the time they've all had a turn
-    const N = this.things.length, turns = 10, m = jump ? N : Math.ceil(N / turns);
-    const ex = cam.x + this.vel.x * turns * 0.75, ey = cam.y + Math.max(0, this.vel.y * turns * 0.75) + 0.5, ez = cam.z + this.vel.z * turns * 0.75;
-    for (let i = 0; i < m; i++) {
-      const t = this.things[(this.at = (this.at + 1) % N)];
-      t.m.userData.unseen = !this.look(t, ex, ey, ez);
+    if (jump) {
+      now.eye.copy(cam).y += 0.5;
+      this.sweep(now, 0, WAYS);
+      this.lines[1].eye.copy(now.eye);
+      this.lines[1].rise.set(now.rise);
+      for (const t of this.things) this.check(t, cam, true);
+      this.at = this.drawn = 0;
+      return true;
     }
-    return jump;
+    // the faster the camera's going the oftener they all get another look
+    const share = Math.min(0.125, go / 1.2 + 1 / 120);
+    if (!this.drawn) {
+      // drawn from where the camera will be while it's in use
+      const ahead = 2 / share;
+      next.eye.copy(cam).addScaledVector(this.vel, ahead).y = cam.y + Math.max(0, this.vel.y * ahead) + 0.5;
+    }
+    const to = Math.min(WAYS, this.drawn + Math.ceil(WAYS * share)), upto = Math.min(N, this.at + Math.ceil(N * share));
+    this.sweep(next, this.drawn, to);
+    this.drawn = to;
+    for (; this.at < upto; this.at++) this.check(this.things[this.at], cam, false);
+    if (to === WAYS && upto === N) {
+      this.lines = [next, now, this.lines[1]];
+      this.at = this.drawn = 0;
+    }
+    return false;
   }
 }
