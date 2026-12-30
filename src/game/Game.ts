@@ -431,7 +431,8 @@ export class Game {
   /**
    * Start again or go back to the garage. The street has to be set out afresh, which takes a moment (longer
    * for the other route, when it's the whole town), and nothing's drawn meanwhile: so there's a word on
-   * screen first, instead of the last thing he hit.
+   * screen first, instead of the last thing he hit. It's never done halfway through a frame (which is
+   * where the R key's heard), as the rest of that frame would be about a street that's gone.
    */
   private move(go: () => void) {
     if (this.moving) return;
@@ -1106,7 +1107,7 @@ export class Game {
 
   // ------------------------------------------------------------------ loop
   update(dtReal: number) {
-    const dt = Math.min(0.05, dtReal);
+    const dt = Math.max(0, Math.min(0.05, dtReal));
     this.stateT += dt;
     const input = this.input;
     input.update(dt);

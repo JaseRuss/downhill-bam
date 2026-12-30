@@ -53,8 +53,9 @@ async function boot() {
     if (stopped) return;
     // asked for first, so that one bad frame isn't the last
     requestAnimationFrame(frame);
-    const dt = (now - last) / 1000;
-    last = now;
+    // a frame can be stamped from before the game had finished loading: time never goes backwards
+    const dt = Math.max(0, now - last) / 1000;
+    last = Math.max(last, now);
     // the debug helpers can pause the live loop and step frames by hand
     if (!(window as any).__paused) {
       try {
