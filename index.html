@@ -199,7 +199,7 @@
     @keyframes tip { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
     @media (orientation: portrait) { body.mobile #rotate { display: flex; } }
     #tiltInfo { display: none; font-size: 12px; background: rgba(20,18,16,.75); border-radius: 10px; padding: 6px 12px; pointer-events: auto; }
-    body.mobile #tiltInfo { display: block; }
+    body.mobile #tiltInfo { display: block; padding: 3px 12px; margin: -8px 0 10px; }
     #tiltInfo input { vertical-align: middle; width: 120px; }
     body.mobile { touch-action: none; overscroll-behavior: none; }
     body.mobile #score { font-size: 30px; top: 8px; left: calc(12px + env(safe-area-inset-left)); }

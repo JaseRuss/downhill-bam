@@ -24,7 +24,7 @@ async function boot() {
   await surfaces;
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const game = new Game(canvas);
-  document.getElementById('loading')!.remove();
+  let loading = document.getElementById('loading');
   if (location.search.includes('debug')) installDebug(game);
   // the browser can take the graphics card away (a phone short of memory, a laptop waking up). Nothing
   // on screen survives that, so bank the run and start afresh, unless it keeps happening
@@ -44,13 +44,18 @@ async function boot() {
     if (n < 3) setTimeout(() => location.reload(), 1500);
     else el.addEventListener('click', () => location.reload());
   });
-  let last = performance.now();
+  let last = performance.now(), drawn = 0;
   const frame = (now: number) => {
     if (stopped) return;
     const dt = (now - last) / 1000;
     last = now;
     // the debug helpers can pause the live loop and step frames by hand
     if (!(window as any).__paused) game.update(dt);
+    // the first picture takes a while, as everything it's drawn with is got ready: no bare grey meanwhile
+    if (loading && (++drawn > 2 || (window as any).__paused)) {
+      loading.remove();
+      loading = null;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
