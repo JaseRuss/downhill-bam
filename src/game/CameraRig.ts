@@ -77,8 +77,9 @@ export class CameraRig {
 
   snapBehind(target: THREE.Vector3, fwd: THREE.Vector3) {
     this.dir.copy(fwd).setY(0).normalize();
-    this.pos.copy(target).addScaledVector(this.dir, -6.5).add(new THREE.Vector3(0, 3, 0));
-    this.look.copy(target).addScaledVector(this.dir, 5);
+    // where 'aim' wants it: any further back is inside the Big Boot
+    this.pos.copy(target).addScaledVector(this.dir, -4.2 * CAM.dist).add(new THREE.Vector3(0, 2.1 * CAM.height, 0));
+    this.look.copy(target).addScaledVector(this.dir, 8).add(new THREE.Vector3(0, -0.2, 0));
   }
 
   /** First person: sit at `eye`, look along the vehicle, lean with it (only partly, for comfort). */
