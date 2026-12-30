@@ -166,7 +166,7 @@ export function snowman(s: number, u: number, i = Math.floor(Math.random() * 8))
   });
 }
 let _snow: THREE.MeshStandardMaterial | null = null;
-const snowMat = () => (_snow ??= new THREE.MeshStandardMaterial({ color: 0xe6edf8, roughness: 0.95 }));
+const snowMat = () => (_snow ??= new THREE.MeshStandardMaterial({ color: 0xe6edf8, roughness: 0.95, userData: { snow: true, win: 'dry' } }));
 
 const SIZES: V3[] = [[0.28, 0.2, 0.28], [0.36, 0.14, 0.24], [0.17, 0.3, 0.17], [0.22, 0.22, 0.3], [0.3, 0.28, 0.3]];
 /** A heap of presents somebody has left in the road. Santa's having a bad night. */

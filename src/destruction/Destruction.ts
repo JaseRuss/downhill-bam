@@ -107,14 +107,33 @@ export class Part implements Entity {
   }
 }
 
-/** A broken bit of something: a block with its corners knocked about (stone and tar more than wood or glass). */
+/** A broken bit of something: a splinter of wood or a shard of glass is a block; stone comes off in jagged chunks, snow in lumps. */
 function lump(h: THREE.Vector3, mat: THREE.Material) {
-  const g = new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2), k = mat.userData.grain ? 0.06 : mat.transparent ? 0.16 : 0.24, p = g.getAttribute('position') as THREE.BufferAttribute;
-  const off = Array.from({ length: 24 }, () => 1 - Math.random() * k);
+  const block = mat.userData.grain || mat.transparent, snow = !!mat.userData.snow, n = block ? 1 : 2;
+  const box = new THREE.BoxGeometry(h.x * 2, h.y * 2, h.z * 2, n, n, n), k = mat.userData.grain ? 0.06 : 0.16;
+  // every corner, edge and face has a point that's been knocked about, the corners most of all
+  const near = snow ? [1, 1.0, 0.76, 0.6] : [1, 0.96, 0.9, 0.78], by = snow ? 0.1 : 0.2;
+  const off = Array.from({ length: 81 }, () => Math.random());
+  const p = box.getAttribute('position') as THREE.BufferAttribute, side = (v: number, half: number) => Math.round(v / half);
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0)) * 3;
-    p.setXYZ(i, x * off[c], y * off[c + 1], z * off[c + 2]);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = side(x, h.x), b = side(y, h.y), c = side(z, h.z), at = (a + 1 + (b + 1) * 3 + (c + 1) * 9) * 3;
+    if (block) p.setXYZ(i, x * (1 - off[at] * k), y * (1 - off[at + 1] * k), z * (1 - off[at + 2] * k));
+    else {
+      const m = near[Math.abs(a) + Math.abs(b) + Math.abs(c)], w = (q: number) => m + (off[at + q] - 0.5) * by;
+      // (the middle of a side slides about too, so no two edges run parallel)
+      p.setXYZ(i, a ? x * w(0) : (off[at] - 0.5) * h.x * 0.5, b ? y * w(1) : (off[at + 1] - 0.5) * h.y * 0.5, c ? z * w(2) : (off[at + 2] - 0.5) * h.z * 0.5);
+    }
   }
+  if (snow) {
+    const nor = box.getAttribute('normal') as THREE.BufferAttribute, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).divide(h).normalize();
+      nor.setXYZ(i, v.x, v.y, v.z);
+    }
+    return box;
+  }
+  const g = block ? box : box.toNonIndexed();
+  if (g !== box) box.dispose();
   g.computeVertexNormals();
   return g;
 }
