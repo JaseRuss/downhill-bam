@@ -930,15 +930,6 @@ export function facadeTex(hue: number, light: number, seed: number): [THREE.Text
   });
 }
 
-export const SHOP_NAMES = [
-  'TARTAN TAT EMPORIUM', 'SHORTBREAD & SONS', 'HAGGIS TO GO', 'YE OLDE GIFTE SHOPPE · EST. 2019',
-  'KILTS R ALSO US', 'WHISKY TASTING (MOSTLY)', 'GHOST TOURS — BOO!', 'CASHMERE-ISH', 'BAGPIPE REPAIRS',
-  'NAE BOTHER CAFÉ', 'TABLET & TOFFEE', 'MAGNETS & MORE MAGNETS', 'SCOTCH EGG-SPERIENCE', 'SPORRAN SALE',
-  "THE DEACON'S DEN", "McGONAGALL'S BAD POETRY", "DOG'S DINNER BISTRO", 'OCH AYE OPTICIANS',
-  'PEELY WALLY TANNING', 'HAUD YER WHEESHT LIBRARY', 'DEEP FRIED EVERYTHING', 'BRAW BRAWS (CLOTHING)',
-  'FOG & FUDGE', 'NESSIE SIGHTINGS (CLOSED)', 'CLAN NAME FINDER', 'SPOOKY CLOSE TOURS',
-];
-
 /** A painted shopfront, and (desktop only: phones are short of memory) a glow map for its windows. */
 export function shopTex(name: string, seed: number): [THREE.Texture, THREE.Texture | null] {
   return memo(`shop_${name}_${seed}`, () => {

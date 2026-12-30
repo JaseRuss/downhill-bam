@@ -173,9 +173,12 @@ const SIZES: V3[] = [[0.28, 0.2, 0.28], [0.36, 0.14, 0.24], [0.17, 0.3, 0.17], [
 export function presents(s: number, u: number, n = 4) {
   for (let i = 0; i < n; i++) {
     const [w, h, d] = SIZES[(i + Math.floor(s)) % 5];
-    const a = (i / n) * 6.28 + s, rr = i ? 0.45 + Math.random() * 0.2 : 0;
+    const a = (i / n) * 6.28 + s, rr = i ? 0.7 + Math.random() * 0.08 : 0;
     const top = i === n - 1 && n > 3;
-    G.destruction.add(toWorld(s + Math.cos(a) * (top ? 0 : rr), u + Math.sin(a) * (top ? 0.1 : rr), top ? 0.62 : h + 0.02), Math.random() * 3, [w, h, d], {
+    // round the one in the middle, each with its back to it
+    const at = toWorld(s + Math.cos(a) * (top ? 0 : rr), u + Math.sin(a) * (top ? 0.1 : rr), top ? 0.62 : h + 0.02), mid = toWorld(s, u, 0);
+    const yaw = i && !top ? Math.atan2(at.x - mid.x, at.z - mid.z) + (Math.random() - 0.5) * 0.3 : Math.random() * 3;
+    G.destruction.add(at, yaw, [w, h, d], {
       visual: presentModel(i + Math.floor(s), [w, h, d]), dynamic: true, density: 45, points: 35, label: 'Present', sound: 'soft', restitution: 0.35,
       fracture: [2, 1, 2], fractureLoad: 150, pieceMat: M.red(),
       onRelease: (p) => {
@@ -210,12 +213,13 @@ export function scatterCheer(from: number, to: number, skip: [number, number][])
   for (let s = from; s < to; s += 13 + Math.random() * 7) {
     if (!free(s)) continue;
     const side = Math.random() < 0.5 ? -1 : 1, e = side > 0 ? edgeR(s) : edgeL(s), wall = Math.min(e - 0.75, 7);
+    const put = (u: number, r: number, make: (s: number, u: number) => void, ds = 0) => { if (G.destruction.roomAt(toWorld(s + ds, u, 0.5), r)) make(s + ds, u); };
     switch (k++ % 5) {
-      case 0: snowman(s, side * (4.9 + Math.random() * 0.8)); break;
-      case 1: pottedTree(s, side * wall, k); break;
-      case 2: presents(s, side * (2 + Math.random() * 3.4), 3 + (k % 3)); break;
-      case 3: for (const d of [0, 1.7]) candyCane(s + d, side * 4.95); break;
-      case 4: snowman(s, (Math.random() - 0.5) * 5); break;
+      case 0: put(side * (4.9 + Math.random() * 0.8), 0.5, snowman); break;
+      case 1: put(side * wall, 0.45, (a, u) => pottedTree(a, u, k)); break;
+      case 2: put(side * (2 + Math.random() * 3.4), 1.2, (a, u) => presents(a, u, 3 + (k % 3))); break;
+      case 3: for (const d of [0, 1.7]) put(side * 4.95, 0.2, candyCane, d); break;
+      case 4: put((Math.random() - 0.5) * 5, 0.5, snowman); break;
     }
   }
 }

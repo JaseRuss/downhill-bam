@@ -210,7 +210,7 @@ function directionSigns(): [number, number][] {
 function diversionJunction() {
   // yellow diversion signs pointing right
   const yellow = signTex(['DIVERSION', '→ → →'], '#f2c14e', '#161616', 256, 160);
-  for (const [s, u] of [[96, -5.8], [106, -6.2], [114, -5.6]] as [number, number][]) {
+  for (const [s, u] of [[86.6, -5.8], [104.6, -6.2], [114, -5.6]] as [number, number][]) {
     G.destruction.add(toWorld(s, u, 1.1), theta(s), [0.65, 1.0, 0.1], { visual: F.siteSign(yellow, 1.3, 0.9, 1.1, 0.35), dynamic: true, density: 60, points: 150, label: 'Diversion Sign', sound: 'metal' });
   }
   // the portaloo, occupied
@@ -303,7 +303,7 @@ function victoriaStreet(deck: number) {
   for (let i = 0; i < 7; i++) {
     const s = bs - 4.2 + i * 1.3;
     G.destruction.add(toWorld(s, -(edgeL(s) - 0.9), 1.05), theta(s), [0.08, 1.0, 0.08], {
-      shape: 'cyl', visual: F.besomModel(), dynamic: true, density: 120, points: 120, label: 'Broomstick', sound: 'wood',
+      shape: 'cyl', visual: F.besomModel(), release: 8, hitLoad: 8, retain: 0.99, density: 120, points: 120, label: 'Broomstick', sound: 'wood',
       onHit: (p) => {
         if (!(p as any).swept) {
           (p as any).swept = true;
@@ -1214,7 +1214,7 @@ function shore() {
   endOfRoad();
   // banner over the end of the road
   const bg = roadGroup(sEnd - 4, 0, 0);
-  bg.add(F.gantryModel(-6.6, 6.6, 6.35, signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), { by: 5.4, bw: 12.4, bh: 1.28 }));
+  bg.add(F.gantryModel(-6.6, 6.6, 9.1, signTex(['THE FIRTH OF FORTH · END OF THE ROAD · MIND THE GAP'], '#14284a', '#fff', 1024, 96), { by: 8.15, bw: 12.4, bh: 1.28 }));
   add(bg);
 }
 
@@ -1487,7 +1487,7 @@ export function buildDiversion(tier: number): Level {
   // SKOOSH at the start of the two long runs: across the Grassmarket, and down Leith Walk
   skooshCan(m.grassmarket + 4, 0);
   // nods to the local games industry: wee marchers, the polis (with a wanted level), arcade cabinets
-  policeCar(JOIN_S - 13, -4.3); // directing the diversion, naturally
+  policeCar(JOIN_S - 3.4, -4.4); // directing the diversion, naturally
   policeBox(m.bow + 30, edgeR(m.bow + 30) - 1.0);
   marchers(m.grassmarket + 84, 8);
   policeCar(m.grassmarket + 92, -(edgeL(m.grassmarket + 92) - 1.4));
@@ -1538,7 +1538,7 @@ export function buildDiversion(tier: number): Level {
 
   const signs = directionSigns();
   const past = (s: number) => on(s + 2);
-  SP.furnish(6, JOIN_S - 2, { shut: [[38, 56], [88, 106]], only: past });
+  SP.furnish(6, JOIN_S - 2, { shut: [[38, 56], [85, JOIN_S]], only: past });
   SP.furnish(JOIN_S + 16, sTo - 6, {
     shut: [
       ...signs,

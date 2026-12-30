@@ -321,6 +321,16 @@ export class Destruction {
     }
   }
 
+  /** Is there `r` metres of elbow room round here? Two things put in the same place blow each other apart when the run starts. */
+  roomAt(at: THREE.Vector3, r: number) {
+    return !this.parts.some((p) => {
+      const c = p.mesh.position, reach = r + Math.hypot(p.half.x, p.half.z);
+      if (Math.abs(c.x - at.x) > reach || Math.abs(c.z - at.z) > reach || Math.abs(c.y - at.y) > 3) return false;
+      _p.copy(at).sub(c).applyQuaternion(_q.copy(p.mesh.quaternion).invert());
+      return Math.hypot(Math.max(0, Math.abs(_p.x) - p.half.x), Math.max(0, Math.abs(_p.z) - p.half.z)) < r;
+    });
+  }
+
   spawnDebris(pos: THREE.Vector3, half: THREE.Vector3, mat: THREE.Material, vel: THREE.Vector3, density = 500, rot?: THREE.Quaternion) {
     const bd = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(pos.x, pos.y, pos.z)
