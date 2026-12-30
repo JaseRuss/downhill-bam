@@ -531,6 +531,102 @@ export function tartanBoltModel(name: 'red' | 'green' | 'blue' | 'dress') {
   });
 }
 
+/** A pleated curtain `len` along Z and `h` high, hung from a brass rail along the back of a window display. Its foot's at the origin. */
+export function windowDrapeModel(len: number, h: number, name: 'red' | 'green' | 'blue' | 'dress') {
+  return model(`drape|${len}|${h}|${name}`, () => dry(() => {
+    const p = new Parts(), brass = color(0xc79a3c, 0.35, 0.8), folds = 13, n = folds * q(8, 4);
+    const g = new THREE.PlaneGeometry(len, h, n, 3), at = g.getAttribute('position'), uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < at.count; i++) {
+      // the folds are pinched at the rail, and open out and wander a little on the way down
+      const z = at.getX(i), y = at.getY(i) + h / 2, down = 1 - y / h, a = (z / len + 0.5) * folds * TAU + Math.sin(z * 3.1) * down * 0.9;
+      at.setXYZ(i, Math.sin(a) * (0.014 + 0.026 * down), y, z + Math.cos(a) * 0.012 * down);
+      uv.setXY(i, uv.getX(i) * len * 1.5, uv.getY(i) * h * 1.15);
+    }
+    g.computeVertexNormals();
+    p.add(g, M.tartan(name));
+    p.add(cyl(0.016, 0.016, len, q(8, 5)), brass, [0, h + 0.012, 0], [HALF, 0, 0]);
+    for (let i = 0; i < folds; i++) p.add(torus(0.024, 0.005, q(6, 4), q(12, 6)), brass, [0, h + 0.004, ((i + 0.5) / folds - 0.5) * len]);
+    return p.build();
+  }));
+}
+
+/** A stand draped in cloth, for the goods to sit on. Centred. */
+export function clothStandModel(w: number, h: number, len: number, hex: number) {
+  return model(`clothstand|${w}|${h}|${len}|${hex}`, () => dry(() => {
+    const p = new Parts(), cloth = color(hex, 0.95), rad = 0.05, a = w / 2 - rad, b = len / 2 - rad, round = 4 * (a + b) + TAU * rad, n = q(150, 48);
+    // the cloth hangs in folds all the way round, opening out towards the floor
+    const g = new THREE.PlaneGeometry(1, h, n, 4), at = g.getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      const down = 0.5 - at.getY(i) / h;
+      let d = (at.getX(i) + 0.5) * round, x = 0, z = 0, nx = 0, nz = 0;
+      // round the edge from the middle of one end: straight, corner, straight, corner...
+      const legs: [number, number, number, number, number][] = [[2 * a, -a, b, 1, 0], [2 * b, a, b, 0, -1], [2 * a, a, -b, -1, 0], [2 * b, -a, -b, 0, 1]];
+      for (const [l, x0, z0, dx, dz] of legs) {
+        if (d <= l) { x = x0 + dx * d - dz * rad; z = z0 + dz * d + dx * rad; nx = -dz; nz = dx; break; }
+        d -= l;
+        const turn = (HALF * rad);
+        if (d <= turn) { const t = d / rad, c = Math.cos(t), s_ = Math.sin(t); nx = -dz * c + dx * s_; nz = dx * c + dz * s_; x = x0 + dx * l + nx * rad; z = z0 + dz * l + nz * rad; break; }
+        d -= turn;
+        x = x0; z = z0 + rad;
+      }
+      const fold = down * down * (0.012 + 0.016 * Math.sin((at.getX(i) + 0.5) * TAU * 26 + Math.sin(at.getX(i) * 31) * 0.8));
+      at.setXYZ(i, x + nx * fold, at.getY(i), z + nz * fold);
+    }
+    g.computeVertexNormals();
+    p.add(g, cloth);
+    p.add(rbox(w - 0.004, 0.03, len - 0.004, 0.012), cloth, [0, h / 2 - 0.013, 0]);
+    return p.build();
+  }));
+}
+
+/** A round tin of shortbread, 0.17 in radius and 0.2 high, tartan with a gilt lid. Centred. */
+export function shortbreadTinModel(name: 'red' | 'green' | 'blue' | 'dress') {
+  return model(`shortbread|${name}`, () => dry(() => {
+    const p = new Parts(), gilt = color(0xd0a040, 0.3, 0.85), seg = q(28, 12);
+    p.add(repeatUV(cyl(0.166, 0.166, 0.15, seg, true), 3, 0.45), M.tartan(name), [0, -0.022, 0]);
+    p.add(lathe([[0.0001, 0.1], [0.12, 0.1], [0.128, 0.094], [0.158, 0.094], [0.17, 0.086], [0.17, 0.05], [0.166, 0.05]], seg, { cap: 'none', crease: 30 }), gilt);
+    p.add(lathe([[0.166, -0.088], [0.17, -0.092], [0.166, -0.1], [0.0001, -0.1]], seg, { cap: 'none' }), gilt);
+    // a thistle on the lid, as near as makes no odds
+    p.add(cyl(0.085, 0.085, 0.004, seg), color(0x5a1620, 0.5), [0, 0.101, 0]);
+    p.add(ball(0.03, q(10, 6), 0.35), color(0x3f6b3a, 0.7), [0, 0.104, 0.012]);
+    p.add(ball(0.03, q(10, 6), 0.35), color(0x8a4fb0, 0.7), [0, 0.105, -0.022]);
+    return p.build();
+  }));
+}
+
+/** A wee fluffy coo, 0.4 high, sitting up and facing -X. Centred. */
+export function fluffyCooModel(hex: number) {
+  return model(`coo|${hex}`, () => dry(() => {
+    const p = new Parts(), base = new THREE.Color(hex), fur = color(hex, 1), lit = color(base.clone().lerp(new THREE.Color(0xffe0a8), 0.28).getHex(), 1), r = rng(hex & 1023);
+    const horn = color(0xe9dcc0, 0.55), nose = color(0xd9a48c, 0.8), dark = color(0x17120f, 0.35), hoof = color(0x3a2a20, 0.8), s = q(18, 9);
+    p.add(ball(0.13, s, 1.02), fur, [0.03, -0.07, 0]);
+    p.add(ball(0.1, s, 0.95), fur, [-0.05, 0.085, 0]);
+    p.add(ball(0.058, s, 0.78), nose, [-0.135, 0.052, 0]);
+    for (const k of [-1, 1]) {
+      p.add(ball(0.009, q(8, 5)), dark, [-0.188, 0.06, k * 0.02]);
+      p.add(ball(0.013, q(8, 5)), dark, [-0.136, 0.108, k * 0.042]);
+      p.add(pipe([[-0.04, 0.15, k * 0.05], [-0.045, 0.165, k * 0.13], [-0.06, 0.2, k * 0.175], [-0.07, 0.25, k * 0.185]], 0.015, { curve: true, seg: q(8, 5) }), horn);
+      p.add(ball(0.034, q(10, 6), 0.45), lit, [-0.03, 0.115, k * 0.105], [k * 0.5, 0, 0]);
+      // feet stuck out in front
+      p.add(ball(0.05, q(12, 7), 0.85), fur, [-0.09, -0.155, k * 0.085]);
+      p.add(cyl(0.036, 0.04, 0.024, q(12, 7)), hoof, [-0.142, -0.158, k * 0.088], [0, 0, HALF]);
+    }
+    // shaggy: locks all over, longest over the eyes
+    const lock = new THREE.ConeGeometry(0.0135, 0.075, q(6, 4));
+    lock.translate(0, -0.0375, 0);
+    for (let i = 0, n = q(22, 8); i < n; i++) {
+      const z = ((i + 0.5) / n - 0.5) * 0.13;
+      p.add(lock, i % 2 ? lit : fur, [-0.085 - 0.05 * (1 - (z / 0.075) ** 2) - r() * 0.008, 0.175 - Math.abs(z) * 0.25, z], [z * 2.2, 0, -0.32 - r() * 0.2], [1, 0.9 + r() * 0.35, 1]);
+    }
+    for (let i = 0, n = q(120, 20); i < n; i++) {
+      const y = 0.95 - 1.6 * ((i + 0.5) / n), a = i * 2.39996, c = Math.sqrt(Math.max(0, 1 - y * y));
+      p.add(lock, i % 3 ? fur : lit, [0.03 + Math.cos(a) * c * 0.128, -0.07 + y * 0.13 + 0.014, Math.sin(a) * c * 0.128], [Math.sin(a) * -0.42, 0, Math.cos(a) * 0.42], [0.95, 0.85 + r() * 0.3, 0.95]);
+    }
+    p.add(torus(0.088, 0.014, q(8, 5), q(20, 10)), M.tartan('red'), [-0.015, 0.012, 0], [HALF, 0.25, 0]);
+    return p.build();
+  }));
+}
+
 /** The big cask over the whisky shop's door, slung from an iron bracket. The wall is on -X at `wall`. */
 export function caskSignModel(barrel: THREE.Object3D, wall: number, head: THREE.Texture) {
   const g = new THREE.Group(), p = new Parts(), iron = M.metal(), top = 1.62;

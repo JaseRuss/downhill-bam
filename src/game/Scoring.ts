@@ -19,6 +19,8 @@ const COSTS: Record<string, [number, string]> = {
   'A-Board': [45, 'Pavement sign ("HAGGIS SUPPER £14")'],
   'Shop Window': [780, 'Shop window, plate glass'],
   Mannequin: [220, 'Mannequin (kilted, now unkilted)'],
+  'Shortbread Tin': [12, 'Tin of shortbread (now crumbs)'],
+  'Fluffy Coo': [25, 'Wee fluffy coo (traumatised)'],
   'Bagpiper Bowled': [600, 'Bagpipes, deflated'],
   'Market Stall': [350, 'Market stall'],
   Haggis: [12, 'Haggis (free range)'],

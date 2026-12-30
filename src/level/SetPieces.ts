@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { XMAS } from '../season/Season';
 import { floodlight } from '../season/Flood';
+import { addLamp } from '../season/Lamps';
+import { dry } from '../season/Winter';
 import { stall } from '../props/Stall';
 import { RAPIER } from '../core/Physics';
 import { G } from '../ctx';
@@ -215,7 +217,7 @@ export function whiskyPyramid(s: number, u: number) {
 // =====================================================================
 function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dress', on: Part) {
   // a tailor's dummy on a stand, in a wee pleated kilt
-  const g = model(`mannequin|${tartan}`, () => {
+  const g = model(`mannequin|${tartan}`, () => dry(() => {
     const p = new Parts();
     const linen = color(0xe8e0cf, 0.9), wood = color(0x6b4a2a, 0.6), iron = M.metal();
     p.add(loft([
@@ -230,7 +232,7 @@ function mannequin(s: number, u: number, tartan: 'red' | 'green' | 'blue' | 'dre
     p.add(mcyl(0.018, 0.018, 0.62, 6), iron, [0, -0.6, 0]);
     p.add(lathe([[0.22, -0.95], [0.22, -0.93], [0.05, -0.9], [0.03, -0.86]], mq(14, 8), { cap: 'none' }), iron);
     return p.build();
-  });
+  }));
   return G.destruction.add(toWorld(s, u, 1.4), theta(s), [0.2, 0.97, 0.15], {
     // stands fixed in its window until something hits it (loose, it toppled at the slightest nudge)
     visual: g, release: 4, density: 60, points: 120, label: 'Mannequin', sound: 'soft', restitution: 0.3, supports: [on],
@@ -264,8 +266,41 @@ export function piperAndTartan(s: number) {
       });
     }
     const tartans = ['red', 'green', 'blue', 'dress'] as const;
-    if (i % 2 === 0) mannequin(ss + 0.3, -6.75, tartans[i % 4], step);
+    // a curtain along the back, so you don't see the wall under the shop's own window
+    const back = roadGroup(ss, -7.05, 0.42);
+    back.add(F.windowDrapeModel(1.98, 1.24, 'green'));
+    add(back);
+    if (i % 2 === 0) {
+      mannequin(ss + 0.3, -6.75, tartans[i % 4], step);
+      continue;
+    }
+    // between the kilts, the rest of the tat: tins in a pyramid, and wee fluffy coos
+    const coos = i === 3, hS = 0.5, y0 = 0.42;
+    const stand = G.destruction.add(toWorld(ss, -6.72, y0 + hS / 2), theta(ss), [0.24, hS / 2, 0.62], {
+      visual: F.clothStandModel(0.48, hS, 1.24, 0x7a1f2b), pieceMat: M.wood(120, 60, 40), density: 90, release: 8, sound: 'soft', supports: [step],
+    });
+    // (the table's level, though the street isn't)
+    const on = (along: number, up: number) => toWorld(ss + along, -6.72, 0).setY(toWorld(ss, -6.72, y0 + hS + up).y);
+    if (coos) [0xb5652a, 0xd8b98a, 0x6b3a1e].forEach((hex, k) => {
+      G.destruction.add(on((k - 1) * 0.42, 0.2), theta(ss) + (k - 1) * 0.22, [0.15, 0.2, 0.15], {
+        visual: F.fluffyCooModel(hex), density: 40, release: 2, points: 80, label: 'Fluffy Coo', sound: 'soft', restitution: 0.45, supports: [stand],
+      });
+    });
+    else for (let row = 0; row < 3; row++) for (let k = 0; k < 3 - row; k++) {
+      G.destruction.add(on((k - (2 - row) / 2) * 0.36, 0.1 + row * 0.2), theta(ss) + k * 1.3 + row, [0.17, 0.1, 0.17], {
+        shape: 'cyl', visual: F.shortbreadTinModel(row === 1 ? 'dress' : 'red'), density: 120, release: 3, points: 30, label: 'Shortbread Tin', sound: 'metal', restitution: 0.3, supports: [stand],
+      });
+    }
+    // what they're asking for it, on a card hung from the window's head
+    const card = roadGroup(ss, -6.55, 2.3), face = signTex(coos ? ['WEE FLUFFY COOS', '£25 EACH, OR 3 FOR £80'] : ['SHORTBREAD', '3 TINS FOR £20'], '#f4ecd8', '#5a1620', 512, 176, 'Georgia');
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.385), mapMat(face));
+    sheet.rotation.y = -Math.PI / 2;
+    card.add(sheet);
+    for (const z of [-0.5, 0.5]) card.add(cyl(0.004, 0.004, 0.55, color(0x3a2a20, 0.8), 0.004, 0.46, z, 4));
+    add(card);
   }
+  // spotlights along the head of it, of a winter's evening
+  if (XMAS) for (const k of [-3.6, 1, 5.4]) addLamp(toWorld(s + k, -6.02, 2.35), 0xffc98a, 2.5, 5.2);
   // the window display's sill and head, and an awning over it
   const cg = pitch(roadGroup(s + 1, -6.25, 0), s + 1, -6.25, 14.4);
   cg.add(F.displayFrame(14.3, 3.02, 0x5a1620));
