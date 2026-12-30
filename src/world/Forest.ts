@@ -5,7 +5,7 @@ import { COPPER, KINDS, farTreeMaterial, photographTrees, treeMaterial, treeShap
 import { land, landAt } from './Country';
 import { baseH, COURSE, edge, MARKS, toRoad } from './Road';
 
-export interface Tree { x: number; y: number; z: number; h: number; kind: number; yaw: number; warm: number; light: number } // (warm past 2: a copper beech)
+export interface Tree { x: number; y: number; z: number; h: number; kind: number; yaw: number; warm: number; light: number } // (warm past 2: a copper beech, which suits a park seen from afar but not a tree right by the road)
 
 /** Trees somebody's put in on purpose, along the street. */
 export const planted: Tree[] = [];
@@ -47,7 +47,7 @@ export function realTrees(top: (x: number, z: number, wide?: number) => number):
     // they grow in company
     const near = rnd(Math.floor(x / 23) * 57 + Math.floor(z / 23), 2), a = (near * 0.6 + rnd(i, 3) * 0.4) * 4;
     const kind = green ? (tall > 9 && rnd(i, 4) < 0.6 ? 5 : 4) : Math.min(3, Math.floor(a));
-    out.push({ x, y: y - 0.12, z, h: Math.max(1.6, h), kind, yaw: rnd(i, 5) * 6.283, warm: Math.min(1, near * 0.5 + rnd(i, 6) * 0.5) + (!XMAS && !green && rnd(i, 12) < 0.045 ? 2 : 0), light: rnd(i, 7) });
+    out.push({ x, y: y - 0.12, z, h: Math.max(1.6, h), kind, yaw: rnd(i, 5) * 6.283, warm: Math.min(1, near * 0.5 + rnd(i, 6) * 0.5) + (!XMAS && !green && COURSE === 'royalmile' && rnd(i, 12) < 0.045 ? 2 : 0), light: rnd(i, 7) });
   }
   return out;
 }
