@@ -55,6 +55,10 @@ export class Leaderboard {
       const b = $(`boardTab${st.tier}`), on = st.tier === tier;
       b.setAttribute('aria-selected', `${on}`);
       b.tabIndex = on ? 0 : -1;
+      // a stage that can't be raced on isn't to look like one that can
+      const state = this.shut(st.tier) ? ' · CLOSED' : st.tier > this.career.tier ? ' · LOCKED' : '';
+      b.classList.toggle('dim', !!state);
+      b.querySelector('small')!.textContent = `STAGE ${st.tier}${state}`;
     }
     const list = this.boards.top(tier), root = $('boardList');
     root.setAttribute('aria-labelledby', `boardTab${tier}`);
@@ -62,6 +66,13 @@ export class Leaderboard {
     root.scrollTop = 0;
     $('boardNote').textContent = list.length ? this.note(tier) : '';
     $('boardClear').style.display = list.length ? '' : 'none';
+  }
+
+  /** Something's changed behind its back. */
+  refresh() {
+    const at = $('boardList').scrollTop;
+    this.show(this.tier);
+    $('boardList').scrollTop = at;
   }
 
   private shut(tier: number) {
@@ -76,6 +87,7 @@ export class Leaderboard {
 
   private note(tier: number) {
     if (this.shut(tier)) return `Closed to new scores: the road goes on to ${STAGES[this.career.tier - 1].name} now.`;
+    if (!this.boards.kept) return "This browser won't keep scores: they last until you close the page.";
     return 'Pick any name to change it. Scores are kept on this device only.';
   }
 
@@ -100,7 +112,7 @@ export class Leaderboard {
    * Where a name goes. It's saved as it's typed, so there's nothing to forget to press: Enter's only
    * for putting the keyboard away, and Escape puts back what was there.
    */
-  private nameField(tier: number, s: Score, place: number, saved?: (name: string) => void) {
+  private nameField(tier: number, s: Score, place: number, saved?: (how: string) => void) {
     const f = el('input', 'name');
     f.type = 'text';
     f.maxLength = NAME_MAX;
@@ -113,8 +125,10 @@ export class Leaderboard {
     f.setAttribute('aria-label', `Name for ${nth(place)} place, ${pts(s)} points`);
     let was = s.name;
     const keep = () => {
-      this.boards.rename(tier, s.id, f.value, !!saved);
-      saved?.(tidy(f.value));
+      const there = this.boards.rename(tier, s.id, f.value, !!saved), name = tidy(f.value);
+      const how = !there ? "This score's no longer on the board." : !this.boards.kept ? "Up till you close the page: this browser won't keep it." : name ? `Saved as ${name}.` : 'Saved without a name.';
+      if (saved) saved(how);
+      else $('boardNote').textContent = how;
     };
     f.addEventListener('focus', () => {
       was = f.value;
@@ -145,7 +159,7 @@ export class Leaderboard {
     const top = el('div', 'head');
     top.append(head, all);
     // a few of them, this one in the middle
-    const n = PLATFORM.mobile ? 3 : 5, from = Math.max(0, Math.min(place - 1 - (n >> 1), list.length - n));
+    const n = PLATFORM.mobile || window.innerHeight < 700 ? 3 : 5, from = Math.max(0, Math.min(place - 1 - (n >> 1), list.length - n));
     const t = el('table', 'board'), body = t.createTBody();
     const say = el('div', 'say');
     say.setAttribute('role', 'status');
@@ -153,12 +167,14 @@ export class Leaderboard {
       const i = from + k + 1, r = body.insertRow(), who = el('td', 'who');
       r.className = `${i < 4 ? `medal m${i}` : ''}${s === mine ? ' mine' : ''}`;
       if (s === mine) {
-        who.append(this.nameField(tier, s, i, (name) => (say.textContent = name ? `Saved as ${name}.` : 'Saved without a name.')));
+        who.append(this.nameField(tier, s, i, (how) => (say.textContent = how)));
       } else who.append(el('span', s.name ? 'name' : 'name anon', s.name || 'no name'));
       r.append(el('td', 'no', `${i}`), who, el('td', 'pts', pts(s)));
     });
-    if (mine) say.textContent = mine.name ? `Saved as ${mine.name}. Not you? Change it above.` : 'Put a name to it above, if you like.';
+    if (mine) say.textContent = mine.name ? `Not ${mine.name}? Change it.` : 'Add a name, if you like.';
     else if (score <= 0) say.textContent = 'Hit something and you could be on it.';
+    else if (run && list.length === TOP) say.textContent = "It's been pushed off the board since.";
+    else if (score === this.boards.toBeat(tier)) say.textContent = `Level with ${nth(TOP)} place, but they got there first.`;
     else if (list.length < TOP) say.textContent = 'This score has been taken down.';
     else say.textContent = `Not this time: ${nth(TOP)} place is ${this.boards.toBeat(tier).toLocaleString()}.`;
     root.replaceChildren(top, ...(list.length ? [t] : []), say);

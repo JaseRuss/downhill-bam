@@ -61,9 +61,17 @@ const newId = () => `${Date.now().toString(36)}-${(made++).toString(36)}-${Math.
 
 export class Boards {
   private data: Saved = { last: '', stages: {} };
+  /** False once the browser's refused to keep them: they last until the page is closed. */
+  kept = true;
+  /** The game's open in another tab, and something's changed there. */
+  onChange = () => {};
 
   /** `bests` are the career's best scores by stage, to start the boards off with the first time. */
   constructor(bests: Record<string, number>) {
+    window.addEventListener('storage', (e) => {
+      // (no key: the whole lot's been wiped)
+      if ((e.key === KEY || e.key === null) && this.load()) this.onChange();
+    });
     if (this.load()) return;
     for (const [tier, score] of Object.entries(bests)) {
       this.data.stages[tier] = sound([{ score, at: 0 }]);
@@ -73,6 +81,8 @@ export class Boards {
 
   /** Read them in. Done before every change too, as the game could be open in another tab. */
   private load() {
+    // what's here is newer than what's there, if that couldn't be written
+    if (!this.kept) return true;
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return false;
@@ -89,8 +99,9 @@ export class Boards {
   private save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
+      this.kept = true;
     } catch {
-      /* no storage: they last until the page is closed */
+      this.kept = false;
     }
   }
 
@@ -130,13 +141,17 @@ export class Boards {
     return s;
   }
 
-  /** Put a name to a score, or change it, or ('') take it off. `mine`: it's the one to offer next time. */
+  /**
+   * Put a name to a score, or change it, or ('') take it off. `mine`: it's the one to offer next time.
+   * False if the score's not up there any more.
+   */
   rename(tier: number, id: string, name: string, mine = false) {
     this.load();
     const s = this.data.stages[tier]?.find((x) => x.id === id);
     if (s) s.name = tidy(name);
     if (mine) this.data.last = tidy(name);
     this.save();
+    return !!s;
   }
 
   clear(tier: number) {

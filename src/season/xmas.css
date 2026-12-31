@@ -13,6 +13,7 @@ body.xmas {
 }
 .xmas #careerBar, .xmas #commentary { border-width: 5px; }
 .xmas #tracker.done { background: linear-gradient(var(--gold), var(--gold)) padding-box, var(--candy) border-box; }
+body.xmas #results .side > .newBox { background: linear-gradient(var(--gold), var(--gold)) padding-box, var(--candy) border-box; }
 .xmas .meter div { background: repeating-linear-gradient(-45deg, #d7263d 0 8px, #fff 8px 16px); }
 .xmas .meter { background: rgba(255, 255, 255, .16); }
 
@@ -112,7 +113,7 @@ body.xmas.mobile .btn::before { top: -9px; height: 12px; }
 body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before, body.xmas.mobile #results .side > div::before { top: -10px; height: 13px; }
 body.xmas.mobile #garage { padding-top: 12px; }
 body.xmas.mobile .invoice .greet { font-size: 18px; }
-@media (max-height: 380px) { body.xmas.mobile #title h1 canvas { height: 54px; } }
+@media (max-height: 400px) { body.xmas.mobile #title h1 canvas { height: 54px; } }
 @media (max-height: 350px) {
   body.xmas.mobile .ribbon { display: none; }
   body.xmas.mobile #title h3 { margin: 2px 0 6px; }

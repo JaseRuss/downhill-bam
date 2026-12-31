@@ -193,8 +193,18 @@ export class Game {
       this.sfx.unlock();
       this.sfx.mute(!this.sfx.muted);
       this.soundButtons();
-      this.sfx.boing();
+      // (while it's paused they'd only be saved up, and all go off at once)
+      if (!this.paused) this.sfx.boing();
     });
+    // PLAY has the focus from the off, but there's no need to ring it till the keyboard's in use
+    document.body.classList.add('quiet');
+    window.addEventListener('keydown', () => document.body.classList.remove('quiet'), { once: true, capture: true });
+    this.boards.onChange = () => {
+      if (document.activeElement?.matches('input.name')) return;
+      if (this.panel?.id === 'boards') this.leaderboard.refresh();
+      else if (this.state === 'title') this.renderGarage();
+      else if (this.state === 'results') this.showPlace();
+    };
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.repeat || e.isComposing) return;
       if (this.panel) this.closePanel();
@@ -587,6 +597,7 @@ export class Game {
     if (id === 'pause') this.input.tilt.calibrate();
     // a name could have been changed while it was open
     if (id === 'boards' && this.state === 'results') this.showPlace();
+    else if (id === 'boards') this.renderGarage();
     if (from?.isConnected) from.focus({ preventScroll: true });
     else if (from?.id) document.getElementById(from.id)?.focus({ preventScroll: true });
   }
@@ -887,6 +898,7 @@ export class Game {
     const t = G.trolley;
     const c = this.career;
     const stage = STAGES[this.tier - 1];
+    const prev = this.bestOn(this.tier);
     let res = { newly: [] as Goal[], record: false, prevBest: 0, extras: [] as Cosmetic[], kitOpened: false };
     if (!this.recorded) {
       this.recorded = true;
@@ -896,7 +908,7 @@ export class Game {
     sc.close();
     this.hud.clear();
     const best = this.bestOn(this.tier);
-    const record = !!this.placed && this.boards.rank(this.tier, this.placed.id) === 1;
+    const record = sc.score > prev;
     const rows = sc.invoice();
     const total = rows.reduce((a, r) => a + r.cost, 0);
     const money = (n: number) => '£' + n.toLocaleString();
@@ -917,15 +929,17 @@ export class Game {
 
     const d = c.data;
     let box = `<h3>CAREER</h3><div>Bank: ${fmt(d.bank)} (+${fmt(sc.score)}) · Runs: ${d.runs}</div>`;
-    for (const g of res.newly) box += `<div class="unlock">UNLOCKED!<br/>${g.reward}</div>`;
-    if (res.kitOpened) box += `<div class="unlock">KIT BAG OPEN!<br/>Side objectives now count</div>`;
-    for (const k of res.extras) box += `<div class="unlock">KIT BAG!<br/>${k.name}</div>`;
     const next = c.next;
     if (next) {
       const [cur, max] = next.progress(d);
       box += `<div class="next">NEXT GOAL:<br/><span>${next.title}${next.longWay && this.tier === 1 ? ' (not in the trolley, it never goes that way)' : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><small>${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</small></div>`;
     } else box += `<div class="next">All goals done. Absolute menace.</div>`;
     $('results').querySelector('.careerBox')!.innerHTML = box;
+    // whatever's been won comes before everything else
+    const news = [...res.newly.map((g) => g.reward), ...(res.kitOpened ? ['The kit bag: side objectives now count'] : []), ...res.extras.map((k) => `${k.name} (in the kit bag)`)];
+    const won = $('results').querySelector('.newBox') as HTMLElement;
+    won.hidden = !news.length;
+    won.innerHTML = `<h3>UNLOCKED!</h3><div>${news.join(' · ')}</div>`;
     // a new vehicle in the garage: offer to take it straight out
     this.swapTo = res.newly.map((g) => g.vehicle).filter((v): v is VehicleId => !!v && v !== this.vehicle).pop() ?? null;
     const swap = $('swapBtn');

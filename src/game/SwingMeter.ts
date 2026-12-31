@@ -88,6 +88,7 @@ export class SwingMeter {
   show(on: boolean) {
     this.el.style.display = on ? 'block' : 'none';
     this.svg.style.display = on ? 'block' : 'none';
+    document.body.classList.toggle('swinging', on);
   }
 
   reset() {
