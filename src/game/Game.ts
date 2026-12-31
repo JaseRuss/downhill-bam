@@ -1277,7 +1277,7 @@ export class Game {
         localStorage.setItem('downhillbam.cabview', this.cabView ? '1' : '0');
       } catch {}
     }
-    if (input.pressed('KeyR') && (this.state === 'run' || this.state === 'ending' || this.state === 'results' || this.state === 'aim')) this.move(() => this.restart(true));
+    if (input.pressed('KeyR') && !this.panel && (this.state === 'run' || this.state === 'ending' || this.state === 'results' || this.state === 'aim')) this.move(() => this.restart(true));
 
     // physics
     const steer = this.state === 'run' ? input.steer : 0;

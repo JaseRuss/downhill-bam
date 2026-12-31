@@ -179,7 +179,8 @@ export class Input {
       if (e.repeat) return;
       this.down.add(e.code);
       this.pressedSet.add(e.code);
-      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      // (on a menu they scroll whatever's too long for it, as anywhere else)
+      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && !at?.closest?.('.screen')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
