@@ -59,6 +59,7 @@ export function installDebug(game: any) {
     d.goals = GOALS.filter((g) => !g.tier || g.tier <= tier).filter((g) => (g.tier ?? 9) <= tier).map((g) => g.id);
     d.vehicles = VEHICLE_ORDER.slice();
     d.vehicle = vehicle;
+    d.stage = tier;
     game.career.save();
     game.toTitle();
     return `tier ${game.career.tier}, built tier ${game.tier}, ${game.vehicle}, S_MAX ${Road.S_MAX.toFixed(0)}`;

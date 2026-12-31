@@ -42,7 +42,7 @@ body.xmas #results .side > .newBox { background: linear-gradient(var(--gold), va
 .xmas #title h1.snowy { -webkit-text-stroke: 0; text-shadow: none; line-height: 0; margin-top: 0; }
 .xmas #title { padding-top: 2.5vh; }
 .xmas #title h1 canvas { height: min(1.62em, 27vh); width: auto; max-width: 96vw; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
-.xmas #title h3 { margin: 14px 0 18px; font-size: 24px; text-shadow: 0 2px 0 rgba(0, 0, 0, .6), 0 0 14px rgba(0, 0, 0, .6); }
+.xmas #stagePick { margin: 14px 0 18px; font-size: 24px; text-shadow: 0 2px 0 rgba(0, 0, 0, .6), 0 0 14px rgba(0, 0, 0, .6); }
 .xmas .ribbon { margin: -20px 0 0; transform: rotate(-4deg); font-family: 'Lilita One'; }
 .xmas .ribbon span {
   display: inline-block;
@@ -66,13 +66,13 @@ body.xmas #results .side > .newBox { background: linear-gradient(var(--gold), va
 
 /* (short windows: see the matching rules in index.html) */
 @media (max-height: 1020px) {
-  body.xmas:not(.mobile) #title h3 { margin: 10px 0 14px; }
+  body.xmas:not(.mobile) #stagePick { margin: 10px 0 14px; }
   body.xmas:not(.mobile) #title .bottom { gap: 13px; }
   body.xmas:not(.mobile) .ribbon { margin-top: -12px; }
   body.xmas:not(.mobile) .ribbon span { font-size: 16px; padding: 3px 32px 4px; }
 }
 @media (max-height: 700px) {
-  body.xmas:not(.mobile) #title h3 { margin: 7px 0 10px; }
+  body.xmas:not(.mobile) #stagePick { margin: 7px 0 10px; }
   body.xmas:not(.mobile) .ribbon span { font-size: 13px; padding: 2px 26px 3px; }
 }
 
@@ -107,7 +107,7 @@ body.xmas.mobile .fairy { height: 42px; }
 body.xmas.mobile .fairy svg { min-width: 0; }
 body.xmas.mobile .ribbon { margin-top: -4px; }
 body.xmas.mobile .ribbon span { font-size: 11px; padding: 2px 22px 3px; letter-spacing: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%); }
-body.xmas.mobile #title h3 { margin: 7px 0 4px; font-size: 13px; }
+body.xmas.mobile #stagePick { margin: 7px 0 10px; font-size: 13px; }
 body.xmas.mobile #careerBar, body.xmas.mobile #commentary { border-width: 4px; }
 body.xmas.mobile .btn::before { top: -9px; height: 12px; }
 body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before, body.xmas.mobile #results .side > div::before { top: -10px; height: 13px; }
@@ -116,5 +116,5 @@ body.xmas.mobile .invoice .greet { font-size: 18px; }
 @media (max-height: 400px) { body.xmas.mobile #title h1 canvas { height: 54px; } }
 @media (max-height: 350px) {
   body.xmas.mobile .ribbon { display: none; }
-  body.xmas.mobile #title h3 { margin: 2px 0 6px; }
+  body.xmas.mobile #stagePick { margin: 2px 0 12px; }
 }

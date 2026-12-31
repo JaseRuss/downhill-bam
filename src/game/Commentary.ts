@@ -57,6 +57,9 @@ const LINES: Record<string, string[]> = {
   boot: ["THE BOOT HAS SPOKEN!", "Right up the jacksie!", "That's a size forty-seven, that.", "Ye've been booted, son!"],
   intro_long: [
     "The Royal Mile's shut for roadworks. Again. Follow the diversion signs, if ye can read at that speed.",
+  ],
+  intro_leith: [
+    "The Royal Mile's shut for roadworks. Again. Follow the diversion signs, if ye can read at that speed.",
     "Today's route: down tae the Grassmarket, up tae Princes Street, and on tae Leith. The Forth is not a car park.",
   ],
   // engines and the long course
@@ -84,7 +87,7 @@ const LINES: Record<string, string[]> = {
   splash: ["SPLASHDOWN! Into the Forth he goes!", "He's in the sea! And so is the vehicle! And the dignity!", "That's the Firth of Forth! It's freezing! Nobody tell his mother!"],
   sinking: ["Glug glug glug.", "And down she goes. Like the Titanic, but in Leith."],
   finish_gm: ["That's the Grassmarket! End of the line... for now.", "Road closed! That's as far as the council lets ye go."],
-  finish_ps: ["Princes Street conquered! The East End's closed beyond. Unlock more, son."],
+  finish_ps: ["Princes Street conquered! The East End's closed beyond. That's yer lot, son."],
 };
 
 /** Said as well as, or (with `!`) instead of, the usual lines while it's Christmas. */

@@ -56,7 +56,7 @@ export class Leaderboard {
       b.setAttribute('aria-selected', `${on}`);
       b.tabIndex = on ? 0 : -1;
       // a stage that can't be raced on isn't to look like one that can
-      const state = this.shut(st.tier) ? ' · CLOSED' : st.tier > this.career.tier ? ' · LOCKED' : '';
+      const state = st.tier > this.career.tier ? ' · LOCKED' : '';
       b.classList.toggle('dim', !!state);
       b.querySelector('small')!.textContent = `STAGE ${st.tier}${state}`;
     }
@@ -64,7 +64,7 @@ export class Leaderboard {
     root.setAttribute('aria-labelledby', `boardTab${tier}`);
     root.replaceChildren(list.length ? this.table(tier, list) : el('p', 'none', this.nothing(tier)));
     root.scrollTop = 0;
-    $('boardNote').textContent = list.length ? this.note(tier) : '';
+    $('boardNote').textContent = list.length ? this.note() : '';
     $('boardClear').style.display = list.length ? '' : 'none';
   }
 
@@ -75,18 +75,12 @@ export class Leaderboard {
     $('boardList').scrollTop = at;
   }
 
-  private shut(tier: number) {
-    return tier > 1 && tier < this.career.tier;
-  }
-
   private nothing(tier: number) {
     if (tier > this.career.tier) return `Not open yet. To get here: ${GOALS.find((g) => g.tier === tier)?.title ?? 'keep going'}.`;
-    if (this.shut(tier)) return `Nobody put a score up here before the road went on to ${STAGES[this.career.tier - 1].name}.`;
     return 'No scores yet. Somebody has to go first.';
   }
 
-  private note(tier: number) {
-    if (this.shut(tier)) return `Closed to new scores: the road goes on to ${STAGES[this.career.tier - 1].name} now.`;
+  private note() {
     if (!this.boards.kept) return "This browser won't keep scores: they last until you close the page.";
     return 'Pick any name to change it. Scores are kept on this device only.';
   }

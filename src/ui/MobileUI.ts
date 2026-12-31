@@ -28,7 +28,7 @@ export class MobileUI {
     vp?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
     document.addEventListener('touchmove', (e) => {
       // whatever's longer than the screen still scrolls
-      if ((e.target as Element)?.closest?.('#garage, #tiltInfo, #pause, #kit, #credits, #boardList, .items, .side')) return;
+      if ((e.target as Element)?.closest?.('#garage, #stagePick, #tiltInfo, #pause, #kit, #credits, #boardList, .items, .side')) return;
       e.preventDefault();
     }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());

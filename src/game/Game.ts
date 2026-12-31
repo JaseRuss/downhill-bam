@@ -184,7 +184,15 @@ export class Game {
     $('garageBtn').addEventListener('click', () => this.move(() => this.toTitle()));
     for (const id of ['kitBtn', 'kitBtn2']) $(id).addEventListener('click', () => this.openKit());
     $('watchBtn').addEventListener('click', () => this.watch());
-    $('boardBtn').addEventListener('click', () => this.openBoards(this.tierFor(this.career.data.vehicle)));
+    const slide = $('stageSlide') as HTMLInputElement;
+    slide.addEventListener('input', () => {
+      const n = Number(slide.value), was = this.career.stage;
+      const ok = this.career.setStage(n);
+      this.renderGarage(!ok);
+      this.sfx.unlock();
+      if (this.career.stage !== was) this.sfx.boing();
+    });
+    $('boardBtn').addEventListener('click', () => this.openBoards(this.career.stage));
     $('creditsBtn').addEventListener('click', () => this.openPanel('credits'));
     for (const id of ['kitDone', 'boardDone', 'creditsDone', 'resumeBtn']) $(id).addEventListener('click', () => this.closePanel());
     $('againBtn').addEventListener('click', () => this.move(() => this.restart(true)));
@@ -250,18 +258,13 @@ export class Game {
     return VEHICLES[this.vehicle];
   }
 
-  /** The stage a vehicle's on: the trolley always goes straight down to Holyrood, the rest take the long way, as far as it's open. */
-  tierFor(v: VehicleId) {
-    return v === 'trolley' ? 1 : Math.max(2, this.career.tier);
-  }
-
   // ------------------------------------------------------------------ world
   build() {
     newEra();
     emptyWardrobe();
     forgetShapes();
     this.vehicle = this.career.data.vehicle;
-    this.tier = this.tierFor(this.vehicle);
+    this.tier = this.career.stage;
     // the road must be laid out before anything is placed on it
     Road.setCourse(this.tier >= 2 ? 'diversion' : 'royalmile', this.tier);
 
@@ -469,7 +472,7 @@ export class Game {
   private move(go: () => void) {
     if (this.moving) return;
     this.moving = true;
-    const to = this.tierFor(this.career.data.vehicle), same = this.kept?.course === `${to}`;
+    const to = this.career.stage, same = this.kept?.course === `${to}`;
     const el = document.createElement('div');
     el.id = 'loading';
     el.textContent = same || to === 1 ? 'Back up to the Castle…' : 'Putting out the diversion signs…';
@@ -500,7 +503,7 @@ export class Game {
 
   /** The garage choice has moved on from the course and vehicle that are built. */
   private get stale() {
-    return this.career.data.vehicle !== this.vehicle || this.tierFor(this.career.data.vehicle) !== this.tier;
+    return this.career.data.vehicle !== this.vehicle || this.career.stage !== this.tier;
   }
 
   /** SCREENSAVER on the title screen: just the town going by, along whatever the chosen vehicle can reach. */
@@ -618,11 +621,30 @@ export class Game {
     return Math.max(this.career.bestFor(tier), this.boards.top(tier)[0]?.score ?? 0);
   }
 
-  renderGarage() {
+  /** The name of the stage, and the slider to pick another once there's more than one open. */
+  private renderStage(st: (typeof STAGES)[number]) {
+    const n = this.career.tier, slide = $('stageSlide') as HTMLInputElement, box = slide.parentElement!;
+    $('stageName').firstChild!.textContent = `STAGE ${st.tier} — ${st.name.toUpperCase()}`;
+    box.hidden = n < 2;
+    box.style.setProperty('--n', `${n}`);
+    box.classList.toggle('stuck', this.career.data.vehicle === 'trolley');
+    slide.max = `${n}`;
+    slide.value = `${st.tier}`;
+    slide.setAttribute('aria-valuetext', `Stage ${st.tier}, ${st.name}`);
+    box.querySelector('span')!.replaceChildren(...Array.from({ length: n }, (_, i) => {
+      const e = document.createElement('i');
+      e.textContent = `${i + 1}`;
+      e.classList.toggle('on', i + 1 === st.tier);
+      return e;
+    }));
+  }
+
+  /** `nag`: he's tried to take the trolley further than it'll go. */
+  renderGarage(nag = false) {
     const c = this.career;
     const d = c.data;
-    const st = STAGES[this.tierFor(d.vehicle) - 1];
-    $('stageName').textContent = `STAGE ${st.tier} — ${st.name.toUpperCase()}, EDINBURGH`;
+    const st = STAGES[c.stage - 1];
+    this.renderStage(st);
     const next = c.next;
     let bar = `<div>CAREER BANK: <b>${fmt(d.bank)}</b> pts &nbsp;·&nbsp; RUNS: ${d.runs} &nbsp;·&nbsp; STAGE ${st.tier} BEST: ${fmt(this.bestOn(st.tier))}</div>`;
     if (next) {
@@ -630,7 +652,9 @@ export class Game {
       bar += `<div class="goal">NEXT: ${next.title} → <b>${next.reward}</b></div><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div>`;
     } else bar += `<div class="goal">Everything unlocked. Edinburgh City Council has issued a warrant.</div>`;
     const sel = d.vehicle;
-    if (next?.longWay && this.tierFor(sel) === 1) bar += `<div class="goal warn">The trolley only goes down to Holyrood: take something else out for this one.</div>`;
+    const trolley = sel === 'trolley';
+    if (nag) bar += `<div class="goal warn" role="alert">The trolley has no engine for the climb: take something else out to leave the Royal Mile.</div>`;
+    else if (next?.stage > st.tier) bar += `<div class="goal warn">${trolley ? 'The trolley only goes down to Holyrood: take something else out for this one.' : `Stage ${st.tier} stops short of that: slide along to stage ${next.stage} for this one.`}</div>`;
     $('careerBar').innerHTML = bar;
     const garage = $('garage');
     garage.innerHTML = '';
@@ -741,7 +765,7 @@ export class Game {
     this.tourIdx = -1;
     this.nextTourStop();
     $('skip').style.display = 'block';
-    this.commentary.say(this.tier >= 2 ? 'intro_long' : 'intro', true);
+    this.commentary.say(this.tier >= 4 ? 'intro_leith' : this.tier >= 2 ? 'intro_long' : 'intro', true);
   }
 
   nextTourStop() {
@@ -932,7 +956,7 @@ export class Game {
     const next = c.next;
     if (next) {
       const [cur, max] = next.progress(d);
-      box += `<div class="next">NEXT GOAL:<br/><span>${next.title}${next.longWay && this.tier === 1 ? ' (not in the trolley, it never goes that way)' : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><small>${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</small></div>`;
+      box += `<div class="next">NEXT GOAL:<br/><span>${next.title}${next.stage > this.tier ? (this.vehicle === 'trolley' ? ' (not in the trolley, it never goes that way)' : ` (on stage ${next.stage})`) : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><small>${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</small></div>`;
     } else box += `<div class="next">All goals done. Absolute menace.</div>`;
     $('results').querySelector('.careerBox')!.innerHTML = box;
     // whatever's been won comes before everything else
@@ -1387,7 +1411,7 @@ export class Game {
 
     if (this.state === 'run' || this.state === 'aim') {
       const e = this.spec.engine;
-      let eng = e ? (t.splashed ? 'ENGINE: FLOODED' : t.engineOn ? (t.ejected ? 'ENGINE: CUT OUT' : 'ENGINE: ON') : 'ENGINE: STARTS AT THE GRASSMARKET') : '';
+      let eng = e ? (t.splashed ? 'ENGINE: FLOODED' : t.engineOn ? (t.ejected ? 'ENGINE: CUT OUT' : 'ENGINE: ON') : this.tier === 1 ? 'ENGINE: OFF, IT\'S ALL DOWNHILL' : 'ENGINE: STARTS AT THE GRASSMARKET') : '';
       if (t.boostT > 0 && !t.ejected) eng = `SKOOSH BOOST ${t.boostT.toFixed(1)}s` + (eng ? '\n' + eng : '');
       if (this.spec.cockpit && !PLATFORM.mobile) eng += (eng ? '\n' : '') + (this.cabView ? 'C: CHASE CAM' : 'C: CAB VIEW');
       this.hud.setRun(t.speed, t.hops, t.hopCharge, t.ejected, t.roadS, START_S, FINISH_S, !!t.runner, eng);

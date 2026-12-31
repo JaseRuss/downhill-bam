@@ -50,7 +50,7 @@ Click to start and the camera swings round 90° to watch the Big Boot™ from th
 
 ## Career and stages
 
-The vehicle picks the route. The plain trolley always goes straight down the Royal Mile to Holyrood. Everything else takes the long way, and each goal opens the next stretch of it plus a new vehicle. Progress is saved in the browser (`localStorage`).
+The vehicle picks the stage: each one starts on the stage it's for (the trolley on 1, the leaf-blower on 2, the scooter on 3, the buggy and the gritter on 4). Once there's more than one stage open, the slider by the stage's name on the title screen takes it to any of the others instead, until you pick another vehicle. The exception is the plain trolley, which has no engine for the climb and only ever goes down the Royal Mile. Stage 1 is the Royal Mile to Holyrood; the rest take the long way, and each goal opens the next stretch of it plus a new vehicle. Progress is saved in the browser (`localStorage`).
 
 | Goal | Unlocks |
 | --- | --- |
@@ -61,13 +61,13 @@ The vehicle picks the route. The plain trolley always goes straight down the Roy
 
 On the long way the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Each stage ends at a ROAD CLOSED hoarding.
 
-Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). The last two unlocks are at the far end of the long way, so the trolley can't earn them (the garage says so). The title screen is the garage: pick a vehicle, see the next goal.
+Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). On the Royal Mile it's downhill all the way, so it never starts. The last two unlocks are at the far end of the long way, so they can't be earned in the trolley or on a stage that stops short of them (the garage says so). The title screen is the garage: pick a vehicle, see the next goal.
 
 ## Leaderboards
 
 Each stage has its own board of the ten best runs, kept in the browser (`localStorage`) and nowhere else. A run that makes it goes up as soon as it's over, whether or not anybody puts a name to it. The results screen has a box beside the score for one; it's saved as you type, and offered again after the next run. **LEADERBOARDS** in the garage shows all four stages, where any name can be changed and a board can be cleared. Resetting your career leaves the boards alone. The first time, each one starts with the best score your career already had for that stage.
 
-A run given up part-way (R, or back to the garage) doesn't count, the same as for the career. Once a later stage is open the long way always goes on to it, so the boards for the stages before it (apart from the Royal Mile) are closed to new scores.
+A run given up part-way (R, or back to the garage) doesn't count, the same as for the career.
 
 `src/game/Boards.ts` keeps the scores; `src/ui/Leaderboard.ts` shows them.
 

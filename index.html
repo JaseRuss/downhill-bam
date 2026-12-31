@@ -223,7 +223,22 @@
     body.mobile #kit .car { flex: 0 0 132px; }
     body.mobile #kit .car .blurb { display: block; font-size: 12px; }
     #title h1 { font-family: 'Bangers', cursive; font-size: clamp(64px, 12vw, 150px); margin: 0; color: #ffd23f; -webkit-text-stroke: 5px #000; transform: rotate(-4deg); letter-spacing: 3px; text-shadow: 0 10px 0 #000; }
-    #title h3 { margin: 8px 0 26px; font-size: 26px; letter-spacing: 2px; }
+    #stagePick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; margin: 8px 0 26px; font-size: 26px; }
+    #title h3 { margin: 0; font-size: inherit; letter-spacing: 2px; }
+    /* a slider with the number of each stage along it, and the one that's picked in the thumb. As the
+       thumb's as wide as a number's share of it, it always stops right behind one. */
+    .slide { --w: 40px; position: relative; width: calc(var(--n, 4) * var(--w)); height: 40px; margin: -8px 0; }
+    .slide[hidden] { display: none; }
+    .slide::before { content: ''; position: absolute; inset: 3px 0; border: 3px solid #000; border-radius: 20px; background: rgba(20,18,16,.8); }
+    .slide input { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; pointer-events: auto; border-radius: 20px; }
+    .slide input::-webkit-slider-runnable-track { height: 100%; background: none; }
+    .slide input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--w); height: 100%; border: 0; background: radial-gradient(circle, var(--gold) 0 14px, transparent 14.7px); cursor: grab; }
+    .slide input::-moz-range-track { height: 100%; background: none; }
+    .slide input::-moz-range-thumb { width: var(--w); height: 100%; border: 0; border-radius: 0; background: radial-gradient(circle, var(--gold) 0 14px, transparent 14.7px); cursor: grab; }
+    .slide span { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; }
+    .slide i { flex: 1; font-style: normal; font-size: 18px; line-height: 1; text-align: center; text-shadow: none; }
+    .slide i.on { color: #000; }
+    .slide.stuck i:not(.on) { opacity: .45; }
     .btn { pointer-events: auto; cursor: pointer; font-family: 'Lilita One'; font-size: 26px; padding: 12px 34px; border-radius: 40px; border: 4px solid #000; background: #ffd23f; color: #000; box-shadow: 0 6px 0 #000; margin: 6px; }
     .btn:hover { transform: translateY(-2px); }
     .btn.alt { background: #fff; }
@@ -254,7 +269,7 @@
     @media (max-height: 1020px) {
       body:not(.mobile) #title { padding-top: 2.5vh; }
       body:not(.mobile) #title h1 { font-size: min(12vw, 12.5vh); -webkit-text-stroke-width: 3px; text-shadow: 0 6px 0 #000; }
-      body:not(.mobile) #title h3 { font-size: 18px; margin: 20px 0 14px; }
+      body:not(.mobile) #stagePick { font-size: 18px; margin: 20px 0 14px; }
       body:not(.mobile) #title .bottom { gap: 9px; padding-bottom: 72px; }
       body:not(.mobile) #title #startBtn { padding: 7px 40px; font-size: 24px; }
       body:not(.mobile) #title .keys { font-size: 15px; line-height: 1.35; }
@@ -267,7 +282,7 @@
     }
     @media (max-height: 700px) {
       body:not(.mobile) #title h1 { font-size: min(12vw, 10.5vh); }
-      body:not(.mobile) #title h3 { font-size: 16px; margin: 18px 0 10px; }
+      body:not(.mobile) #stagePick { font-size: 16px; margin: 18px 0 10px; }
       body:not(.mobile) #title .keys .pitch { display: none; }
       body:not(.mobile) #garage .car { font-size: 13px; line-height: 1.2; }
       body:not(.mobile) #garage .car b { font-size: 15px; margin-bottom: 2px; }
@@ -359,7 +374,11 @@
     body.mobile #derby small { font-size: 12px; letter-spacing: 1px; }
     body.mobile #title { padding: 1vh 12px 0; }
     body.mobile #title h1 { font-size: clamp(30px, 6.2vw, 64px); -webkit-text-stroke: 2px #000; text-shadow: 0 4px 0 #000; }
-    body.mobile #title h3 { font-size: 13px; margin: 2px 0 0; }
+    body.mobile #stagePick { flex-wrap: nowrap; gap: 10px; font-size: 13px; margin: 12px 0 0; }
+    body.mobile #stageName { white-space: nowrap; }
+    body.mobile #stageName span { display: none; }
+    body.mobile .slide { --w: 44px; height: 44px; margin: -14px 0; }
+    body.mobile .slide::before { inset: 6px 0; }
     body.mobile #title .bottom { gap: 5px; }
     body.mobile #title .keys { display: none; }
     body.mobile #careerBar { font-size: 13px; padding: 4px 10px; }
@@ -430,6 +449,7 @@
       body.mobile #title { padding-top: 0; }
       body.mobile #title h1 { font-size: 34px; }
       body.mobile #title #tiltInfo, body.mobile #careerBar .meter { display: none; }
+      body.mobile #stagePick { margin-top: 16px; }
       body.mobile #careerBar .goal.warn { margin-top: 1px; }
       body.mobile #title .bottom { padding-bottom: 54px; }
       body.mobile #garage { padding-bottom: 6px; }
@@ -441,6 +461,7 @@
     @media (max-width: 620px) {
       body.mobile #swing, body.mobile #aimhint { top: 54px; font-size: 14px; }
       body.mobile #careerBar, body.mobile #careerBar .goal { font-size: 12px; }
+      body.mobile #careerBar { width: 96vw; padding: 4px 6px; }
       body.mobile #title .bar .btn.alt { padding: 9px 10px; font-size: 13px; }
       body.mobile .screen .row .btn { padding: 9px 12px; font-size: 14px; }
     }
@@ -481,7 +502,10 @@
   <div id="title" class="screen">
     <div class="top">
       <h1>DOWNHILL BAM!</h1>
-      <h3 id="stageName">STAGE 1 — THE ROYAL MILE, EDINBURGH</h3>
+      <div id="stagePick">
+        <h3 id="stageName">STAGE 1 — THE ROYAL MILE<span>, EDINBURGH</span></h3>
+        <label class="slide" hidden><input type="range" id="stageSlide" min="1" max="4" step="1" value="1" aria-label="Stage" /><span aria-hidden="true"></span></label>
+      </div>
     </div>
     <div class="bottom">
       <div id="careerBar"></div>

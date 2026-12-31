@@ -1,4 +1,4 @@
-import type { VehicleId } from '../vehicle/Vehicles';
+import { VEHICLES, VehicleId } from '../vehicle/Vehicles';
 import { addRun, Cosmetic, COSMETICS, freshTally, LOOK, RunTally, Slot, Tally } from './Cosmetics';
 
 /**
@@ -12,6 +12,8 @@ export interface CareerData {
   goals: string[];
   vehicles: VehicleId[];
   vehicle: VehicleId;
+  /** The stage picked on the slider, or 0 for whichever the vehicle's for. */
+  stage: number;
   splashes: number;
   /** Side objectives: running totals, what they've unlocked, and what's being worn. */
   tally: Tally;
@@ -34,8 +36,8 @@ export interface Goal {
   reward: string;
   tier?: number;
   vehicle?: VehicleId;
-  /** Can't be done in the trolley, which never goes that way. */
-  longWay?: boolean;
+  /** Can't be done any nearer the start than this stage. */
+  stage?: number;
   /** Current progress and target (for the progress bar). */
   progress(d: CareerData, run?: RunSummary): [number, number];
   done(d: CareerData, run?: RunSummary): boolean;
@@ -75,7 +77,7 @@ export const GOALS: Goal[] = [
     reward: 'Leith Walk & the Shore + the Golf Buggy',
     tier: 4,
     vehicle: 'buggy',
-    longWay: true,
+    stage: 3,
     progress: (_d, r) => [r && r.tier >= 3 && r.finished ? 1 : 0, 1],
     done: (_d, r) => !!(r && r.tier >= 3 && r.finished),
   },
@@ -84,7 +86,7 @@ export const GOALS: Goal[] = [
     title: 'Drive off Starbank Road into the Forth',
     reward: 'Sir Saltalot, the Council Gritter',
     vehicle: 'gritter',
-    longWay: true,
+    stage: 4,
     progress: (d, r) => [d.splashes + (r?.splash ? 1 : 0) > 0 ? 1 : 0, 1],
     done: (d, r) => d.splashes > 0 || !!r?.splash,
   },
@@ -100,7 +102,7 @@ export const GOALS: Goal[] = [
 const KEY = 'downhillbam.career.v1';
 
 function fresh(): CareerData {
-  return { bank: 0, runs: 0, best: {}, goals: [], vehicles: ['trolley'], vehicle: 'trolley', splashes: 0, tally: freshTally(), cosmetics: [], equip: {} };
+  return { bank: 0, runs: 0, best: {}, goals: [], vehicles: ['trolley'], vehicle: 'trolley', stage: 0, splashes: 0, tally: freshTally(), cosmetics: [], equip: {} };
 }
 
 export class Career {
@@ -172,10 +174,28 @@ export class Career {
     return GOALS.find((g) => !this.data.goals.includes(g.id));
   }
 
+  /** Take something else out, on the stage it's for. */
   setVehicle(v: VehicleId) {
-    if (!this.data.vehicles.includes(v)) return;
+    if (!this.data.vehicles.includes(v) || v === this.data.vehicle) return;
     this.data.vehicle = v;
+    this.data.stage = 0;
     this.save();
+  }
+
+  /** The stage that's up next: the one picked, if it's open, or else the one the vehicle's for. */
+  get stage() {
+    const { vehicle, stage } = this.data;
+    // no engine, so there's no getting it up the hill to Princes Street
+    if (vehicle === 'trolley') return 1;
+    return Number.isInteger(stage) && stage >= 1 && stage <= this.tier ? stage : Math.min(VEHICLES[vehicle].stage, this.tier);
+  }
+
+  /** Pick a stage. False if what's in the garage can't go there. */
+  setStage(n: number) {
+    if (n > this.tier || (this.data.vehicle === 'trolley' && n > 1)) return false;
+    this.data.stage = n;
+    this.save();
+    return true;
   }
 
   /** Bank a finished run. Returns the goals completed by it. */

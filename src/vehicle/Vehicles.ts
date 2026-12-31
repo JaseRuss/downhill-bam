@@ -12,6 +12,8 @@ export interface VehicleSpec {
   name: string;
   /** What it's called where there's no room for all that. */
   short: string;
+  /** The stage it's for: the one that opens along with it, or the last. Picking it goes there; the slider can then go elsewhere. */
+  stage: number;
   blurb: string;
   /** Engine kicks in at the Grassmarket. null = gravity only. */
   engine: null | { accel: number; top: number; sound: number; start: string };
@@ -256,6 +258,7 @@ const trolley: VehicleSpec = {
   id: 'trolley',
   name: 'The Shopping Trolley',
   short: 'Trolley',
+  stage: 1,
   blurb: 'Liberated from a Leith supermarket. One wheel has opinions. No engine: gravity only.',
   engine: null,
   body: [0.48, 0.28, 0.3, 0.46, 40],
@@ -288,6 +291,7 @@ const blower: VehicleSpec = {
   id: 'blower',
   name: 'The Leaf-Blower Trolley',
   short: 'Leaf-Blower',
+  stage: 2,
   blurb: "A trolley with a petrol leaf blower gaffer-taped to the back. Starts at the Grassmarket. Eventually.",
   engine: { accel: 3.4, top: 11, sound: 1.6, start: 'blower' },
   ballast: [0.3, 0.06, 0.22, 0.12, 2600],
@@ -347,6 +351,7 @@ const scooter: VehicleSpec = {
   id: 'scooter',
   name: 'Granny McLeod\'s Mobility Scooter',
   short: 'Scooter',
+  stage: 3,
   blurb: 'Borrowed without asking. 4 mph limiter removed with a butter knife. Heavy, with a proper motor.',
   engine: { accel: 4.4, top: 14, sound: 1.0, start: 'scooter' },
   body: [0.7, 0.14, 0.33, 0.3, 300],
@@ -444,6 +449,7 @@ const buggy: VehicleSpec = {
   id: 'buggy',
   name: 'The Golf Buggy',
   short: 'Golf Buggy',
+  stage: 4,
   blurb: "From the Old Course. Fitting, given how you start. Huge, fast and very heavy: it goes through things, not round them.",
   engine: { accel: 5.2, top: 17, sound: 0.75, start: 'buggy' },
   body: [1.05, 0.22, 0.58, 0.5, 260],
@@ -537,6 +543,7 @@ const gritter: VehicleSpec = {
   id: 'gritter',
   name: 'Sir Saltalot, the Council Gritter',
   short: 'Gritter',
+  stage: 4,
   blurb: 'Seven tonnes of council lorry with a snowplough on the front and a hopper of rock salt on the back. The roof came off under the Cowgate bridge. Nothing stops it. Ride it from the cab, or swap to the chase camera (C, or CAM on a phone).',
   engine: { accel: 7, top: 23, sound: 0.55, start: 'gritter' },
   body: [1.9, 0.48, 0.98, 0.78, 230],
