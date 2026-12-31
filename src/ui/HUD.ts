@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HOP_RECHARGE } from '../vehicle/Trolley';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -22,6 +23,8 @@ export class HUD {
   combo = $('combo');
   speed = $('speed');
   hops = $('hops');
+  private hopText = this.hops.querySelector('span')!;
+  private engine = $('engine');
   progress = $('progress');
   popups = $('popups');
   bamEl = $('bam');
@@ -33,11 +36,13 @@ export class HUD {
   private bamBox = [0, 0];
   private marks: { el: HTMLElement; s: number }[] = [];
 
-  constructor(public camera: THREE.PerspectiveCamera) {}
+  constructor(public camera: THREE.PerspectiveCamera) {
+    this.fps.hidden = !location.search.includes('debug');
+  }
 
   showRunHud(on: boolean) {
     for (const el of [this.score, this.speed, this.hops, this.progress]) el.style.display = on ? '' : 'none';
-    if (!on) this.combo.textContent = '';
+    if (!on) this.combo.textContent = this.engine.textContent = '';
   }
 
   setMarks(list: { s: number }[], sMin: number, sMax: number) {
@@ -67,12 +72,11 @@ export class HUD {
 
   setRun(speedMs: number, hops: number, hopCharge: number, ejected: boolean, s: number, sMin: number, sMax: number, chasing = false, engine = '') {
     (this.speed.querySelector('span') as HTMLElement).textContent = Math.round(speedMs * 2.237).toString();
-    let txt: string;
-    if (ejected) txt = chasing ? 'HAMISH IS GIVING CHASE!' : 'NO DRIVER!';
-    else if (hops > 0) txt = `HOP: ${'●'.repeat(hops)}`;
-    else if (hopCharge > 0) txt = `HOP: ○ back in ${Math.ceil(hopCharge)}s`;
-    else txt = 'HOP: ○';
-    this.hops.textContent = engine ? `${txt}  ·  ${engine}` : txt;
+    const ready = hops > 0 && !ejected;
+    this.hopText.textContent = ejected ? (chasing ? 'HAMISH IS GIVING CHASE!' : 'NO DRIVER!') : ready ? 'HOP READY' : hopCharge > 0 ? `HOP IN ${Math.ceil(hopCharge)}` : 'NO HOP';
+    this.hops.classList.toggle('ready', ready);
+    this.hops.style.setProperty('--k', ready ? '1' : ejected ? '0' : (1 - Math.min(1, hopCharge / HOP_RECHARGE)).toFixed(2));
+    this.engine.textContent = engine;
     const k = Math.min(1, Math.max(0, (s - sMin) / (sMax - sMin)));
     (this.progress.querySelector('.fill') as HTMLElement).style.width = `${k * 100}%`;
     for (const m of this.marks) m.el.classList.toggle('done', m.s < s);

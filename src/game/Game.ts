@@ -22,6 +22,7 @@ import { Scoring } from './Scoring';
 import { Commentary } from './Commentary';
 import { SwingMeter, angleOf } from './SwingMeter';
 import { CameraRig, Frame } from './CameraRig';
+import { Boards, Score } from './Boards';
 import { Career, GOALS, STAGES, Goal } from './Career';
 import { buildRoyalMile, Level } from '../level/RoyalMile';
 import { buildDiversion } from '../level/Diversion';
@@ -41,6 +42,7 @@ import { TownLight } from '../art/Light';
 import { policeTally, resetWanted } from '../props/Homages';
 import { addRun, Cosmetic, COSMETICS, RunTally, SLOTS } from './Cosmetics';
 import { MobileUI } from '../ui/MobileUI';
+import { Leaderboard } from '../ui/Leaderboard';
 import { Screensaver } from '../ui/Screensaver';
 import { QUALITY, CAM, PLATFORM } from '../core/Platform';
 import { FINISH_S, START_S, toWorld, theta, edgeL, edgeR, baseH } from '../world/Road';
@@ -79,6 +81,10 @@ export class Game {
   swing = new SwingMeter();
   rig: CameraRig;
   career = new Career();
+  boards = new Boards(this.career.data.best);
+  private leaderboard = new Leaderboard(this.boards, this.career);
+  /** The run on the results screen, if it made the board. */
+  private placed: Score | null = null;
   level!: Level;
   sun!: THREE.DirectionalLight;
   arrow!: THREE.Mesh;
@@ -177,20 +183,19 @@ export class Game {
     $('garageBtn').addEventListener('click', () => this.move(() => this.toTitle()));
     for (const id of ['kitBtn', 'kitBtn2']) $(id).addEventListener('click', () => this.openKit());
     $('watchBtn').addEventListener('click', () => this.watch());
-    $('kitDone').addEventListener('click', () => {
-      $('kit').classList.remove('show');
-      // back to whichever screen it was opened from
-      if (this.state === 'title' || this.state === 'results') $(this.state).classList.add('show');
+    $('boardBtn').addEventListener('click', () => this.openBoards(this.tierFor(this.career.data.vehicle)));
+    $('creditsBtn').addEventListener('click', () => this.openPanel('credits'));
+    for (const id of ['kitDone', 'boardDone', 'creditsDone']) $(id).addEventListener('click', () => this.closePanel());
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.panel && !e.isComposing) this.closePanel();
     });
-    $('creditsBtn').addEventListener('click', () => $('credits').classList.add('show'));
-    $('creditsDone').addEventListener('click', () => $('credits').classList.remove('show'));
     $('swapBtn').addEventListener('click', () => {
       if (!this.swapTo) return;
       this.career.setVehicle(this.swapTo);
       this.move(() => this.restart(true));
     });
     $('resetBtn').addEventListener('click', () => {
-      if (confirm('Wipe your career? Points, unlocked stages and vehicles all go.')) {
+      if (confirm('Wipe your career? Points, unlocked stages and vehicles all go. (The leaderboards stay up.)')) {
         this.career.reset();
         this.move(() => this.toTitle());
       }
@@ -308,6 +313,7 @@ export class Game {
     this.aimOffset = 0;
     this.finished = false;
     this.recorded = false;
+    this.placed = null;
     this.trackSeen.clear();
     for (const [k, [cur]] of this.kitProgress()) this.trackSeen.set(k.id, cur);
     this.sideView = false;
@@ -417,9 +423,7 @@ export class Game {
   }
 
   restart(skipTour: boolean) {
-    $('results').classList.remove('show');
-    $('title').classList.remove('show');
-    $('kit').classList.remove('show');
+    this.showScreen(null);
     this.teardown();
     this.build();
     this.swing.reset();
@@ -480,8 +484,7 @@ export class Game {
 
   /** Back to the title screen and garage (rebuilding so new unlocks show up). */
   toTitle() {
-    $('results').classList.remove('show');
-    $('kit').classList.remove('show');
+    this.showScreen(null);
     this.teardown();
     // render the shop interiors once, before any shop windows are built
     initInteriors(this.renderer);
@@ -493,6 +496,7 @@ export class Game {
   // ------------------------------------------------------------------ states
   setState(s: State) {
     this.state = s;
+    document.body.dataset.state = s;
     this.stateT = 0;
   }
 
@@ -507,7 +511,49 @@ export class Game {
     this.rig.mode = 'manual';
     this.renderGarage();
     this.kitButtons();
-    $('title').classList.add('show');
+    this.showScreen('title');
+    // so that Enter or Space plays
+    if (!PLATFORM.mobile) $('startBtn').focus({ preventScroll: true });
+  }
+
+  /** The panel open over the title or the results, and what was pressed to open it. */
+  private panel: { id: string; from: HTMLElement | null } | null = null;
+
+  /** Show one of the full screens (or none, to get on with it), putting away whatever else was up. */
+  private showScreen(id: string | null) {
+    this.panel = null;
+    for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
+  }
+
+  /** The kit bag, the leaderboards and the credits all open and close the same way: DONE or Escape goes back. */
+  private openPanel(id: 'kit' | 'boards' | 'credits') {
+    this.sfx.unlock();
+    const from = document.activeElement as HTMLElement | null;
+    this.showScreen(id);
+    this.panel = { id, from };
+    $(id).scrollTop = 0;
+    $(id).querySelector<HTMLElement>('.phead .btn')?.focus({ preventScroll: true });
+  }
+
+  private closePanel() {
+    if (!this.panel) return;
+    const { id, from } = this.panel;
+    this.showScreen(this.state === 'results' ? 'results' : 'title');
+    // a name could have been changed while it was open
+    if (id === 'boards' && this.state === 'results') this.showPlace();
+    if (from?.isConnected) from.focus({ preventScroll: true });
+    else if (from?.id) document.getElementById(from.id)?.focus({ preventScroll: true });
+  }
+
+  openBoards(tier: number) {
+    this.leaderboard.show(tier);
+    this.openPanel('boards');
+  }
+
+  /** How the run came out on its stage's leaderboard, with somewhere to put a name. */
+  private showPlace() {
+    const all = this.leaderboard.result($('results').querySelector('.boardBox')!, this.tier, this.placed, G.scoring.score);
+    all.addEventListener('click', () => this.openBoards(this.tier));
   }
 
   renderGarage() {
@@ -522,27 +568,33 @@ export class Game {
       bar += `<div class="goal">NEXT: ${next.title} → <b>${next.reward}</b></div><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div>`;
     } else bar += `<div class="goal">Everything unlocked. Edinburgh City Council has issued a warrant.</div>`;
     const sel = d.vehicle;
-    if (next?.longWay && this.tierFor(sel) === 1) bar += `<div class="goal" style="color:#ffb0a0">The trolley only goes down to Holyrood: take something else out for this one.</div>`;
+    if (next?.longWay && this.tierFor(sel) === 1) bar += `<div class="goal warn">The trolley only goes down to Holyrood: take something else out for this one.</div>`;
     $('careerBar').innerHTML = bar;
     const garage = $('garage');
     garage.innerHTML = '';
     for (const id of VEHICLE_ORDER) {
       const v = VEHICLES[id];
       const owned = d.vehicles.includes(id);
-      const card = document.createElement('div');
+      const card = document.createElement(owned ? 'button' : 'div');
       card.className = `car${owned ? '' : ' locked'}${id === sel ? ' sel' : ''}`;
       const dots = (n: number) => '●'.repeat(n) + '○'.repeat(Math.max(0, 5 - n));
       if (owned) {
-        card.innerHTML = `<h4>${v.name}</h4><div class="stats">SPEED ${dots(v.stats.speed)}<br/>WEIGHT ${dots(v.stats.weight)}<br/>ENGINE ${v.engine ? dots(v.stats.engine) : 'none'}</div><div class="blurb">${v.blurb}</div>`;
+        const stat = (what: string, n: number) => `${what} <span role="img" aria-label="${n} out of 5">${dots(n)}</span>`;
+        card.innerHTML = `<b>${v.name}</b><span class="stats">${stat('SPEED', v.stats.speed)}<br/>${stat('WEIGHT', v.stats.weight)}<br/>${v.engine ? stat('ENGINE', v.stats.engine) : 'ENGINE none'}</span><span class="blurb">${v.blurb}</span>`;
+        card.setAttribute('type', 'button');
+        card.setAttribute('aria-pressed', `${id === sel}`);
         card.addEventListener('click', () => {
           c.setVehicle(id);
           this.sfx.unlock();
           this.sfx.boing();
+          const across = garage.scrollLeft;
           this.renderGarage();
+          garage.scrollLeft = across;
+          garage.querySelector<HTMLElement>('.sel')?.focus({ preventScroll: true });
         });
       } else {
         const g = GOALS.find((x) => x.vehicle === id);
-        card.innerHTML = `<h4>${v.name}</h4><div class="blurb">Unlock: ${g ? g.title : '???'}</div>`;
+        card.innerHTML = `<b>${v.name}</b><span class="blurb">Unlock: ${g ? g.title : '???'}</span>`;
       }
       garage.appendChild(card);
     }
@@ -550,11 +602,8 @@ export class Game {
 
   /** The equip screen: a costume, a hat and something for the vehicle, each earned by a side objective. */
   openKit() {
-    this.sfx.unlock();
     this.renderKit();
-    $('title').classList.remove('show');
-    $('results').classList.remove('show');
-    $('kit').classList.add('show');
+    this.openPanel('kit');
   }
 
   /** A padlock on the kit bag buttons until it's open. */
@@ -567,22 +616,28 @@ export class Game {
     const d = c.data;
     const root = $('kitSlots');
     root.innerHTML = '';
+    this.kitNote();
     if (!c.kitOpen) {
       root.innerHTML = `<div class="slot"><h3>🔒 LOCKED</h3><div class="sub">The kit bag opens the first time you drive off Starbank Road into the Firth of Forth. Nothing counts towards it until then.</div></div>`;
       return;
     }
     const card = (cls: string, html: string, pick?: () => void) => {
-      const el = document.createElement('div');
+      const el = document.createElement(pick ? 'button' : 'div');
       el.className = `car ${cls}`;
       el.innerHTML = html;
       if (pick) {
+        el.setAttribute('type', 'button');
+        el.setAttribute('aria-pressed', `${cls === 'sel'}`);
         el.addEventListener('click', () => {
           pick();
           this.sfx.boing();
           // he changes on the spot while he's still sat at the top of the hill
           if (this.state === 'title') G.trolley.dress();
+          const at = [...root.querySelectorAll('button')].indexOf(el as HTMLButtonElement);
+          const across = [...root.querySelectorAll('.opts')].map((o) => o.scrollLeft);
           this.renderKit();
-          this.kitNote();
+          root.querySelectorAll('.opts').forEach((o, i) => (o.scrollLeft = across[i]));
+          root.querySelectorAll('button')[at]?.focus({ preventScroll: true });
         });
       }
       return el;
@@ -594,24 +649,23 @@ export class Game {
       const opts = document.createElement('div');
       opts.className = 'opts';
       const worn = d.equip[s.slot];
-      opts.appendChild(card(worn ? '' : 'sel', `<h4>None</h4><div class="blurb">${s.none}</div>`, () => c.equip(s.slot, null)));
+      opts.appendChild(card(worn ? '' : 'sel', `<b>None</b><span class="blurb">${s.none}</span>`, () => c.equip(s.slot, null)));
       for (const k of COSMETICS.filter((x) => x.slot === s.slot)) {
         if (d.cosmetics.includes(k.id)) {
-          opts.appendChild(card(worn === k.id ? 'sel' : '', `<h4>${k.name}</h4><div class="blurb">${k.blurb}</div>`, () => c.equip(s.slot, k.id)));
+          opts.appendChild(card(worn === k.id ? 'sel' : '', `<b>${k.name}</b><span class="blurb">${k.blurb}</span>`, () => c.equip(s.slot, k.id)));
         } else {
           const [cur, max] = k.progress(d.tally);
-          opts.appendChild(card('locked', `<h4>${k.name}</h4><div class="blurb">Unlock: ${k.how}</div><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><div class="count">${Math.min(cur, max)} / ${max}</div>`));
+          opts.appendChild(card('locked', `<b>${k.name}</b><span class="blurb">Unlock: ${k.how}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><div class="count">${Math.min(cur, max)} / ${max}</div>`));
         }
       }
       sec.appendChild(opts);
       root.appendChild(sec);
     }
-    this.kitNote();
   }
 
   /** After a run the change only shows once he's back at the top of the hill. */
   private kitNote() {
-    const sub = $('kit').querySelector('.sub') as HTMLElement;
+    const sub = $('kit').querySelector('.phead .sub') as HTMLElement;
     sub.textContent = this.state === 'title'
       ? 'Optional extras from side objectives. Purely for show: nothing here makes you faster.'
       : 'Optional extras from side objectives. Changes go on for your next run.';
@@ -619,7 +673,7 @@ export class Game {
 
   beginTour() {
     this.sfx.unlock();
-    $('title').classList.remove('show');
+    this.showScreen(null);
     this.hud.showRunHud(false);
     this.setState('tour');
     this.tourIdx = -1;
@@ -655,7 +709,7 @@ export class Game {
     this.hud.showRunHud(true);
     this.setState('aim');
     this.swing.reset();
-    this.swing.showLabelOnly();
+    this.swing.show(false);
     this.sideView = false;
     this.rig.mode = 'aim';
     this.rig.snapBehind(G.trolley.position, G.trolley.forwardDir);
@@ -786,46 +840,51 @@ export class Game {
     if (!this.recorded) {
       this.recorded = true;
       res = c.record({ score: sc.score, tier: this.tier, finished: this.finished, splash: t.splashed, tally: this.runTally() });
+      this.placed = this.boards.add(this.tier, { score: sc.score, vehicle: this.vehicle, finished: this.finished, splash: t.splashed });
     }
-    const best = c.bestFor(this.tier);
+    const best = Math.max(c.bestFor(this.tier), this.boards.top(this.tier)[0]?.score ?? 0);
+    const record = !!this.placed && this.boards.rank(this.tier, this.placed.id) === 1;
     const rows = sc.invoice();
     const total = rows.reduce((a, r) => a + r.cost, 0);
     const money = (n: number) => '£' + n.toLocaleString();
     const no = 'DB-' + Math.floor(1000 + Math.random() * 9000);
-    const stamp = t.splashed ? 'SPLASHDOWN!' : res.record ? 'NEW RECORD!' : this.finished ? `REACHED ${stage.finish.toUpperCase()}` : 'DID NOT FINISH';
+    const stamp = t.splashed ? 'SPLASHDOWN!' : record ? 'NEW RECORD!' : this.finished ? `REACHED ${stage.finish.toUpperCase()}` : 'DID NOT FINISH';
     const html = `
       ${XMAS ? '<div class="greet">Season\'s Greetings from</div>' : ''}
       <h2>THE CITY OF EDINBURGH COUNCIL</h2>
       <div class="sub">DAMAGE INVOICE ${no} · ${stage.name} · Payment due: ${XMAS ? 'Hogmanay. We know when you are sleeping' : 'immediately, ideally yesterday'}</div>
-      <table>
+      <div class="items" tabindex="0" role="region" aria-label="Damage"><table>
         ${rows.length ? rows.map((r) => `<tr><td>${r.desc}</td><td class="r">×${r.qty}</td><td class="r">${money(r.cost)}</td></tr>`).join('') : '<tr><td>Nothing broken. Suspicious.</td><td></td><td class="r">£0</td></tr>'}
         <tr class="tot"><td>TOTAL DUE</td><td></td><td class="r">${money(total)}</td></tr>
       </table>
-      <div class="score"><span>SCORE</span><span class="big">${sc.score.toLocaleString()}</span></div>
-      <div>Stage best: ${best.toLocaleString()} · Top speed: ${Math.round(t.topSpeed * 2.237)} mph · Biggest hit: ${sc.biggest.label || '—'} (${sc.biggest.pts.toLocaleString()})</div>
-      <div class="stamp">${stamp}</div>
-      <div class="gull">P.S. ${t.splashed ? 'The coastguard would like a word.' : XMAS ? XMAS_PS[Math.floor(Math.random() * XMAS_PS.length)] : 'A seagull has stolen your chips. No refund will be issued.'}</div>`;
+      <div class="facts">Stage best: ${best.toLocaleString()} · Top speed: ${Math.round(t.topSpeed * 2.237)} mph · Biggest hit: ${sc.biggest.label ? `${sc.biggest.label} (${sc.biggest.pts.toLocaleString()})` : 'none'}</div>
+      <div class="gull">P.S. ${t.splashed ? 'The coastguard would like a word.' : XMAS ? XMAS_PS[Math.floor(Math.random() * XMAS_PS.length)] : 'A seagull has stolen your chips. No refund will be issued.'}</div></div>
+      <div class="score"><span class="stamp">${stamp}</span><div>SCORE<span class="big">${sc.score.toLocaleString()}</span></div></div>`;
     $('results').querySelector('.invoice')!.innerHTML = html;
 
     const d = c.data;
-    let box = `<h3>CAREER</h3><div>Points banked: <b>+${fmt(sc.score)}</b></div><div>Bank total: <b>${fmt(d.bank)}</b></div><div>Runs: ${d.runs}</div>`;
+    let box = `<h3>CAREER</h3><div>Bank: ${fmt(d.bank)} (+${fmt(sc.score)}) · Runs: ${d.runs}</div>`;
     for (const g of res.newly) box += `<div class="unlock">UNLOCKED!<br/>${g.reward}</div>`;
     if (res.kitOpened) box += `<div class="unlock">KIT BAG OPEN!<br/>Side objectives now count</div>`;
     for (const k of res.extras) box += `<div class="unlock">KIT BAG!<br/>${k.name}</div>`;
     const next = c.next;
     if (next) {
       const [cur, max] = next.progress(d);
-      box += `<div style="margin-top:12px">NEXT GOAL:<br/><span style="font-family:'Special Elite'">${next.title}${next.longWay && this.tier === 1 ? ' (not in the trolley, it never goes that way)' : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><div style="font-size:13px;opacity:.85">${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</div></div>`;
-    } else box += `<div style="margin-top:12px">All goals done. Absolute menace.</div>`;
+      box += `<div class="next">NEXT GOAL:<br/><span>${next.title}${next.longWay && this.tier === 1 ? ' (not in the trolley, it never goes that way)' : ''}</span><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div><small>${fmt(Math.min(cur, max))} / ${fmt(max)} → ${next.reward}</small></div>`;
+    } else box += `<div class="next">All goals done. Absolute menace.</div>`;
     $('results').querySelector('.careerBox')!.innerHTML = box;
     // a new vehicle in the garage: offer to take it straight out
     this.swapTo = res.newly.map((g) => g.vehicle).filter((v): v is VehicleId => !!v && v !== this.vehicle).pop() ?? null;
     const swap = $('swapBtn');
     swap.style.display = this.swapTo ? '' : 'none';
-    if (this.swapTo) swap.textContent = `DRIVE ${VEHICLES[this.swapTo].name.replace(/^The /, 'THE ').toUpperCase()}`;
+    if (this.swapTo) swap.textContent = `DRIVE THE ${VEHICLES[this.swapTo].short.toUpperCase()}`;
     $('retryBtn').classList.toggle('alt', !!this.swapTo);
     $('tourBtn').style.display = this.swapTo ? 'none' : '';
-    $('results').classList.add('show');
+    this.showPlace();
+    this.showScreen('results');
+    $('results').querySelector('.items')!.scrollTop = $('results').querySelector('.side')!.scrollTop = 0;
+    // not on a button: he could still be hammering Space from the run
+    $('results').focus({ preventScroll: true });
     this.sfx.seagull();
     this.kitButtons();
     if (res.newly.length || res.extras.length) {
@@ -1250,9 +1309,10 @@ export class Game {
     if (this.state === 'run' || this.state === 'aim') {
       const e = this.spec.engine;
       let eng = e ? (t.splashed ? 'ENGINE: FLOODED' : t.engineOn ? (t.ejected ? 'ENGINE: CUT OUT' : 'ENGINE: ON') : 'ENGINE: STARTS AT THE GRASSMARKET') : '';
-      if (t.boostT > 0 && !t.ejected) eng = `SKOOSH BOOST ${t.boostT.toFixed(1)}s` + (eng ? ' · ' + eng : '');
-      if (this.spec.cockpit && !PLATFORM.mobile) eng += (eng ? ' · ' : '') + (this.cabView ? 'C: CHASE CAM' : 'C: CAB VIEW');
+      if (t.boostT > 0 && !t.ejected) eng = `SKOOSH BOOST ${t.boostT.toFixed(1)}s` + (eng ? '\n' + eng : '');
+      if (this.spec.cockpit && !PLATFORM.mobile) eng += (eng ? '\n' : '') + (this.cabView ? 'C: CHASE CAM' : 'C: CAB VIEW');
       this.hud.setRun(t.speed, t.hops, t.hopCharge, t.ejected, t.roadS, START_S, FINISH_S, !!t.runner, eng);
+      this.mobile.setHop(t.hops > 0 && !t.ejected);
       this.sfx.rolling(t.splashed ? 0 : t.speed, t.grounded);
       this.sfx.engineHum(this.state === 'run' && t.engineOn && !t.ejected && !t.splashed, t.speed, e?.sound ?? 1);
     } else this.sfx.rolling(0, false);

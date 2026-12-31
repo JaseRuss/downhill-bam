@@ -13,7 +13,7 @@ import { XMAS } from '../season/Season';
 import { dry } from '../season/Winter';
 import { lightPool, lightUp } from '../season/Bling';
 
-const HOP_RECHARGE = 5;
+export const HOP_RECHARGE = 5;
 
 export class Trolley implements Entity {
   kind = 'trolley';

@@ -7,7 +7,7 @@ body.xmas {
 }
 
 /* candy-stripe edges */
-.xmas #careerBar, .xmas #commentary, .xmas #tracker, .xmas #results .careerBox {
+.xmas #careerBar, .xmas #commentary, .xmas #tracker, .xmas #results .side > div {
   border-color: transparent;
   background: linear-gradient(#16222e, #101a24) padding-box, var(--candy) border-box;
 }
@@ -17,8 +17,8 @@ body.xmas {
 .xmas .meter { background: rgba(255, 255, 255, .16); }
 
 /* snow lying along the top of things */
-.xmas #careerBar, .xmas .car, .xmas .btn, .xmas #results .careerBox { position: relative; }
-.xmas #careerBar::before, .xmas .car::before, .xmas .btn::before, .xmas #results .careerBox::before {
+.xmas #careerBar, .xmas .car, .xmas .btn, .xmas #results .side > div { position: relative; }
+.xmas #careerBar::before, .xmas .car::before, .xmas .btn::before, .xmas #results .side > div::before {
   content: '';
   position: absolute;
   left: 1%;
@@ -88,7 +88,7 @@ body.xmas {
 
 /* the bill */
 .xmas #results { background: radial-gradient(ellipse at center, rgba(12, 22, 48, .3), rgba(6, 10, 26, .82)); }
-.xmas #results .invoice {
+.xmas #results .invoice, .xmas #boards .sheet {
   border-top: 0;
   background: linear-gradient(#fbf8ee, #fbf8ee) padding-box, var(--candy) border-box;
   border: 10px solid transparent;
@@ -97,8 +97,8 @@ body.xmas {
 .xmas .invoice .greet { font-family: 'Bangers', cursive; font-size: 25px; letter-spacing: 1px; color: var(--berry); line-height: 1; margin-bottom: 2px; }
 .xmas .invoice .greet::before { content: '❄ '; color: #7fb0e6; }
 .xmas .invoice .greet::after { content: ' ❄'; color: #7fb0e6; }
-.xmas .invoice h2 { color: var(--pine); }
-.xmas #kit h2, .xmas #kit .slot h3 { color: #ffd77a; }
+.xmas .invoice h2, .xmas #boards .phead h2 { color: var(--pine); }
+.xmas #kit h2, .xmas #credits h2, .xmas #kit .slot h3 { color: #ffd77a; }
 .xmas #kit .opts { padding-top: 12px; }
 
 /* phones */
@@ -108,9 +108,7 @@ body.xmas.mobile .ribbon { margin-top: -4px; }
 body.xmas.mobile .ribbon span { font-size: 11px; padding: 2px 22px 3px; letter-spacing: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%); }
 body.xmas.mobile #title h3 { margin: 7px 0 4px; font-size: 13px; }
 body.xmas.mobile #careerBar, body.xmas.mobile #commentary { border-width: 4px; }
-body.xmas.mobile #startBtn, body.xmas.mobile #kitBtn, body.xmas.mobile #watchBtn { position: fixed; }
 body.xmas.mobile .btn::before { top: -9px; height: 12px; }
-body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before { top: -10px; height: 13px; }
+body.xmas.mobile .car::before, body.xmas.mobile #careerBar::before, body.xmas.mobile #results .side > div::before { top: -10px; height: 13px; }
 body.xmas.mobile #garage { padding-top: 12px; }
 body.xmas.mobile .invoice .greet { font-size: 18px; }
-body.xmas #kitDone { position: fixed; }

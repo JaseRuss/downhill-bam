@@ -1,7 +1,6 @@
 import { PLATFORM } from '../core/Platform';
 
-const CLICK = PLATFORM.mobile ? 'TAP' : 'CLICK';
-const START = PLATFORM.mobile ? 'TAP' : 'CLICK / SPACE';
+const CLICK = PLATFORM.mobile ? 'TAP' : 'CLICK / SPACE';
 
 /**
  * Three-click swing, drawn as an arc that follows the giant boot:
@@ -45,7 +44,6 @@ function bandColor(p: number) {
 export class SwingMeter {
   el = document.getElementById('swing')!;
   svg = document.getElementById('swingArc') as unknown as SVGSVGElement;
-  label = this.el.querySelector('.label') as HTMLElement;
   phase: 'idle' | 'up' | 'down' | 'done' = 'idle';
   pos = SWEET;
   power = 0;
@@ -92,12 +90,6 @@ export class SwingMeter {
     this.svg.style.display = on ? 'block' : 'none';
   }
 
-  /** Only the text, with the arc hidden (while aiming from behind). */
-  showLabelOnly() {
-    this.el.style.display = 'block';
-    this.svg.style.display = 'none';
-  }
-
   reset() {
     this.phase = 'idle';
     this.pos = SWEET;
@@ -105,7 +97,7 @@ export class SwingMeter {
     this.powerPos = -1;
     this.result = null;
     this.sweetW = 0.035;
-    this.label.textContent = `${START} to start your swing`;
+    this.el.textContent = '';
   }
 
   /** Returns true when the swing is complete. */
@@ -114,7 +106,7 @@ export class SwingMeter {
       case 'idle':
         if (click) {
           this.phase = 'up';
-          this.label.textContent = `${CLICK} to set POWER`;
+          this.el.innerHTML = `<b>${CLICK}</b> to set POWER`;
         }
         break;
       case 'up':
@@ -124,7 +116,7 @@ export class SwingMeter {
           this.power = Math.max(0.05, (this.pos - SWEET) / (1 - SWEET));
           this.powerPos = this.pos;
           this.phase = 'down';
-          this.label.textContent = `${CLICK} in the GREEN as the boot comes down`;
+          this.el.innerHTML = `<b>${CLICK}</b> in the GREEN as the boot comes down`;
           if (this.power > 1) this.sweetW = 0.02; // overcooked: tighter window
         }
         break;

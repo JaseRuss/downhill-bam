@@ -171,6 +171,11 @@ export class Input {
 
   constructor(target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      const at = e.target as Element | null;
+      // typing a name (or working a slider) isn't driving: an R in it doesn't start the run again
+      if (at?.closest?.('input, textarea, select')) return;
+      // and Space or Enter on a button is for the button
+      if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && at?.closest?.('button, a[href]')) return;
       if (e.repeat) return;
       this.down.add(e.code);
       this.pressedSet.add(e.code);

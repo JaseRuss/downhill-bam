@@ -19,6 +19,7 @@ Open http://localhost:5173.
 | Click / Space | The Big Boot: start the wind-up → set power → time the kick (hit the green as the boot comes down) |
 | Space / W / ▲ | Hop during the run (one hop; it comes back 5 seconds after you use it). The hop shoves you forward too, hardest when you're stuck, so it gets you out of craters |
 | R | Restart |
+| Esc | Close the kit bag, the leaderboards or the credits |
 
 ## Screensaver
 
@@ -61,6 +62,14 @@ The vehicle picks the route. The plain trolley always goes straight down the Roy
 On the long way the Royal Mile is shut at the George IV Bridge junction and you follow the diversion: Victoria Street → the Grassmarket → King's Stables Road → Lothian Road → Princes Street → Leith Street → Leith Walk → Great Junction Street → Starbank Road → off the slipway into the sea. Each stage ends at a ROAD CLOSED hoarding.
 
 Motorised vehicles freewheel down to the Grassmarket, then their engine starts for the climb (and cuts out if Hamish falls off). The last two unlocks are at the far end of the long way, so the trolley can't earn them (the garage says so). The title screen is the garage: pick a vehicle, see the next goal.
+
+## Leaderboards
+
+Each stage has its own board of the ten best runs, kept in the browser (`localStorage`) and nowhere else. A run that makes it goes up as soon as it's over, whether or not anybody puts a name to it. The results screen has a box beside the score for one; it's saved as you type, and offered again after the next run. **LEADERBOARDS** in the garage shows all four stages, where any name can be changed and a board can be cleared. Resetting your career leaves the boards alone. The first time, each one starts with the best score your career already had for that stage.
+
+A run given up part-way (R, or back to the garage) doesn't count, the same as for the career. Once a later stage is open the long way always goes on to it, so the boards for the stages before it (apart from the Royal Mile) are closed to new scores.
+
+`src/game/Boards.ts` keeps the scores; `src/ui/Leaderboard.ts` shows them.
 
 ## Set pieces
 
@@ -117,7 +126,7 @@ Props, vehicles and landmarks are modelled in code (`src/art/Model.ts`): shapes 
 
 ## Code map
 
-- `src/game/` — game flow (`Game.ts`: title/attract mode, tour, aim, run, results), career save (`Career.ts`), swing meter, camera, scoring, commentary
+- `src/game/` — game flow (`Game.ts`: title/attract mode, tour, aim, run, results), career save (`Career.ts`), leaderboards (`Boards.ts`), swing meter, camera, scoring, commentary
 - `src/vehicle/` — the five vehicles (`Vehicles.ts`), the Rapier ray-cast vehicle that drives them (`Trolley.ts`) and Hamish's ragdoll
 - `src/destruction/` — breakable parts: fixed-until-hit, collapse cascades, fracturing into chunks, debris cap
 - `src/world/` — the street map and its geometry, craterable terrain, the ground, trees and hills round about, static scenery batching
@@ -128,7 +137,7 @@ Props, vehicles and landmarks are modelled in code (`src/art/Model.ts`): shapes 
 - `src/season/` — Christmas: the snow and lamplight shader (`Winter.ts`, `Lamps.ts`), sky, falling snow and fireworks, fairy lights (`Bulbs.ts`), decorations (`Decor.ts`, `Dressing.ts`, `Rides.ts`, `Bling.ts`), carols, the page's own dressing (`Page.ts`, `xmas.css`), and `Festive.ts`, which puts it all together
 - `tools/` — the offline scripts that make what's in `public/` (land, textures, skies, people); you don't need them to run or build the game
 
-Add `?debug` to the URL to expose test helpers in the console: `autopilot()`, `launchOnly()`, `drive(frames)`, `F(n)` frame stepping (pauses the live loop), and `setCareer(tier, vehicle)` to jump to any stage, e.g. `setCareer(4, 'buggy')`.
+Add `?debug` to the URL to expose test helpers in the console: `autopilot()`, `launchOnly()`, `drive(frames)`, `F(n)` frame stepping (pauses the live loop), a line with the frame rate and draw calls, and `setCareer(tier, vehicle)` to jump to any stage, e.g. `setCareer(4, 'buggy')`.
 
 ## Credits and licences
 

@@ -11,6 +11,8 @@ export class MobileUI {
   private touch!: HTMLElement;
   private steerBtns!: HTMLElement;
   private tiltInfo!: HTMLElement;
+  private hopBtn?: HTMLElement;
+  private aimHint: HTMLElement | null = null;
   private playing = false;
   private shown = '';
 
@@ -21,8 +23,8 @@ export class MobileUI {
     const vp = document.querySelector('meta[name=viewport]');
     vp?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
     document.addEventListener('touchmove', (e) => {
-      // the garage cards and the invoice still scroll
-      if ((e.target as Element)?.closest?.('#garage, .invoice, #tiltInfo')) return;
+      // whatever's longer than the screen still scrolls
+      if ((e.target as Element)?.closest?.('#garage, #tiltInfo, #kit, #credits, #boardList, .items, .side')) return;
       e.preventDefault();
     }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -35,7 +37,7 @@ export class MobileUI {
     const right = el('div', 'rightBtn', 'tbtn');
     right.textContent = '▶';
     this.steerBtns.append(left, right);
-    const hop = el('div', 'hopBtn', 'tbtn');
+    const hop = (this.hopBtn = el('div', 'hopBtn', 'tbtn'));
     hop.textContent = 'HOP';
     // the gritter's cab/chase camera swap (only shown in a vehicle with a cab)
     const cam = el('div', 'camBtn', 'tbtn');
@@ -63,11 +65,12 @@ export class MobileUI {
 
     // tilt status and settings on the title screen
     this.tiltInfo = el('div', 'tiltInfo');
-    document.querySelector('#title .bottom')?.insertBefore(this.tiltInfo, document.getElementById('startBtn'));
+    document.querySelector('#title .bottom')?.insertBefore(this.tiltInfo, document.querySelector('#title .bar'));
     const keys = document.querySelector('#title .keys');
     if (keys) keys.innerHTML = 'Give your vehicle the Big Boot down the hill. Smash things. Score big.<br/><b>Tilt</b> to steer &nbsp;·&nbsp; <b>tap</b> to kick &nbsp;·&nbsp; <b>HOP</b> button to hop';
-    const hint = document.getElementById('aimhint');
-    if (hint) hint.innerHTML = 'Tilt to aim &nbsp;·&nbsp; TAP to wind up the Big Boot';
+    this.aimHint = document.getElementById('aimhint');
+    document.getElementById('skip')!.textContent = 'TAP to skip the tour ▸';
+    document.getElementById('retryBtn')!.textContent = 'GO AGAIN';
     // Android needs no permission: start listening straight away
     if (!input.tilt.needsPermission) input.tilt.enable().then(() => this.refresh());
     this.refresh();
@@ -95,6 +98,11 @@ export class MobileUI {
     this.refresh();
   }
 
+  /** Fade the HOP button while there's no hop to be had. */
+  setHop(ready: boolean) {
+    this.hopBtn?.classList.toggle('spent', !ready);
+  }
+
   buzz(ms: number) {
     if (this.on && navigator.vibrate) navigator.vibrate(ms);
   }
@@ -106,6 +114,7 @@ export class MobileUI {
     this.steerBtns.style.display = t.state === 'on' ? 'none' : 'flex';
     if (this.shown === t.state) return;
     this.shown = t.state;
+    if (this.aimHint) this.aimHint.innerHTML = `<b>${t.state === 'on' ? 'TILT' : '◀ ▶'}</b> to aim &nbsp;·&nbsp; <b>TAP</b> to wind up the Big Boot`;
     const pct = Math.round(t.sensitivity * 100);
     let status: string;
     if (t.state === 'on') status = '🎮 Tilt steering ON';

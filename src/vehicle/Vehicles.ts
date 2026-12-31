@@ -10,6 +10,8 @@ export type VehicleId = 'trolley' | 'blower' | 'scooter' | 'buggy' | 'gritter';
 export interface VehicleSpec {
   id: VehicleId;
   name: string;
+  /** What it's called where there's no room for all that. */
+  short: string;
   blurb: string;
   /** Engine kicks in at the Grassmarket. null = gravity only. */
   engine: null | { accel: number; top: number; sound: number; start: string };
@@ -253,6 +255,7 @@ const TROLLEY_WHEELS: [number, number][] = [[0.42, 0.31], [0.42, -0.31], [-0.42,
 const trolley: VehicleSpec = {
   id: 'trolley',
   name: 'The Shopping Trolley',
+  short: 'Trolley',
   blurb: 'Liberated from a Leith supermarket. One wheel has opinions. No engine: gravity only.',
   engine: null,
   body: [0.48, 0.28, 0.3, 0.46, 40],
@@ -284,6 +287,7 @@ const blower: VehicleSpec = {
   ...trolley,
   id: 'blower',
   name: 'The Leaf-Blower Trolley',
+  short: 'Leaf-Blower',
   blurb: "A trolley with a petrol leaf blower gaffer-taped to the back. Starts at the Grassmarket. Eventually.",
   engine: { accel: 3.4, top: 11, sound: 1.6, start: 'blower' },
   ballast: [0.3, 0.06, 0.22, 0.12, 2600],
@@ -342,6 +346,7 @@ const SCOOTER_WHEELS: [number, number][] = [[0.55, 0.29], [0.55, -0.29], [-0.5, 
 const scooter: VehicleSpec = {
   id: 'scooter',
   name: 'Granny McLeod\'s Mobility Scooter',
+  short: 'Scooter',
   blurb: 'Borrowed without asking. 4 mph limiter removed with a butter knife. Heavy, with a proper motor.',
   engine: { accel: 4.4, top: 14, sound: 1.0, start: 'scooter' },
   body: [0.7, 0.14, 0.33, 0.3, 300],
@@ -438,6 +443,7 @@ const BUGGY_WHEELS: [number, number][] = [[0.82, 0.55], [0.82, -0.55], [-0.78, 0
 const buggy: VehicleSpec = {
   id: 'buggy',
   name: 'The Golf Buggy',
+  short: 'Golf Buggy',
   blurb: "From the Old Course. Fitting, given how you start. Huge, fast and very heavy: it goes through things, not round them.",
   engine: { accel: 5.2, top: 17, sound: 0.75, start: 'buggy' },
   body: [1.05, 0.22, 0.58, 0.5, 260],
@@ -530,6 +536,7 @@ const GRIT_WHEELS: [number, number][] = [[1.15, 0.86], [1.15, -0.86], [-1.05, 0.
 const gritter: VehicleSpec = {
   id: 'gritter',
   name: 'Sir Saltalot, the Council Gritter',
+  short: 'Gritter',
   blurb: 'Seven tonnes of council lorry with a snowplough on the front and a hopper of rock salt on the back. The roof came off under the Cowgate bridge. Nothing stops it. Ride it from the cab, or swap to the chase camera (C, or CAM on a phone).',
   engine: { accel: 7, top: 23, sound: 0.55, start: 'gritter' },
   body: [1.9, 0.48, 0.98, 0.78, 230],
