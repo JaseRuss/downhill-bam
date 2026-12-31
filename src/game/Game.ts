@@ -172,6 +172,7 @@ export class Game {
     this.rig = new CameraRig(this.camera);
     window.addEventListener('resize', () => this.resize());
     this.resize();
+    this.soundButtons();
 
     $('startBtn').addEventListener('click', () => {
       // the tap that starts the game is also the one iOS needs before it will share the tilt sensor
@@ -185,9 +186,25 @@ export class Game {
     $('watchBtn').addEventListener('click', () => this.watch());
     $('boardBtn').addEventListener('click', () => this.openBoards(this.tierFor(this.career.data.vehicle)));
     $('creditsBtn').addEventListener('click', () => this.openPanel('credits'));
-    for (const id of ['kitDone', 'boardDone', 'creditsDone']) $(id).addEventListener('click', () => this.closePanel());
+    for (const id of ['kitDone', 'boardDone', 'creditsDone', 'resumeBtn']) $(id).addEventListener('click', () => this.closePanel());
+    $('againBtn').addEventListener('click', () => this.move(() => this.restart(true)));
+    $('quitBtn').addEventListener('click', () => this.move(() => this.toTitle()));
+    for (const id of ['soundBtn', 'soundBtn2']) $(id).addEventListener('click', () => {
+      this.sfx.unlock();
+      this.sfx.mute(!this.sfx.muted);
+      this.soundButtons();
+      this.sfx.boing();
+    });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.panel && !e.isComposing) this.closePanel();
+      if (e.key !== 'Escape' || e.repeat || e.isComposing) return;
+      if (this.panel) this.closePanel();
+      else this.pause();
+    });
+    this.mobile.onPause = () => this.pause();
+    // nobody wants to come back to a run that's carried on without them
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause();
+      else this.redraw = true;
     });
     $('swapBtn').addEventListener('click', () => {
       if (!this.swapTo) return;
@@ -216,6 +233,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.redraw = true;
   }
 
   get spec() {
@@ -522,23 +540,51 @@ export class Game {
   /** Show one of the full screens (or none, to get on with it), putting away whatever else was up. */
   private showScreen(id: string | null) {
     this.panel = null;
+    this.sfx.hold(false);
     for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
   }
 
   /** The kit bag, the leaderboards and the credits all open and close the same way: DONE or Escape goes back. */
-  private openPanel(id: 'kit' | 'boards' | 'credits') {
+  private openPanel(id: 'kit' | 'boards' | 'credits' | 'pause') {
     this.sfx.unlock();
     const from = document.activeElement as HTMLElement | null;
     this.showScreen(id);
     this.panel = { id, from };
     $(id).scrollTop = 0;
-    $(id).querySelector<HTMLElement>('.phead .btn')?.focus({ preventScroll: true });
+    $(id).querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true });
+  }
+
+  /** Stopped where it is, picture and sound and all, from the tour to the last of the rubble. */
+  get paused() {
+    return this.panel?.id === 'pause';
+  }
+  /** What's on screen needs drawing again, though nothing in it has moved. */
+  private redraw = false;
+
+  pause() {
+    if (this.panel || this.moving || this.state === 'title' || this.state === 'results') return;
+    const pts = G.scoring.score;
+    $('pauseNote').textContent = pts ? `${fmt(pts)} points so far. Leave the run and they don't count.` : `Stage ${this.tier}, ${STAGES[this.tier - 1].name}.`;
+    this.openPanel('pause');
+    this.sfx.hold(true);
+    this.input.release();
+    this.mobile.setPlaying(false);
+  }
+
+  private soundButtons() {
+    const off = this.sfx.muted;
+    $('soundBtn').textContent = off ? '🔇' : '🔊';
+    $('soundBtn').setAttribute('aria-label', off ? 'Sound is off' : 'Sound is on');
+    $('soundBtn').title = off ? 'Turn the sound on' : 'Turn the sound off';
+    $('soundBtn2').textContent = off ? 'SOUND: OFF' : 'SOUND: ON';
   }
 
   private closePanel() {
     if (!this.panel) return;
     const { id, from } = this.panel;
-    this.showScreen(this.state === 'results' ? 'results' : 'title');
+    this.showScreen(id === 'pause' ? null : this.state === 'results' ? 'results' : 'title');
+    // however the phone's picked up again is "straight ahead"
+    if (id === 'pause') this.input.tilt.calibrate();
     // a name could have been changed while it was open
     if (id === 'boards' && this.state === 'results') this.showPlace();
     if (from?.isConnected) from.focus({ preventScroll: true });
@@ -556,13 +602,18 @@ export class Game {
     all.addEventListener('click', () => this.openBoards(this.tier));
   }
 
+  /** The best anyone's done on a stage (the career's own best outlives a cleared board, and the board outlives a career). */
+  private bestOn(tier: number) {
+    return Math.max(this.career.bestFor(tier), this.boards.top(tier)[0]?.score ?? 0);
+  }
+
   renderGarage() {
     const c = this.career;
     const d = c.data;
     const st = STAGES[this.tierFor(d.vehicle) - 1];
     $('stageName').textContent = `STAGE ${st.tier} — ${st.name.toUpperCase()}, EDINBURGH`;
     const next = c.next;
-    let bar = `<div>CAREER BANK: <b>${fmt(d.bank)}</b> pts &nbsp;·&nbsp; RUNS: ${d.runs} &nbsp;·&nbsp; BEST: ${fmt(Math.max(0, ...Object.values(d.best)))}</div>`;
+    let bar = `<div>CAREER BANK: <b>${fmt(d.bank)}</b> pts &nbsp;·&nbsp; RUNS: ${d.runs} &nbsp;·&nbsp; STAGE ${st.tier} BEST: ${fmt(this.bestOn(st.tier))}</div>`;
     if (next) {
       const [cur, max] = next.progress(d);
       bar += `<div class="goal">NEXT: ${next.title} → <b>${next.reward}</b></div><div class="meter"><div style="width:${Math.min(100, (cur / max) * 100)}%"></div></div>`;
@@ -693,7 +744,7 @@ export class Game {
     const stop = this.level.stops[this.tourIdx];
     this.rig.goto({ cam: stop.cam.clone(), look: stop.look.clone() }, this.tourIdx === 0 ? 1.2 : 1.7);
     const card = $('intro');
-    card.style.display = 'block';
+    card.style.display = 'flex';
     (card.querySelector('.num') as HTMLElement).textContent = this.tourIdx === 0 ? `${this.level.name.toUpperCase()} · START` : `SET PIECE ${this.tourIdx} OF ${tour.length - 1}`;
     (card.querySelector('h2') as HTMLElement).textContent = t.name;
     (card.querySelector('.pts') as HTMLElement).textContent = t.pts;
@@ -842,7 +893,9 @@ export class Game {
       res = c.record({ score: sc.score, tier: this.tier, finished: this.finished, splash: t.splashed, tally: this.runTally() });
       this.placed = this.boards.add(this.tier, { score: sc.score, vehicle: this.vehicle, finished: this.finished, splash: t.splashed });
     }
-    const best = Math.max(c.bestFor(this.tier), this.boards.top(this.tier)[0]?.score ?? 0);
+    sc.close();
+    this.hud.clear();
+    const best = this.bestOn(this.tier);
     const record = !!this.placed && this.boards.rank(this.tier, this.placed.id) === 1;
     const rows = sc.invoice();
     const total = rows.reduce((a, r) => a + r.cost, 0);
@@ -1164,8 +1217,20 @@ export class Game {
     return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
   }
 
+  private draw() {
+    this.renderer.info.reset();
+    if (this.post) this.post.render(this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
+  }
+
   // ------------------------------------------------------------------ loop
   update(dtReal: number) {
+    if (this.paused) {
+      this.input.endFrame();
+      if (this.redraw) this.draw();
+      this.redraw = false;
+      return;
+    }
     const dt = Math.max(0, Math.min(0.05, dtReal));
     this.stateT += dt;
     const input = this.input;
@@ -1351,11 +1416,7 @@ export class Game {
     for (const d of G.destruction.debris) if (!d.mesh.userData.lod) this.lod!.bit(d.mesh as THREE.Mesh);
     Lod.place(this.scene, this.camera);
     for (const l of [this.lod!, this.kept!.trim]) l.update(this.camera, this.renderer.domElement.height, this.post?.effort.ease ?? 1.4, this.shadesAt);
-    if (!this.skipRender) {
-      this.renderer.info.reset();
-      if (this.post) this.post.render(this.scene, this.camera);
-      else this.renderer.render(this.scene, this.camera);
-    }
+    if (!this.skipRender) this.draw();
 
     this.frames++;
     this.fpsT += dtReal;

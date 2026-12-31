@@ -1,3 +1,6 @@
+const MUTE_KEY = 'downhillbam.mute';
+const LOUD = 0.55;
+
 /** All sound is synthesised with Web Audio, so there are no asset files. */
 export class Sfx {
   ctx: AudioContext | null = null;
@@ -6,16 +9,41 @@ export class Sfx {
   private rollGain!: GainNode;
   private rollFilter!: BiquadFilterNode;
   private impactTimes: number[] = [];
+  /** Turned off by the player, and remembered. */
+  muted = (() => {
+    try {
+      return localStorage.getItem(MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })();
+  /** Stopped mid-note, while the game's paused. */
+  private held = false;
+
+  mute(on: boolean) {
+    this.muted = on;
+    if (this.ctx) this.master.gain.value = on ? 0 : LOUD;
+    try {
+      localStorage.setItem(MUTE_KEY, on ? '1' : '0');
+    } catch {}
+  }
+
+  hold(on: boolean) {
+    if (on === this.held) return;
+    this.held = on;
+    if (on) void this.ctx?.suspend();
+    else void this.ctx?.resume();
+  }
 
   unlock() {
     if (this.ctx) {
-      this.ctx.resume();
+      if (!this.held) this.ctx.resume();
       return;
     }
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = this.muted ? 0 : LOUD;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
     const len = ctx.sampleRate * 2;

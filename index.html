@@ -53,9 +53,11 @@
     #tracker.done small { color: #000; }
     #tracker.done .meter { background: rgba(0,0,0,.25); }
     #tracker.done .meter div { background: #000; }
-    body.mobile #tracker { width: 176px; padding: 5px 9px 6px; border-width: 2px; }
+    /* (on phones it's down the left, clear of HOP) */
+    body.mobile #tracker { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: 88px; width: 176px; padding: 5px 9px 6px; border-width: 2px; transform: translateX(-24px); }
+    body.mobile #tracker.show { transform: none; }
     body.mobile #tracker b { font-size: 14px; }
-    body.mobile #tracker span, body.mobile #tracker i { font-size: 11px; }
+    body.mobile #tracker span, body.mobile #tracker i { font-size: 12px; }
     #progress { top: 18px; left: 50%; transform: translateX(-50%); width: min(46vw, 560px); height: 10px; background: rgba(0,0,0,.55); border-radius: 6px; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
     #progress .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--gold); border-radius: 4px; }
     #progress .mark { position: absolute; top: -6px; width: 4px; height: 18px; background: #fff; border-radius: 2px; }
@@ -73,12 +75,15 @@
     #swing, #aimhint { top: 56px; left: 50%; transform: translateX(-50%); display: none; padding: 8px 20px 9px; border-radius: 24px; background: var(--night); font-size: 21px; white-space: nowrap; text-align: center; text-shadow: none; }
     #swing b, #aimhint b { font-weight: normal; color: var(--gold); }
     #swingArc { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; display: none; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); }
-    #intro { top: 28px; left: 50%; transform: translateX(-50%); width: min(90vw, 620px); background: rgba(244,236,216,.95); color: var(--ink); text-shadow: none; border-radius: 10px; border: 4px solid var(--ink); padding: 14px 20px 16px; display: none; box-shadow: 0 10px 0 rgba(0,0,0,.25); }
+    #intro { top: 28px; left: 50%; transform: translateX(-50%); width: min(90vw, 620px); background: rgba(244,236,216,.95); color: var(--ink); text-shadow: none; border-radius: 10px; border: 4px solid var(--ink); padding: 14px 20px 16px; display: none; flex-direction: column; box-shadow: 0 10px 0 rgba(0,0,0,.25); }
     #intro .num { font-family: 'Bangers'; font-size: 20px; letter-spacing: 2px; color: var(--red); }
     #intro h2 { margin: 2px 0 4px; font-size: 34px; }
     #intro .pts { font-family: 'Bangers'; font-size: 28px; color: var(--blue); }
     #intro p { margin: 6px 0 0; font-family: 'Special Elite', monospace; font-size: 17px; }
-    #skip { bottom: 22px; right: 24px; font-size: 18px; display: none; }
+    #skip { bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: none; }
+    /* on the tour the card goes along the bottom, out of the way of what it's about */
+    body[data-state=tour] #intro { top: auto; bottom: 54px; }
+    body[data-state=tour] #commentary { top: 24px; bottom: auto; }
     .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, rgba(20,25,35,.35), rgba(10,12,18,.8)); z-index: 5; }
     .screen:focus { outline: none; }
     /* the panels that open over the title or the results: a heading and the way out along the top, and the rest scrolls */
@@ -116,6 +121,7 @@
     #title .bar > div:last-child { justify-content: flex-end; }
     #title .bar .btn { margin: 0; }
     #title .bar .btn.alt { font-size: 16px; padding: 6px 18px; }
+    #title .bar #soundBtn { padding-left: 12px; padding-right: 12px; }
     #credits { z-index: 9; background: rgba(10,12,18,.93); justify-content: flex-start; overflow-y: auto; padding: 0 5vw 20px; font-family: 'Special Elite', monospace; }
     #credits .phead { width: min(90vw, 760px); padding: 20px 0 10px; font-family: 'Lilita One', cursive; }
     #credits p { margin: 6px 0; width: min(90vw, 760px); font-size: 15px; line-height: 1.45; }
@@ -134,6 +140,17 @@
     #results .careerBox .next span { font-family: 'Special Elite', monospace; }
     #results .careerBox .next small { display: block; font-size: 14px; margin-top: 3px; }
     #results .careerBox .unlock { margin-top: 10px; padding: 8px 10px; background: var(--gold); color: #000; border-radius: 8px; transform: rotate(-2deg); text-shadow: none; animation: pop .5s cubic-bezier(.3,1.8,.6,1); }
+    #pause { z-index: 8; gap: 16px; padding: 16px; background: rgba(10,12,18,.8); text-align: center; }
+    #pause h2 { margin: 0; font-family: 'Bangers', cursive; font-weight: normal; font-size: 64px; line-height: 1; letter-spacing: 3px; color: #ffd23f; -webkit-text-stroke: 2px #000; text-shadow: 0 5px 0 #000; }
+    #pause .note { max-width: 560px; font-family: 'Special Elite', monospace; font-size: 17px; line-height: 1.35; }
+    #pause #resumeBtn { margin: 4px 0 6px; padding: 12px 56px; }
+    #pause .row .btn { font-size: 18px; padding: 8px 22px; }
+    #pause .tilt { font-size: 15px; }
+    .tilt input { vertical-align: middle; }
+    body.mobile #pause { gap: 10px; }
+    body.mobile #pause h2 { font-size: 44px; }
+    body.mobile #pause .note { font-size: 15px; }
+    body.mobile #pause .tilt input { width: 200px; height: 32px; }
     /* ---------- leaderboards ---------- */
     .board { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 17px; line-height: 1.2; }
     .board th, .board td { padding: 0 6px; text-align: left; font-weight: normal; white-space: nowrap; }
@@ -198,7 +215,7 @@
     body.mobile #kit .slot h3 { font-size: 13px; margin-bottom: 3px; }
     body.mobile #kit .opts { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 6px; }
     body.mobile #kit .car { flex: 0 0 132px; }
-    body.mobile #kit .car .blurb { display: block; font-size: 11.5px; }
+    body.mobile #kit .car .blurb { display: block; font-size: 12px; }
     #title h1 { font-family: 'Bangers', cursive; font-size: clamp(64px, 12vw, 150px); margin: 0; color: #ffd23f; -webkit-text-stroke: 5px #000; transform: rotate(-4deg); letter-spacing: 3px; text-shadow: 0 10px 0 #000; }
     #title h3 { margin: 8px 0 26px; font-size: 26px; letter-spacing: 2px; }
     .btn { pointer-events: auto; cursor: pointer; font-family: 'Lilita One'; font-size: 26px; padding: 12px 34px; border-radius: 40px; border: 4px solid #000; background: #ffd23f; color: #000; box-shadow: 0 6px 0 #000; margin: 6px; }
@@ -221,8 +238,8 @@
     .invoice .stamp { padding: 4px 10px; border: 3px solid var(--red); color: var(--red); font-family: 'Bangers'; font-size: 26px; line-height: 1.1; text-align: center; transform: rotate(-6deg); letter-spacing: 2px; }
     .invoice .facts { margin-top: 8px; font-size: 14px; line-height: 1.35; }
     .invoice .gull { margin-top: 8px; font-size: 14px; color: #555; font-style: italic; }
-    #results .row { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
-    #results .row .btn { margin: 0; }
+    .screen .row { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
+    .screen .row .btn { margin: 0; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; background: #2a2e35; z-index: 10; }
     #derby { top: 56px; left: 50%; transform: translateX(-50%); display: none; font-family: 'Bangers', cursive; font-size: 30px; letter-spacing: 1px; padding: 6px 20px; border-radius: 12px; border: 3px solid #fff; background: linear-gradient(90deg, #7a1f3d 0 50%, #0b6b3a 50% 100%); white-space: nowrap; text-align: center; }
     #derby.ft { font-size: 40px; padding: 10px 26px; }
@@ -287,13 +304,17 @@
     #hopBtn { right: calc(22px + env(safe-area-inset-right)); bottom: 26px; width: 112px; height: 112px; font-size: 32px; }
     #camBtn { right: calc(150px + env(safe-area-inset-right)); bottom: 40px; width: 72px; height: 72px; font-size: 22px; display: none !important; }
     body.cab #camBtn { display: flex !important; }
+    /* between the progress bar and the speed */
+    #pauseBtn { position: fixed; top: 6px; right: calc(104px + env(safe-area-inset-right)); width: 44px; height: 44px; padding: 0; display: none; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,.8); border-radius: 50%; background: rgba(20,18,16,.45); }
+    #pauseBtn::before { content: ''; width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; }
+    body[data-state=tour] #pauseBtn, body[data-state=aim] #pauseBtn, body[data-state=run] #pauseBtn, body[data-state=ending] #pauseBtn { display: flex; }
     #steerBtns { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: 26px; display: flex; gap: 14px; }
     #steerBtns .tbtn { position: static; width: 88px; height: 88px; font-size: 34px; }
     #rotate { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #1d1a17; color: #fff; font-size: 22px; text-align: center; padding: 24px; }
     #rotate .phone { font-size: 72px; animation: tip 1.6s ease-in-out infinite; }
     @keyframes tip { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
     @media (orientation: portrait) { body.mobile #rotate { display: flex; } }
-    #tiltInfo { display: none; font-size: 12px; background: rgba(20,18,16,.75); border-radius: 10px; padding: 6px 12px; pointer-events: auto; }
+    #tiltInfo { display: none; font-size: 13px; background: rgba(20,18,16,.75); border-radius: 10px; padding: 6px 12px; pointer-events: auto; }
     body.mobile #tiltInfo { display: block; padding: 3px 12px; margin: -8px 0 10px; }
     #tiltInfo input { vertical-align: middle; width: 120px; }
     body.mobile { touch-action: none; overscroll-behavior: none; }
@@ -313,20 +334,26 @@
     body.mobile #swing, body.mobile #aimhint { top: 38px; padding: 5px 14px 6px; font-size: 16px; }
     body.mobile #intro { top: 12px; padding: 8px 14px 10px; width: min(70vw, 560px); }
     body.mobile #intro h2 { font-size: 22px; }
-    body.mobile #intro .pts { font-size: 18px; }
+    /* (what it's worth goes beside the number if there's room, and on a line of its own if not) */
+    body.mobile #intro { flex-flow: row wrap; align-items: baseline; justify-content: space-between; column-gap: 16px; }
+    body.mobile #intro .num { font-size: 17px; }
+    body.mobile #intro .pts { order: 1; font-size: 16px; }
+    body.mobile #intro h2, body.mobile #intro p { order: 2; flex: 0 0 100%; }
     body.mobile #intro p { font-size: 14px; }
-    body.mobile #skip { font-size: 15px; bottom: 12px; right: calc(16px + env(safe-area-inset-right)); }
+    body.mobile #skip { font-size: 15px; bottom: 6px; }
+    body.mobile[data-state=tour] #intro { top: auto; bottom: 32px; }
+    body.mobile[data-state=tour] #commentary { top: 8px; bottom: auto; left: 16px; right: calc(156px + env(safe-area-inset-right)); }
     body.mobile #derby { top: 36px; font-size: 20px; padding: 4px 14px; }
     body.mobile #derby.ft { font-size: 26px; }
-    body.mobile #derby small { font-size: 11px; letter-spacing: 1px; }
+    body.mobile #derby small { font-size: 12px; letter-spacing: 1px; }
     body.mobile #title { padding: 1vh 12px 0; }
     body.mobile #title h1 { font-size: clamp(30px, 6.2vw, 64px); -webkit-text-stroke: 2px #000; text-shadow: 0 4px 0 #000; }
     body.mobile #title h3 { font-size: 13px; margin: 2px 0 0; }
     body.mobile #title .bottom { gap: 5px; }
     body.mobile #title .keys { display: none; }
-    body.mobile #careerBar { font-size: 12px; padding: 4px 10px; }
+    body.mobile #careerBar { font-size: 13px; padding: 4px 10px; }
     body.mobile .meter { height: 6px; margin-top: 3px; }
-    body.mobile #careerBar .goal { font-size: 12px; margin-top: 1px; }
+    body.mobile #careerBar .goal { font-size: 13px; margin-top: 1px; }
     body.mobile #careerBar .goal.warn { margin-top: 4px; }
     body.mobile #garage { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; padding: 4px 2px 8px; touch-action: pan-x; }
     body.mobile #kit, body.mobile #credits, body.mobile #boardList, body.mobile #results .items, body.mobile #results .side { touch-action: pan-y; overscroll-behavior: contain; }
@@ -335,10 +362,10 @@
     body.mobile #garage .car:last-child { margin-right: auto; }
     body.mobile .car { flex: 0 0 138px; font-size: 12px; padding: 4px 7px; line-height: 1.15; border-width: 3px; }
     body.mobile .car b { font-size: 13px; margin-bottom: 2px; }
-    body.mobile .car .stats { font-size: 11px; }
+    body.mobile .car .stats { font-size: 12px; }
     body.mobile .car .blurb { display: none; }
-    body.mobile #garage .car.locked .blurb { display: block; font-size: 11.5px; }
-    body.mobile .btn { font-size: 18px; padding: 6px 22px; margin: 2px 6px; box-shadow: 0 4px 0 #000; }
+    body.mobile #garage .car.locked .blurb { display: block; font-size: 12px; }
+    body.mobile .btn { min-height: 44px; font-size: 18px; padding: 6px 22px; margin: 2px 6px; box-shadow: 0 4px 0 #000; }
     body.mobile #results { padding: 8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); gap: 8px; }
     body.mobile #results .wrap { flex: 1 1 0; gap: 10px; }
     body.mobile #results .invoice { flex: 1 1 56%; padding: 8px 14px; transform: none; border-top-width: 6px; }
@@ -354,19 +381,21 @@
     body.mobile #results .side > div { font-size: 14px; padding: 6px 10px; border-width: 2px; }
     body.mobile #results .side h3 { font-size: 16px; margin: 0; }
     body.mobile #results .board { font-size: 15px; }
+    body.mobile #results .board .no { width: 30px; }
+    body.mobile #results .board .pts { width: 68px; padding-left: 0; }
     body.mobile #results .board tbody tr { height: 26px; }
     body.mobile #results .board .mine { height: 44px; }
     body.mobile .board input.name { height: 40px; font-size: 16px; }
     body.mobile #results .boardBox .link { padding: 10px 4px; margin: -8px -4px; }
     body.mobile #results .boardBox .say { font-size: 13px; margin-top: 4px; }
-    body.mobile #results .row { flex-wrap: nowrap; gap: 8px; }
-    body.mobile #results .btn { margin: 0; font-size: 16px; padding: 9px 16px; white-space: nowrap; }
+    body.mobile .screen .row { flex-wrap: nowrap; gap: 8px; }
+    body.mobile .screen .row .btn { margin: 0; font-size: 16px; padding: 9px 16px; white-space: nowrap; }
     body.mobile #boards { padding: 0; }
     body.mobile #boards .sheet { width: 100%; height: 100%; padding: 6px calc(14px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); border-top-width: 6px; }
     body.mobile #boards .phead .sub { display: none; }
     body.mobile #boardTabs { margin-top: 6px; }
     body.mobile #boardTabs .tab { min-height: 40px; padding: 3px 6px 4px; font-size: 13px; }
-    body.mobile #boardTabs .tab small { font-size: 11px; }
+    body.mobile #boardTabs .tab small { font-size: 12px; }
     body.mobile #boardList { flex: 1 1 0; }
     body.mobile #boardList tbody tr { height: 44px; }
     body.mobile #boards .foot { margin-top: 2px; font-size: 13px; }
@@ -381,7 +410,21 @@
     body.mobile #startBtn { font-size: 22px; padding: 7px 36px; }
     body.mobile .btn:hover { transform: none; }
     body.mobile #title .links { top: calc(2px + env(safe-area-inset-top)); left: calc(4px + env(safe-area-inset-left)); right: calc(4px + env(safe-area-inset-right)); }
-    body.mobile #title .links .link { padding: 13px 10px; font-size: 13px; }
+    body.mobile #title .links .link { padding: 14px 10px; font-size: 13px; }
+    /* a phone with the browser's own bars showing: there's hardly any height left */
+    @media (max-height: 350px) {
+      body.mobile #title { padding-top: 0; }
+      body.mobile #title h1 { font-size: 34px; }
+      body.mobile #title #tiltInfo, body.mobile #careerBar .meter { display: none; }
+      body.mobile #careerBar .goal.warn { margin-top: 1px; }
+      body.mobile #title .bottom { padding-bottom: 54px; }
+      body.mobile #garage { padding-bottom: 6px; }
+    }
+    @media (max-width: 620px) {
+      body.mobile #swing, body.mobile #aimhint { top: 54px; font-size: 14px; }
+      body.mobile #careerBar, body.mobile #careerBar .goal { font-size: 12px; }
+      body.mobile #title .bar .btn.alt { padding: 9px 10px; font-size: 13px; }
+    }
     /* the loading screen in December, before any of the game's own code has arrived */
     .december #loading { background: radial-gradient(ellipse at 50% 120%, #7a4a6a 0, #2a2f62 45%, #0d1433 100%); flex-direction: column; gap: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
     .december #loading::before { content: ''; width: 236px; height: 20px; background: radial-gradient(circle at 50% 50%, #ff3b3b 0 6px, transparent 7px) 0 0 / 60px 20px, radial-gradient(circle at 50% 50%, #38e05a 0 6px, transparent 7px) 30px 0 / 60px 20px; animation: dec 1s steps(2) infinite; }
@@ -426,7 +469,7 @@
       <div id="garage"></div>
       <div class="keys">
         <span class="pitch">Give your vehicle the Big Boot down the hill. Smash things. Score big. Unlock the rest of Edinburgh.<br/></span>
-        <b>A / D</b> or <b>◀ ▶</b> steer &nbsp;·&nbsp; <b>SPACE</b> hop &nbsp;·&nbsp; <b>R</b> restart
+        <b>A / D</b> or <b>◀ ▶</b> steer &nbsp;·&nbsp; <b>SPACE</b> hop &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>ESC</b> pause
       </div>
       <div class="bar">
         <div>
@@ -435,6 +478,7 @@
         </div>
         <button type="button" class="btn" id="startBtn">PLAY</button>
         <div>
+          <button type="button" class="btn alt" id="soundBtn"></button>
           <button type="button" class="btn alt" id="watchBtn">SCREENSAVER</button>
         </div>
       </div>
@@ -473,6 +517,17 @@
       <div id="boardTabs" role="tablist" aria-label="Stage"></div>
       <div id="boardList" role="tabpanel"></div>
       <div class="foot"><span id="boardNote"></span><button type="button" class="link" id="boardClear">clear this board</button></div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen" role="dialog" aria-modal="true" aria-labelledby="pauseHead">
+    <h2 id="pauseHead">PAUSED</h2>
+    <div class="note" id="pauseNote"></div>
+    <button type="button" class="btn" id="resumeBtn">RESUME</button>
+    <div class="row">
+      <button type="button" class="btn alt" id="againBtn">START AGAIN</button>
+      <button type="button" class="btn alt" id="quitBtn">GARAGE</button>
+      <button type="button" class="btn alt" id="soundBtn2"></button>
     </div>
   </div>
 

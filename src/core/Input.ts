@@ -232,6 +232,12 @@ export class Input {
     this.tilt.update(dt);
   }
 
+  /** Let go of everything (whatever was held may well be let go of while nobody's looking). */
+  release() {
+    this.down.clear();
+    this.endFrame();
+  }
+
   endFrame() {
     this.pressedSet.clear();
     this.clickedFlag = false;

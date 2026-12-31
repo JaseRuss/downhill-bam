@@ -28,6 +28,9 @@ const backOff = (sp: number) => (4.3 + Math.min(2.6, sp * 0.1)) * CAM.dist;
 const riseOff = (sp: number) => (1.9 + sp * 0.03) * CAM.height;
 const LOOK = 8;
 
+/** Anyone who's asked their computer for less movement gets none of the shaking. */
+const CALM = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
 export class CameraRig {
   mode: 'tour' | 'aim' | 'chase' | 'orbit' | 'frame' | 'manual' | 'cockpit' = 'aim';
   /** Which way is up in the cab (it tilts with the lorry). */
@@ -57,6 +60,7 @@ export class CameraRig {
   constructor(public camera: THREE.PerspectiveCamera) {}
 
   shake(a: number) {
+    if (CALM?.matches) return;
     this.shakeAmt = Math.min(1.2, this.shakeAmt + a);
   }
 

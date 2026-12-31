@@ -19,7 +19,7 @@ Open http://localhost:5173.
 | Click / Space | The Big Boot: start the wind-up → set power → time the kick (hit the green as the boot comes down) |
 | Space / W / ▲ | Hop during the run (one hop; it comes back 5 seconds after you use it). The hop shoves you forward too, hardest when you're stuck, so it gets you out of craters |
 | R | Restart |
-| Esc | Close the kit bag, the leaderboards or the credits |
+| Esc | Pause a run (and carry on with it), or close the kit bag, the leaderboards or the credits |
 
 ## Screensaver
 

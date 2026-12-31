@@ -11,8 +11,12 @@ export class MobileUI {
   private touch!: HTMLElement;
   private steerBtns!: HTMLElement;
   private tiltInfo!: HTMLElement;
+  /** The same sensitivity slider on the pause screen, where it can be tried out straight away. */
+  private tiltPause!: HTMLElement;
   private hopBtn?: HTMLElement;
   private aimHint: HTMLElement | null = null;
+  /** Someone's pressed the pause button, or turned the phone upright (which hides the game). */
+  onPause = () => {};
   private playing = false;
   private shown = '';
 
@@ -58,6 +62,16 @@ export class MobileUI {
       this.buzz(15);
     });
 
+    // a way out, from the tour to the last of the rubble (index.html says when it's shown)
+    const pause = document.createElement('button');
+    pause.id = 'pauseBtn';
+    pause.type = 'button';
+    pause.setAttribute('aria-label', 'Pause');
+    pause.addEventListener('click', () => this.onPause());
+    document.body.appendChild(pause);
+    const upright = window.matchMedia('(orientation: portrait)');
+    upright.addEventListener?.('change', () => upright.matches && this.onPause());
+
     // landscape only
     const rot = el('div', 'rotate');
     rot.innerHTML = '<div class="phone">📱</div><div>Turn your phone sideways to play</div>';
@@ -66,6 +80,9 @@ export class MobileUI {
     // tilt status and settings on the title screen
     this.tiltInfo = el('div', 'tiltInfo');
     document.querySelector('#title .bottom')?.insertBefore(this.tiltInfo, document.querySelector('#title .bar'));
+    this.tiltPause = document.createElement('label');
+    this.tiltPause.className = 'tilt';
+    document.querySelector('#pause .row')?.before(this.tiltPause);
     const keys = document.querySelector('#title .keys');
     if (keys) keys.innerHTML = 'Give your vehicle the Big Boot down the hill. Smash things. Score big.<br/><b>Tilt</b> to steer &nbsp;·&nbsp; <b>tap</b> to kick &nbsp;·&nbsp; <b>HOP</b> button to hop';
     this.aimHint = document.getElementById('aimhint');
@@ -117,13 +134,19 @@ export class MobileUI {
     if (this.aimHint) this.aimHint.innerHTML = `<b>${t.state === 'on' ? 'TILT' : '◀ ▶'}</b> to aim &nbsp;·&nbsp; <b>TAP</b> to wind up the Big Boot`;
     const pct = Math.round(t.sensitivity * 100);
     let status: string;
-    if (t.state === 'on') status = '🎮 Tilt steering ON';
-    else if (t.state === 'unavailable') status = 'No tilt sensor: steer with the ◀ ▶ buttons';
-    else if (t.needsPermission) status = 'Tilt steering switches on when you press PLAY';
-    else status = 'Starting tilt…';
-    this.tiltInfo.innerHTML = `<span>${status}</span>` + (t.state === 'on' ? ` &nbsp;<label>sensitivity <input id="sens" type="range" min="50" max="200" step="10" value="${pct}"/></label>` : '');
-    const sens = this.tiltInfo.querySelector('#sens') as HTMLInputElement | null;
-    if (sens) sens.oninput = () => t.setSensitivity(Number(sens.value) / 100);
+    if (t.state === 'on') status = 'Tilt to steer, tap to kick';
+    else if (t.state === 'unavailable') status = 'Steer with the ◀ ▶ buttons, tap to kick';
+    else if (t.needsPermission) status = 'Tilt to steer (your phone asks when you press PLAY), tap to kick';
+    else status = 'Looking for the tilt sensor…';
+    const slider = `sensitivity <input type="range" min="50" max="200" step="10" value="${pct}"/>`;
+    this.tiltInfo.innerHTML = `<span>${status}</span>` + (t.state === 'on' ? ` &nbsp;·&nbsp; <label>${slider}</label>` : '');
+    this.tiltPause.innerHTML = t.state === 'on' ? `Tilt ${slider}` : '';
+    this.tiltPause.hidden = t.state !== 'on';
+    const both = [this.tiltInfo, this.tiltPause].map((e) => e.querySelector('input')).filter((e) => !!e);
+    for (const s of both) s.oninput = () => {
+      t.setSensitivity(Number(s.value) / 100);
+      for (const o of both) o.value = s.value;
+    };
   }
 }
 

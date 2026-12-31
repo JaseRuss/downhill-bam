@@ -89,6 +89,40 @@ const COSTS: Record<string, [number, string]> = {
   'Police Box': [3800, 'Police box (listed, sadly)'],
   'FIVE STARS!': [12000, 'Police helicopter callout'],
   'Arcade Cabinet': [1500, 'Arcade cabinet (high score lost forever)'],
+  // odds and ends, both ways down
+  'Ramp Sign': [60, 'RAMP sign (you found it)'],
+  'Plastic Chair': [9, 'Plastic chair, stackable (unstacked)'],
+  'Tartan Cart': [310, 'Tartan cart, hand-pushed (until today)'],
+  'Tartan Bolt': [85, 'Bolt of tartan, unrolled the length of the High Street'],
+  'Mime Bowled': [0, 'Mime (had no comment)'],
+  'Stallholder Bowled': [0, 'Stallholder (a bargain while it lasted)'],
+  Fountain: [92000, 'Fountain, Holyrood forecourt (still running, everywhere)'],
+  'Heart of Midlothian': [15, 'Heart of Midlothian, rinsed'],
+  'SPAT ON THE HEART!': [0, 'Good luck, one lifetime (as per tradition)'],
+  'CROWN JEWEL!': [0, 'Prayers of thanks that nobody was under it'],
+  'BARREL BOWLING!': [0, 'Lane hire and shoes'],
+  'HAGGIS HAT-TRICK!': [0, 'Haggis conservation order'],
+  'FRINGE BENEFIT!': [120, 'Refunds to the whole audience (all 4 of them)'],
+  'THROUGH THE WALL!': [18000, 'Archaeologist, to put a 500-year-old wall back in order'],
+  'BACK IN!': [0, 'Unlicensed boarding of a moving vehicle'],
+  'Seagull Scramble': [5, 'Seagull (is keeping your name on file)'],
+  'Chevron Sign': [140, 'Chevron sign (it did say to turn)'],
+  'Black Cab': [46000, 'Black cab (the meter was running)'],
+  'White Van': [9800, 'White van (no tools were left in it overnight)'],
+  'Café Table': [160, 'Café table, pavement seating'],
+  'Diner Disturbed': [0, 'Diner (flat white now on trousers)'],
+  'TERRACE TRASHED!': [2600, 'Outdoor dining licence, revoked'],
+  Influencer: [0, 'Influencer (thanks you for the content)'],
+  'GONE VIRAL!': [0, 'Takedown request, 4.2 million views'],
+  'SUNSET FILTER!': [0, 'One ruined golden hour'],
+  'Wizard Fan': [0, 'Wizard fan (tried a spell; no effect)'],
+  'WANDS DOWN!': [0, 'Owl post, returned to sender'],
+  Cyclist: [0, 'Cyclist (has it all on camera)'],
+  Bike: [900, 'Bicycle, now two unicycles'],
+  Steward: [0, 'Match steward (hi-vis not hi-vis enough)'],
+  Football: [30, 'Match ball (still in play)'],
+  'Giant Inflatable Ball': [450, 'Giant inflatable football'],
+  Smashed: [120, 'Sundries'],
 };
 
 export class Scoring {
@@ -98,10 +132,13 @@ export class Scoring {
   lastHit = -10;
   log = new Map<string, LogItem>();
   biggest = { pts: 0, label: '' };
+  /** The bill's been written: whatever's still falling over is on the house. */
+  private closed = false;
 
   constructor(private hud: HUD) {}
 
   award(label: string, base: number, pos: THREE.Vector3, byPlayer = true, kind = '') {
+    if (this.closed) return 0;
     const now = G.time;
     if (now - this.lastHit < 1.6) this.combo++;
     else this.combo = 1;
@@ -134,6 +171,14 @@ export class Scoring {
       else G.commentary.maybe('hit', 0.18);
     }
     return pts;
+  }
+
+  /** No more points for this run. */
+  close() {
+    this.closed = true;
+    this.combo = 0;
+    this.mult = 1;
+    this.hud.setCombo(1, 0);
   }
 
   update() {
